@@ -1,0 +1,23 @@
+#version 460
+// Tests every instance's bounding sphere against the view frustum and writes one draw per survivor.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { CullPush pc; };
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= pc.instanceCount) return;
+    Instance instance = pc.instances.v[id];
+    Mesh mesh = pc.meshes.v[instance.mesh];
+    vec4 center = vec4(mesh.boundingSphere.xyz, 1.0);
+    vec3 position = vec3(dot(instance.row0, center), dot(instance.row1, center), dot(instance.row2, center));
+    float radius = mesh.boundingSphere.w * instance.maxScale;
+    for (int i = 0; i < 5 && pc.cullingEnabled != 0u; ++i) {
+        vec4 plane = pc.frame.v.frustum[i];
+        if (dot(plane.xyz, position) + plane.w < -radius) return;
+    }
+    uint slot = atomicAdd(pc.count.v, 1);
+    pc.draws.v[slot] = DrawCommand(mesh.indexCount, 1, mesh.firstIndex, int(mesh.firstVertex), id);
+}

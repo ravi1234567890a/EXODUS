@@ -1,2 +1,10 @@
+build/
+out/
+.vs/
+.vscode/
+CMakeUserPresets.json
+*.user
+/logs/
+/captures/
 /assets/external/source/
 __pycache__/

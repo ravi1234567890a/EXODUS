@@ -1,0 +1,105 @@
+// EXODUS. Until the planet exists this shows the engine's material test scene and a free-flying camera.
+#include "app/application.h"
+
+#include <glm/gtc/constants.hpp>
+
+using namespace exo;
+
+namespace {
+
+struct Placement {
+    dvec3 position{0.0};
+};
+struct Visual {
+    render::MeshHandle mesh;
+    render::MaterialHandle material;
+};
+
+class Game final : public Application {
+public:
+    Game() : Application("EXODUS") {}
+
+private:
+    Status onStart() override {
+        // The scene sits 1 AU from its frame's origin, where 32-bit positions would be 16 km apart: if anything
+        // skipped the camera-relative conversion, it would be obvious.
+        m_frame = frames.create({});
+        m_origin = dvec3(1.495978707e11, 0.0, 0.0);
+        m_position = m_origin + dvec3(0.0, 1.2, 13.0);
+
+        auto sphere = renderer->meshes().add(render::makeSphere(0.8f, 48, 96));
+        if (!sphere) return Error{sphere.error()};
+        for (int metal = 0; metal < 2; ++metal)
+            for (int i = 0; i < 7; ++i) {
+                MaterialDef m;
+                m.baseColor = metal ? vec3(1.0f, 0.71f, 0.29f) : vec3(0.5f, 0.08f, 0.05f); // gold; red dielectric
+                m.metallic = static_cast<f32>(metal);
+                m.roughness = 0.05f + 0.95f * static_cast<f32>(i) / 6.0f;
+                const Entity e = registry.create();
+                registry.add<Placement>(e, {m_origin + dvec3((i - 3) * 2.0, metal ? 2.2 : 0.2, 0.0)});
+                registry.add<Visual>(e, {*sphere, renderer->addMaterial(m)});
+            }
+
+        for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"fly.forward", "key:W, key:S*-1, axis:1*-1"}, {"fly.right", "key:D, key:A*-1, axis:0"},
+                 {"fly.up", "key:E, key:Q*-1"}, {"fly.fast", "key:Left Shift"}, {"look.enable", "mouse:3"},
+                 {"look.x", "mouse_x"}, {"look.y", "mouse_y"}, {"stick.x", "axis:2"}, {"stick.y", "axis:3"}}) {
+            Config defaults;
+            defaults.set(std::string("bindings.") + action, keys);
+            input.loadBindings(defaults);
+        }
+        input.loadBindings(settings); // the player's own bindings win
+        return Ok{};
+    }
+
+    void onUpdate(f64 delta, f64) override {
+        const bool look = input.down("look.enable");
+        if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
+        if (look) {
+            m_yaw -= input.value("look.x") * 0.0025;
+            m_pitch -= input.value("look.y") * 0.0025;
+        }
+        m_yaw -= input.value("stick.x") * 2.0 * delta;
+        m_pitch = glm::clamp(m_pitch - input.value("stick.y") * 2.0 * delta, -1.5, 1.5);
+        const dvec3 move(input.value("fly.right"), input.value("fly.up"), -input.value("fly.forward"));
+        m_position += orientation() * move * (input.down("fly.fast") ? 40.0 : 6.0) * delta;
+    }
+
+    void onRender(render::RenderScene& scene) override {
+        scene.camera.frame = m_frame;
+        scene.camera.position = m_position;
+        scene.camera.orientation = orientation();
+        scene.camera.verticalFov = glm::radians(50.0f);
+        scene.sunDirection = glm::normalize(vec3(0.5f, 0.6f, 0.7f));
+        scene.ambientLuminance = vec3(2500.0f, 3000.0f, 4000.0f);
+        registry.each<Placement, Visual>([&](Entity e, Placement& p, Visual& v) {
+            render::MeshInstance i;
+            i.mesh = v.mesh;
+            i.material = v.material;
+            i.position = p.position;
+            i.entity = e.index;
+            scene.instances.push_back(i);
+        });
+        for (int i = -10; i <= 10; ++i) {
+            const vec4 grey(0.12f, 0.12f, 0.12f, 1.0f);
+            scene.debugLine(m_origin + dvec3(i, -1, -10), m_origin + dvec3(i, -1, 10), grey);
+            scene.debugLine(m_origin + dvec3(-10, -1, i), m_origin + dvec3(10, -1, i), grey);
+        }
+    }
+
+    [[nodiscard]] dquat orientation() const {
+        return glm::angleAxis(m_yaw, dvec3(0, 1, 0)) * glm::angleAxis(m_pitch, dvec3(1, 0, 0));
+    }
+
+    FrameId m_frame;
+    dvec3 m_origin{0.0}, m_position{0.0};
+    f64 m_yaw = 0.0, m_pitch = 0.0;
+    bool m_looking = false;
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+    Game game;
+    return game.run(argc, argv);
+}
