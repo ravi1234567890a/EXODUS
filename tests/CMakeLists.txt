@@ -1,0 +1,53 @@
+# exodus_tests: CPU only, builds without the renderer.  cmake --build <dir> --target exodus_tests
+file(GLOB unit CONFIGURE_DEPENDS unit/*.cpp)
+add_executable(exodus_tests main.cpp ${unit})
+target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs)
+foreach(module noise planet terrain streaming)
+    if(TARGET exo_${module})
+        target_link_libraries(exodus_tests PRIVATE exo_${module})
+    endif()
+endforeach()
+add_test(NAME unit COMMAND exodus_tests)
+
+# exodus_engine_tests: input, cameras, meshes and the render graph's planning. No GPU needed.
+file(GLOB engine CONFIGURE_DEPENDS engine/*.cpp)
+add_executable(exodus_engine_tests main.cpp ${engine})
+target_link_libraries(exodus_engine_tests PRIVATE exo_app)
+add_dependencies(exodus_engine_tests shaders)
+add_test(NAME engine COMMAND exodus_engine_tests)
+
+# Runs the real application without a window. Needs any Vulkan 1.3 driver; a software one is enough for correctness.
+option(EXODUS_GPU_TESTS "Run tests that need a Vulkan driver" ON)
+if(EXODUS_GPU_TESTS)
+    add_test(NAME render_smoke COMMAND exodus --headless --size 640x400 --frames 8 --fixed-delta 0.016
+             --validation --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
+             --benchmark ${CMAKE_BINARY_DIR}/captures/smoke.csv)
+    set_tests_properties(render_smoke PROPERTIES TIMEOUT 120)
+    # Compute shaders checked against CPU code. Put test shaders in shaders/tests/ and use compute_fixture.h.
+    file(GLOB gpu CONFIGURE_DEPENDS gpu/*.cpp gpu/*.h)
+    add_executable(exodus_gpu_tests main.cpp ${gpu})
+    target_link_libraries(exodus_gpu_tests PRIVATE exo_render)
+    foreach(module noise planet terrain streaming)
+        if(TARGET exo_${module})
+            target_link_libraries(exodus_gpu_tests PRIVATE exo_${module})
+        endif()
+    endforeach()
+    add_dependencies(exodus_gpu_tests shaders)
+    add_test(NAME gpu_compute COMMAND exodus_gpu_tests)
+
+    set(gpu_tests render_smoke gpu_compute)
+    # The same with a real window, swapchain and debug UI, on a virtual display.
+    find_program(XVFB_RUN xvfb-run)
+    if(XVFB_RUN)
+        add_test(NAME window_smoke COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x800x24" $<TARGET_FILE:exodus>
+                 --size 1280x800 --frames 20 --no-vsync --validation
+                 --screenshot ${CMAKE_BINARY_DIR}/captures/window.png)
+        set_tests_properties(window_smoke PROPERTIES TIMEOUT 120)
+        list(APPEND gpu_tests window_smoke)
+    endif()
+    if(EXODUS_SANITIZER)
+        # Mesa's driver keeps 112 bytes in globals that look leaked once the driver is unloaded. The CPU tests
+        # still check for leaks.
+        set_tests_properties(${gpu_tests} PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    endif()
+endif()
