@@ -41,6 +41,8 @@ public:
     // Batch form for patch building. Must give exactly the same values as elevation(), which the default loops over.
     virtual void elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const;
     [[nodiscard]] virtual SurfaceSample sample(const dvec3& direction, f64 minWavelength) const = 0;
+    // Batch form of sample(), under the same rule.
+    virtual void sampleBatch(std::span<const dvec3> directions, f64 minWavelength, std::span<SurfaceSample> out) const;
 };
 
 // Unit terrain normal at `direction`, from a sample's elevation and slope.
