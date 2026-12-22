@@ -644,7 +644,7 @@
       "license": "CC0-1.0",
       "technique": "surface-photogrammetry",
       "biome": "grassland",
-      "use": "Mossy green grass, near ground",
+      "use": "Moss and leaf litter on soil, near ground",
       "tile_m": 2.1,
       "resolution": "2k",
       "maps": [
@@ -654,7 +654,7 @@
         "displacement",
         "ao"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "Moss001",
@@ -676,20 +676,20 @@
         "displacement",
         "ao"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
-      "id": "Snow014",
+      "id": "Snow006",
       "source": "ambientcg",
-      "page": "https://ambientcg.com/view?id=Snow014",
+      "page": "https://ambientcg.com/view?id=Snow006",
       "authors": [
         "ambientCG"
       ],
       "license": "CC0-1.0",
       "technique": "surface-photogrammetry",
       "biome": "snow",
-      "use": "Second snow layer to break up tiling",
-      "tile_m": null,
+      "use": "Compacted snow cover, near ground",
+      "tile_m": 2.5,
       "resolution": "2k",
       "maps": [
         "color",
@@ -698,7 +698,7 @@
         "displacement",
         "ao"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "LeafSet024",
@@ -720,7 +720,7 @@
         "displacement",
         "opacity"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "LeafSet029",
@@ -743,7 +743,7 @@
         "opacity",
         "scattering"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "LeafSet023",
@@ -766,7 +766,7 @@
         "opacity",
         "scattering"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "Foliage008",
@@ -789,19 +789,19 @@
         "opacity",
         "scattering"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
-      "id": "Foliage005",
+      "id": "Foliage007",
       "source": "ambientcg",
-      "page": "https://ambientcg.com/view?id=Foliage005",
+      "page": "https://ambientcg.com/view?id=Foliage007",
       "authors": [
         "ambientCG"
       ],
       "license": "CC0-1.0",
       "technique": "surface-photometric-stereo",
       "biome": "vegetation",
-      "use": "Grass and small plants for ground cards",
+      "use": "Small grass tufts for ground cards",
       "tile_m": null,
       "resolution": "2k",
       "maps": [
@@ -809,9 +809,10 @@
         "normal",
         "roughness",
         "displacement",
-        "opacity"
+        "opacity",
+        "scattering"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "DiamondPlate009",
@@ -823,7 +824,7 @@
       "license": "CC0-1.0",
       "technique": "surface-photogrammetry",
       "biome": "spacecraft",
-      "use": "Ramp and interior floor",
+      "use": "Worn, dirty ramp floor",
       "tile_m": null,
       "resolution": "2k",
       "maps": [
@@ -834,7 +835,7 @@
         "ao",
         "metalness"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
       "id": "Metal063",
@@ -846,7 +847,7 @@
       "license": "CC0-1.0",
       "technique": "surface-approximated",
       "biome": "spacecraft",
-      "use": "Dark bare metal, landing gear and fittings",
+      "use": "Grey metal with light rust, landing gear and fittings",
       "tile_m": null,
       "resolution": "2k",
       "maps": [
@@ -856,28 +857,29 @@
         "displacement",
         "metalness"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     },
     {
-      "id": "Fabric083",
+      "id": "Fabric030",
       "source": "ambientcg",
-      "page": "https://ambientcg.com/view?id=Fabric083",
+      "page": "https://ambientcg.com/view?id=Fabric030",
       "authors": [
         "ambientCG"
       ],
       "license": "CC0-1.0",
-      "technique": "surface-photometric-stereo",
+      "technique": "surface-approximated",
       "biome": "spacecraft",
-      "use": "Cockpit seat fabric",
+      "use": "Plain dark cockpit seat fabric",
       "tile_m": null,
       "resolution": "2k",
       "maps": [
         "color",
         "normal",
         "roughness",
-        "displacement"
+        "displacement",
+        "ao"
       ],
-      "inspected": null
+      "inspected": "2026-12-22"
     }
   ]
 }

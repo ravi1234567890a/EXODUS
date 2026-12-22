@@ -66,15 +66,15 @@ required. We plan to credit both sources in the game anyway.
 | [bark_willow_02](https://polyhaven.com/a/bark_willow_02) | Poly Haven | Charlotte Baglioni | CC0-1.0 | vegetation | Trunks, deeply fissured bark | 2K | 2026-12-22 |
 | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Painted hull panels | 4K | 2026-12-22 |
 | [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Rust-worn metal panels near engines | 2K | 2026-12-22 |
-| [Ground037](https://ambientcg.com/view?id=Ground037) | ambientCG | ambientCG | CC0-1.0 | grassland | Mossy green grass, near ground | 2K | Not yet |
-| [Moss001](https://ambientcg.com/view?id=Moss001) | ambientCG | ambientCG | CC0-1.0 | forest | Dense moss on ground, rock and trunks | 2K | Not yet |
-| [Snow014](https://ambientcg.com/view?id=Snow014) | ambientCG | ambientCG | CC0-1.0 | snow | Second snow layer to break up tiling | 2K | Not yet |
-| [LeafSet024](https://ambientcg.com/view?id=LeafSet024) | ambientCG | ambientCG | CC0-1.0 | vegetation | Broad leaves for tree and shrub cards | 2K | Not yet |
-| [LeafSet029](https://ambientcg.com/view?id=LeafSet029) | ambientCG | ambientCG | CC0-1.0 | vegetation | Ivy leaves for vines and ground cover | 2K | Not yet |
-| [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | ambientCG | ambientCG | CC0-1.0 | vegetation | Light green leaves for shrub cards | 2K | Not yet |
-| [Foliage008](https://ambientcg.com/view?id=Foliage008) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass blades for grass cards | 2K | Not yet |
-| [Foliage005](https://ambientcg.com/view?id=Foliage005) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass and small plants for ground cards | 2K | Not yet |
-| [DiamondPlate009](https://ambientcg.com/view?id=DiamondPlate009) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Ramp and interior floor | 2K | Not yet |
-| [Metal063](https://ambientcg.com/view?id=Metal063) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Dark bare metal, landing gear and fittings | 2K | Not yet |
-| [Fabric083](https://ambientcg.com/view?id=Fabric083) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Cockpit seat fabric | 2K | Not yet |
+| [Ground037](https://ambientcg.com/view?id=Ground037) | ambientCG | ambientCG | CC0-1.0 | grassland | Moss and leaf litter on soil, near ground | 2K | 2026-12-22 |
+| [Moss001](https://ambientcg.com/view?id=Moss001) | ambientCG | ambientCG | CC0-1.0 | forest | Dense moss on ground, rock and trunks | 2K | 2026-12-22 |
+| [Snow006](https://ambientcg.com/view?id=Snow006) | ambientCG | ambientCG | CC0-1.0 | snow | Compacted snow cover, near ground | 2K | 2026-12-22 |
+| [LeafSet024](https://ambientcg.com/view?id=LeafSet024) | ambientCG | ambientCG | CC0-1.0 | vegetation | Broad leaves for tree and shrub cards | 2K | 2026-12-22 |
+| [LeafSet029](https://ambientcg.com/view?id=LeafSet029) | ambientCG | ambientCG | CC0-1.0 | vegetation | Ivy leaves for vines and ground cover | 2K | 2026-12-22 |
+| [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | ambientCG | ambientCG | CC0-1.0 | vegetation | Light green leaves for shrub cards | 2K | 2026-12-22 |
+| [Foliage008](https://ambientcg.com/view?id=Foliage008) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass blades for grass cards | 2K | 2026-12-22 |
+| [Foliage007](https://ambientcg.com/view?id=Foliage007) | ambientCG | ambientCG | CC0-1.0 | vegetation | Small grass tufts for ground cards | 2K | 2026-12-22 |
+| [DiamondPlate009](https://ambientcg.com/view?id=DiamondPlate009) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Worn, dirty ramp floor | 2K | 2026-12-22 |
+| [Metal063](https://ambientcg.com/view?id=Metal063) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Grey metal with light rust, landing gear and fittings | 2K | 2026-12-22 |
+| [Fabric030](https://ambientcg.com/view?id=Fabric030) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Plain dark cockpit seat fabric | 2K | 2026-12-22 |
 <!-- END GENERATED TABLE -->

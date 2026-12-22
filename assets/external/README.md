@@ -32,9 +32,13 @@ then set `inspected` in `textures.json` to the date. Leave it null until then.
 | `burned_ground_01` | Covered in pine needles, wrong for a volcanic area |
 | `palm_tree_bark` | Cut marks that repeat on every tile |
 | `aerial_grass_rock` | Obvious repeat, off color |
+| `Snow014` | Grass tufts showing through, which repeat on every tile |
+| `Snow011`, `Snow013` | Footprints and tire tracks |
+| `Foliage005` | Only three wide blades, and normals that do not match its height map |
+| `Fabric083` | Checkered cloth, wrong for a cockpit |
 
-Poly Haven has no clean snow set. `snow_03` is thin snow over soil, so full snow cover depends on
-ambientCG's `Snow014`.
+`Snow006` is the only photographed snow found on either site that is both clean and bright. Vary it in
+the terrain shader, because there is no second set to blend it with.
 
 ## Why the images are not in Git
 
@@ -53,6 +57,9 @@ One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 G
   displacement, where the steps would show.
 - PNG normal and height files can carry extra channels. Read RGB for normals and R for height.
 - `damp_beach_sand_02` is as rough as dry sand (0.91), so wetness has to come from the shader.
+- In the leaf and grass sets, the color outside the cut-out is white or grey. Extend the leaf color
+  outward before making mipmaps, or the edges will get pale halos.
+- `DiamondPlate009` is mostly covered in dirt, so its metalness map is nearly black by design.
 - `color` is sRGB. Every other map is linear.
 - `tile_m` is the real-world width of one repeat in meters, or null where the source gives none.
   ambientCG does not state a unit; its values are read as centimeters.

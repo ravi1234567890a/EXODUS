@@ -1,4 +1,119 @@
 {
+  "DiamondPlate009": {
+    "resolution": "2k",
+    "sha256": {
+      "DiamondPlate009_ao.png": "35b03853dad00a18c4421531c9cc2622d590e6395a566a29273d2e432240bda9",
+      "DiamondPlate009_color.png": "1dbaa1287f3e419048573373c1df9e70edad1b4a25a6918d2d15345370b6e1ad",
+      "DiamondPlate009_displacement.png": "6aa73db5b4cdacbc77770d763dd85b9e3d8303c83d6221c4de4536aa2228a198",
+      "DiamondPlate009_metalness.png": "2d0a49be5d237debae1a3e9e99d108cb06c4f41735c61bc41a22ce44a9cc9ffb",
+      "DiamondPlate009_normal.png": "3af3994e16f3e273320c137a5d9944098b992bde62397b9191925fd88387c6e4",
+      "DiamondPlate009_roughness.png": "40828ccb1859f0a5f2dbe46aaa72a361931dc2048ff51f0e3871a7d9a60dbf62"
+    }
+  },
+  "Fabric030": {
+    "resolution": "2k",
+    "sha256": {
+      "Fabric030_ao.png": "0e66d5b882a03c99d09738787dd78c5db02fc084497d6c32d9da98d278168125",
+      "Fabric030_color.png": "8a52655ab5feb2db53af85d83a76c05f6767d7ffbf4b31da2f91d3914a21dcbe",
+      "Fabric030_displacement.png": "beb3a86c3ccba9eb017a0c9f0b911564ea8f6dbf70f7c7bcfa995c94ca18f7d6",
+      "Fabric030_normal.png": "4b532e1da1948fb031462f1188f895e51f80dd9f7d96f4f7d5948c4880167b20",
+      "Fabric030_roughness.png": "8de42be0db8403d574ca4b3e055d6fb9812ab6f73b6c3b9e15f6ef3daf64b3ee"
+    }
+  },
+  "Foliage007": {
+    "resolution": "2k",
+    "sha256": {
+      "Foliage007_color.png": "aded0aa94d784a41a75beb7f760d0beb32bbb01f613c6523e4e94a4c5e6f4aa6",
+      "Foliage007_displacement.png": "8883f0ecce712d8f3f7340ce41af24ab7c025afd5b64d70a6e81aa47747718a4",
+      "Foliage007_normal.png": "d5f4170e39c627b61bb46e29e9aa9c3122c63e40d2282cedfc811cbe7c2b9018",
+      "Foliage007_opacity.png": "9e405d43fc5c35583605274b7300ca4c77c9d7cb1f4f83b58afd2293609ea995",
+      "Foliage007_roughness.png": "7de359d506eddc2ed09a3e19376e8b453e16fbc42a16c6f9584e484c8b7efe83",
+      "Foliage007_scattering.png": "16bac37ff73b6b258c8f03a5cc03d3d9c8853b8535e7abb94cbcd031e54f1441"
+    }
+  },
+  "Foliage008": {
+    "resolution": "2k",
+    "sha256": {
+      "Foliage008_color.png": "9df6d50f3914039e79a1f981809b5d33a0601e61214583571c34c47b30e02356",
+      "Foliage008_displacement.png": "65c9313b800a99411f5a65f05987e12a2e0861d1a77653e2f6aba6cfbd25e761",
+      "Foliage008_normal.png": "c993b7a0a9620dfda699dc314903320a78106bce6cf73aceb3481e4adb2b8a48",
+      "Foliage008_opacity.png": "143a53e12f8db7150bab336d926bcd78cb5aadcedbdc9b23a206621fe4cdc535",
+      "Foliage008_roughness.png": "6147bbe820c28e25a0ace46c687c5f4d98f6e55325b3687a8933d4fbb879ceec",
+      "Foliage008_scattering.png": "a0d725404a6addb4a76e59bf5df937c616936470fdc3b23d285ac8a7dbd14034"
+    }
+  },
+  "Ground037": {
+    "resolution": "2k",
+    "sha256": {
+      "Ground037_ao.png": "9fd7b6f6a73c2b4615d9e78f30373f78c2c2aea8be676d3c3cf2d852f3d8e597",
+      "Ground037_color.png": "d8422045bc369dc1f113bfe3ee9a91faebeb65f074259770bc9bfd96357bfa85",
+      "Ground037_displacement.png": "4b2bb93973390c7be7a32b774a3c03726860bf753006ff0b177854bb64c9b395",
+      "Ground037_normal.png": "50d0027364638eecf4c5b4f4c42bfe2a191b4a3affc6309403df0aa4f6a21e8b",
+      "Ground037_roughness.png": "2b627a44ef1321d464f0eb6a0728617f97ab996be68bd9f7dd3bbb9e84c8b037"
+    }
+  },
+  "LeafSet023": {
+    "resolution": "2k",
+    "sha256": {
+      "LeafSet023_color.png": "717d09ed98a6a9802e3cf65a629218beec72a1e2a8f284481df3584a7358f70f",
+      "LeafSet023_displacement.png": "c9b88152f51f279bb08e08a30ad5f4148776bf5f9bc530d3c8ff0de5fd7889b6",
+      "LeafSet023_normal.png": "bfc4237798a6295eb8e8da9a33f1ead50be0dca37b27be3c851e494b51991304",
+      "LeafSet023_opacity.png": "babdaccf065cca4912abff54d167a178ab33e3a25e87afbe99d45395b1820e7f",
+      "LeafSet023_roughness.png": "fb2ac4431e11314ba5eb96399d1acd5303b41d8dffc049af4a14796767091470",
+      "LeafSet023_scattering.png": "ecba468400e378632071bf9c28a4790ea8c36844e1e40fc9bd267ac12d5581b0"
+    }
+  },
+  "LeafSet024": {
+    "resolution": "2k",
+    "sha256": {
+      "LeafSet024_color.png": "b2557b2023a9214cef41469425e297d7edc2d1c8732086b406c2232e65d085eb",
+      "LeafSet024_displacement.png": "d4cbf5df9920db5081de5a50c2f28853ede468cb45e6cc82b115b572530ad45a",
+      "LeafSet024_normal.png": "d0465c093f5ae523f907e71d3b2957a3a79c62ce10a0664de21df6e3d8f17a36",
+      "LeafSet024_opacity.png": "c551d679ebbf69738a32c59c4288a99cd29d9817cb58ea6a1e8795de92e28ccc",
+      "LeafSet024_roughness.png": "c72a5c9557b1f5950fbdf333cb42588915ae61d5c566fea625e9c9e9b67a1fb2"
+    }
+  },
+  "LeafSet029": {
+    "resolution": "2k",
+    "sha256": {
+      "LeafSet029_color.png": "3f81e664880a893efbcaefa32086e3bad54fb9cb103858ecac67f367940c8e2c",
+      "LeafSet029_displacement.png": "531164baaa1526561890ece1c1b25908232bf7839b98a32a46b3dfb4b3713b8d",
+      "LeafSet029_normal.png": "b01091049f4bd84f9bf5723739098daffc59a38f1f9393545d6390df60fd1811",
+      "LeafSet029_opacity.png": "3e8624d352429609732ef581f3daa5d2c154fc15181556ca3324f093b1ed9f9a",
+      "LeafSet029_roughness.png": "c44a0d332f675dacde28b2254d462acd1f5760032e8ac109415b6179de89cf99",
+      "LeafSet029_scattering.png": "b0e3d413dd340837e6bd1f8c80b5d13e7d3a2711ca6612d06f6971f167a204fd"
+    }
+  },
+  "Metal063": {
+    "resolution": "2k",
+    "sha256": {
+      "Metal063_color.png": "d0f78bbb96665a00707bf6ddf7ef67de055c72673bf5fa5b2952705cfcfbbe65",
+      "Metal063_displacement.png": "2f57fd3a3cb55c562a0c492d853d977b0517c0004a167e1d1107e9212804f5b4",
+      "Metal063_metalness.png": "000e19ba2bbad28ae3fff2a1b67e86c7a9ce5ec2db98cf7f8b5de6826be98e12",
+      "Metal063_normal.png": "862f0ccb0be58d2c02b9abb23806a6b1fc8cc18ed7a2daa5797b040ac23588d3",
+      "Metal063_roughness.png": "468abd4cbbea5f26e682a412775802d4a6ff7736390db9595af97c9087fec999"
+    }
+  },
+  "Moss001": {
+    "resolution": "2k",
+    "sha256": {
+      "Moss001_ao.png": "95f8f38616107b16d96154d46acc4eb242734a05321a74bb1ef0de63fece3226",
+      "Moss001_color.png": "2497153412b0c21d160c8ba1f5cc6af24cc280a19e23fbbba7de27a7828409e1",
+      "Moss001_displacement.png": "aa75108a69697defdcd74e08a36535330da974e243fc9b58aa14ce0dba54abc0",
+      "Moss001_normal.png": "fdfa8140203f0d63286452e895de3a92a4997f3a2a0d917c9e6b1ea65bb8b68d",
+      "Moss001_roughness.png": "005e08c78b660e39ac8e7dde647c59e90c26adae9fef88d48284e18c1e2a0478"
+    }
+  },
+  "Snow006": {
+    "resolution": "2k",
+    "sha256": {
+      "Snow006_ao.png": "ad90520c8b204362b0cbc4cb3b17875a16745322a8bde02b6caaa6720dd4879c",
+      "Snow006_color.png": "7e06ca048257c4ad54fe1bc39d1fd1a36e080509071902c9614e982ed1e296e2",
+      "Snow006_displacement.png": "762337b8fe228fe27029e857c85a95cbea85ee1ce739b652ebdf263f57223ba5",
+      "Snow006_normal.png": "d870a9eda6a25b7de52d897b90354c2535a9b41a5265651fd57260c3f81e1dc8",
+      "Snow006_roughness.png": "4a9da68a927b19fd670752bcb060f0b5a99bc1ddd0a0bb3b1449984c31f804c0"
+    }
+  },
   "aerial_beach_01": {
     "resolution": "2k",
     "sha256": {
