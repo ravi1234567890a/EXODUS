@@ -53,7 +53,7 @@ jobs:
       - run: cmake --build --preset windows-release --parallel
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
       # program works but says nothing about speed.
-      - run: ctest --test-dir build/windows -C Release --output-on-failure -E render_smoke
+      - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_smoke|gpu_compute"
       - name: Install a software Vulkan driver (Mesa lavapipe)
         id: mesa
         continue-on-error: true
@@ -68,7 +68,7 @@ jobs:
           "VK_DRIVER_FILES=C:\mesa\x64\lvp_icd.x86_64.json" >> $env:GITHUB_ENV
       - name: Render on the software driver
         if: steps.mesa.outcome == 'success'
-        run: ctest --test-dir build/windows -C Release --output-on-failure -R render_smoke
+        run: ctest --test-dir build/windows -C Release --output-on-failure -R "render_smoke|gpu_compute"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
