@@ -164,18 +164,29 @@ TEST_CASE("mesher: repeatable, bounded and cancellable") {
     CHECK(PatchMesher(planet, {kCells}, std::vector<f64>(25, 1.0)).build(id, 1, cancel) == nullptr);
 }
 
-TEST_CASE("level errors bound the distance to the true surface") {
+TEST_CASE("level errors hold for the promised share of the surface") {
     const WavePlanet planet;
-    const auto errors = estimateLevelErrors(planet, {kCells}, 16);
-    for (size_t level = 1; level < errors.size(); ++level) CHECK(errors[level] < errors[level - 1]);
-    for (const PatchId& id : {PatchId{0, 3, 2, 5}, PatchId{2, 8, 128, 128}, PatchId{5, 14, 9000, 123}}) {
-        const auto p = buildPatch(planet, id);
-        for (u32 j = 0; j < kCells; ++j)
-            for (u32 i = 0; i < kCells; ++i) { // middle of each cell, on the shared diagonal
-                const dvec3 mesh = 0.5 * (worldAt(*p, i, j) + worldAt(*p, i + 1, j + 1));
-                const dvec3 d = glm::normalize(mesh);
-                const f64 truth = planet.desc().radius + planet.elevation(d, 0);
-                REQUIRE(std::abs(glm::length(mesh) - truth) <= errors[id.level]);
-            }
+    const auto errors = estimateLevelErrors(planet, {kCells}, 16, 0.95);
+    const auto extremes = estimateLevelErrors(planet, {kCells}, 16, 1.0);
+    for (size_t level = 1; level < errors.size(); ++level) {
+        CHECK(errors[level] < errors[level - 1]);
+        CHECK(errors[level] < extremes[level]);
+    }
+    Random random(Seed{9}.child("check"));
+    for (const u8 level : {u8{3}, u8{8}, u8{14}}) {
+        int within = 0, total = 0;
+        for (int k = 0; k < 40; ++k) {
+            const PatchId id{static_cast<u8>(random.below(6)), level, random.below(1u << level),
+                             random.below(1u << level)};
+            const auto p = buildPatch(planet, id);
+            for (u32 j = 0; j < kCells; ++j)
+                for (u32 i = 0; i < kCells; ++i) { // middle of each cell, on the shared diagonal
+                    const dvec3 mesh = 0.5 * (worldAt(*p, i, j) + worldAt(*p, i + 1, j + 1));
+                    const f64 truth = planet.desc().radius + planet.elevation(glm::normalize(mesh), 0);
+                    within += std::abs(glm::length(mesh) - truth) <= errors[level];
+                    ++total;
+                }
+        }
+        CHECK(within >= 0.92 * total); // the diagonal's middle is the worst of the sampled places
     }
 }

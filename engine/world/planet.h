@@ -35,8 +35,8 @@ public:
     virtual ~PlanetSurface() = default;
     [[nodiscard]] virtual const PlanetDesc& desc() const = 0;
     // `direction` is a unit vector in the planet surface frame. Detail with a wavelength below `minWavelength`
-    // metres is left out (faded, not cut); 0 asks for full detail. Terrain patches that share vertices must use the
-    // same cutoff, or their edges will not meet.
+    // metres is left out (faded, not cut); 0 asks for full detail. Terrain patches of one level share a cutoff, so
+    // their edges meet; the vertex blend joins patches of different levels.
     [[nodiscard]] virtual f64 elevation(const dvec3& direction, f64 minWavelength) const = 0;
     // Batch form for patch building. Must give exactly the same values as elevation(), which the default loops over.
     virtual void elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const;
