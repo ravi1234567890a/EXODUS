@@ -1,0 +1,4 @@
+# For build_textures.py and check_textures.py. fetch_textures.py needs nothing.
+numpy>=2.0
+Pillow>=11.0
+etcpak==0.9.15  # MIT. Its BC7 encoder is bc7enc. Pinned so that rebuilt textures stay identical.

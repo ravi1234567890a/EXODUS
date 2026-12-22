@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Plain dark cockpit seat fabric
+[material]
+metallic = 1
+tile_metres = 0.2   # assumed; the source states no size
+height_metres = 0.001464   # estimated from the normal map
+[textures]
+base_color = textures/Fabric030/albedo.ktx2
+normal = textures/Fabric030/normal.ktx2
+orm = textures/Fabric030/orm.ktx2
+height = textures/Fabric030/height.ktx2

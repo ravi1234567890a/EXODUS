@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Mossy cliffs, far-distance layer
+[material]
+metallic = 0
+tile_metres = 50
+height_metres = 3.281   # estimated from the normal map
+[textures]
+base_color = textures/aerial_rocks_02/albedo.ktx2
+normal = textures/aerial_rocks_02/normal.ktx2
+orm = textures/aerial_rocks_02/orm.ktx2
+height = textures/aerial_rocks_02/height.ktx2

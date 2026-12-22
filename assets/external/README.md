@@ -19,6 +19,23 @@ in the OpenGL convention, that natural materials have an empty metallic channel,
 tile. It cannot tell a clean texture from one with footprints in it, so view each new set as well,
 then set `inspected` in `textures.json` to the date. Leave it null until then.
 
+## Building the engine's textures
+
+    pip install -r tools/assets/requirements.txt
+    python tools/assets/build_textures.py
+
+This writes `assets/textures/<id>/{albedo,normal,orm,height}.ktx2` (not committed, about 860 MB for all
+sets) and `assets/materials/<id>.material` (committed). A second run only rebuilds sets whose sources
+changed. The engine reads the files with `loadKtx2` in `engine/assets/ktx2.h`, which can load just the
+small mipmaps first.
+
+- Color mipmaps are averaged in linear light, and normals are brought back to unit length at every level.
+- Leaf and grass sets carry their mask in the alpha of `albedo`. Color is extended past the leaf edges,
+  so there are no pale halos, and thin blades keep their coverage in small mipmaps. Test alpha at 0.5.
+- `height_metres` is an estimate: the range at which the height map's slopes best match the normal map.
+  No source states it. Five sets also have an assumed `tile_metres`, which the material file marks.
+- The `scattering` maps of the leaf sets are not converted yet, because materials have no slot for them.
+
 ## Sets that were tried and rejected
 
 | Set | Why |
@@ -45,20 +62,15 @@ the terrain shader, because there is no second set to blend it with.
 One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 GiB of storage and
 10 GiB of downloads a month for the whole account, so a handful of clones would use it up.
 
-## Notes for the engine's importer
+## Notes on the source files
 
-- Normal maps use the OpenGL convention (+Y up). Flip green if the renderer expects DirectX.
+- Normal maps use the OpenGL convention (+Y up), and so does the engine.
 - `arm` is packed: R is ambient occlusion, G roughness, B metallic. Poly Haven sets use it, and
   ambientCG sets have separate files.
-- Normalize normals after sampling. Some source maps are not unit length (`grass_ground` averages
-  0.88).
 - Height is 16-bit in most sets but 8-bit in `aerial_beach_01`, `coast_sand_rocks_02`, `lichen_rock`,
   `rocks_ground_01`, `aerial_rocks_02` and `snow_03`. Use those for blending, not for strong
   displacement, where the steps would show.
-- PNG normal and height files can carry extra channels. Read RGB for normals and R for height.
 - `damp_beach_sand_02` is as rough as dry sand (0.91), so wetness has to come from the shader.
-- In the leaf and grass sets, the color outside the cut-out is white or grey. Extend the leaf color
-  outward before making mipmaps, or the edges will get pale halos.
 - `DiamondPlate009` is mostly covered in dirt, so its metalness map is nearly black by design.
 - `color` is sRGB. Every other map is linear.
 - `tile_m` is the real-world width of one repeat in meters, or null where the source gives none.
