@@ -22,7 +22,12 @@ else()
     set(EXODUS_GLSLANG_COMMAND ${EXODUS_GLSLANG})
 endif()
 
-set(EXODUS_SHADER_OUT ${CMAKE_BINARY_DIR}/bin/shaders)
+# Visual Studio puts executables in bin/<configuration>.
+if(CMAKE_CONFIGURATION_TYPES)
+    set(EXODUS_SHADER_OUT ${CMAKE_BINARY_DIR}/bin/$<CONFIG>/shaders)
+else()
+    set(EXODUS_SHADER_OUT ${CMAKE_BINARY_DIR}/bin/shaders)
+endif()
 
 function(exodus_add_shaders target)
     file(GLOB_RECURSE includes CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.glsl ${CMAKE_SOURCE_DIR}/shaders/*.h)
@@ -34,7 +39,8 @@ function(exodus_add_shaders target)
     foreach(src IN LISTS sources)
         file(RELATIVE_PATH rel ${CMAKE_SOURCE_DIR}/shaders ${src})
         set(out ${EXODUS_SHADER_OUT}/${rel}.spv)
-        get_filename_component(outdir ${out} DIRECTORY)
+        get_filename_component(subdir ${rel} DIRECTORY)
+        set(outdir ${EXODUS_SHADER_OUT}/${subdir})
         add_custom_command(OUTPUT ${out}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${outdir}
             COMMAND ${EXODUS_GLSLANG_COMMAND} -V --target-env vulkan1.3

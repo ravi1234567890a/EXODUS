@@ -136,6 +136,8 @@ TEST_CASE("patches: children share the parent's points exactly") {
                                  patchDirection(parent, i / 2 + (q & 1) * 16, j / 2 + (q >> 1) * 16, 32)));
     }
     CHECK(parent.key() != parent.child(0).key());
+    const PatchId deepest{5, PatchId::kMaxLevel, (1u << 24) - 1, 12345};
+    CHECK(PatchId::fromKey(deepest.key()) == deepest);
 }
 
 TEST_CASE("surface normal of a slope") {
