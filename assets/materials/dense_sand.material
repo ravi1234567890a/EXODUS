@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Dry beach sand, near ground
+[material]
+metallic = 0
+tile_metres = 1.8
+height_metres = 0.01908   # estimated from the normal map
+[textures]
+base_color = textures/dense_sand/albedo.ktx2
+normal = textures/dense_sand/normal.ktx2
+orm = textures/dense_sand/orm.ktx2
+height = textures/dense_sand/height.ktx2

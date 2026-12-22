@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Trunks, plated bark
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.02059   # estimated from the normal map
+[textures]
+base_color = textures/pine_bark/albedo.ktx2
+normal = textures/pine_bark/normal.ktx2
+orm = textures/pine_bark/orm.ktx2
+height = textures/pine_bark/height.ktx2
