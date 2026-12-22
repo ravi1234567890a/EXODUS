@@ -129,8 +129,9 @@ private:
         bool isStreamed = false;
         StreamedTextureId streamed[4]; // base colour, normal, orm, height
         f32 nearest = 0.0f;            // metres to the closest use this frame
+        bool dirty = true;             // the GPU copy is out of date; written once per frame, in render()
     };
-    void uploadMaterial(MaterialHandle h);
+    void uploadMaterials();
     void streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian);
 
     struct Screenshot {

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstring>
 #include <glm/gtc/packing.hpp>
+#include <utility>
 
 namespace exo::render {
 namespace {
@@ -95,9 +96,7 @@ Renderer::~Renderer() {
 
 MaterialHandle Renderer::addMaterial(const MaterialDef& def, const MaterialTextures& textures) {
     EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
-    const MaterialHandle h = m_materials.insert({def, textures});
-    uploadMaterial(h);
-    return h;
+    return m_materials.insert({def, textures});
 }
 MaterialHandle Renderer::addStreamedMaterial(const MaterialDef& def) {
     EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
@@ -105,43 +104,43 @@ MaterialHandle Renderer::addStreamedMaterial(const MaterialDef& def) {
     const std::string* paths[] = {&def.baseColorTexture, &def.normalTexture, &def.ormTexture, &def.heightTexture};
     for (int i = 0; i < 4; ++i)
         if (!paths[i]->empty()) record.streamed[i] = m_textures->acquire(*paths[i]);
-    const MaterialHandle h = m_materials.insert(std::move(record));
-    uploadMaterial(h);
-    return h;
+    return m_materials.insert(std::move(record));
 }
 void Renderer::updateMaterial(MaterialHandle h, const MaterialDef& def, const MaterialTextures& textures) {
     MaterialRecord* m = m_materials.get(h);
     EXO_ASSERT(m && !m->isStreamed, "stale or streamed material handle");
     m->def = def;
     m->textures = textures;
-    uploadMaterial(h);
+    m->dirty = true;
 }
 void Renderer::removeMaterial(MaterialHandle h) {
     const MaterialRecord m = m_materials.remove(h);
     for (const StreamedTextureId id : m.streamed) m_textures->release(id);
 }
 
-void Renderer::uploadMaterial(MaterialHandle h) {
-    const MaterialRecord& r = *m_materials.get(h);
-    const gpu::TextureHandle fixed[] = {r.textures.baseColor, r.textures.normal, r.textures.orm, r.textures.height};
-    const auto index = [&](int i) {
-        if (r.isStreamed) return m_textures->sampledIndex(r.streamed[i]);
-        return fixed[i] ? m_device.get(fixed[i]).sampledIndex : gpu::kNoTexture;
-    };
-    shader::Material m{};
-    m.baseColor = r.def.baseColor;
-    m.roughness = r.def.roughness;
-    m.metallic = r.def.metallic;
-    m.emissive = r.def.emissive;
-    m.baseColorTexture = index(0);
-    m.normalTexture = index(1);
-    m.ormTexture = index(2);
-    m.heightTexture = index(3);
-    if (r.streamed[0] && m.baseColorTexture == gpu::kNoTexture) m.baseColor *= kMissingTextureTint;
-    m.uvScale = 1.0f / r.def.tileMetres;
-    m.terrainScale = terrainRepeatsPerMetre(r.def.tileMetres);
-    m.heightMetres = r.def.heightMetres;
-    m_device.upload<shader::Material>(m_materialBuffer, u64{h.index} * sizeof(m), std::span(&m, 1));
+void Renderer::uploadMaterials() {
+    m_materials.forEach([&](MaterialHandle h, MaterialRecord& r) {
+        if (!std::exchange(r.dirty, false)) return;
+        const gpu::TextureHandle fixed[] = {r.textures.baseColor, r.textures.normal, r.textures.orm, r.textures.height};
+        const auto index = [&](int i) {
+            if (r.isStreamed) return m_textures->sampledIndex(r.streamed[i]);
+            return fixed[i] ? m_device.get(fixed[i]).sampledIndex : gpu::kNoTexture;
+        };
+        shader::Material m{};
+        m.baseColor = r.def.baseColor;
+        m.roughness = r.def.roughness;
+        m.metallic = r.def.metallic;
+        m.emissive = r.def.emissive;
+        m.baseColorTexture = index(0);
+        m.normalTexture = index(1);
+        m.ormTexture = index(2);
+        m.heightTexture = index(3);
+        if (r.streamed[0] && m.baseColorTexture == gpu::kNoTexture) m.baseColor *= kMissingTextureTint;
+        m.uvScale = 1.0f / r.def.tileMetres;
+        m.terrainScale = terrainRepeatsPerMetre(r.def.tileMetres);
+        m.heightMetres = r.def.heightMetres;
+        m_device.upload<shader::Material>(m_materialBuffer, u64{h.index} * sizeof(m), std::span(&m, 1));
+    });
 }
 
 void Renderer::streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian) {
@@ -169,9 +168,9 @@ void Renderer::streamTextures(const RenderScene& scene, const TerrainRenderer::P
     });
     const auto& changed = m_textures->update();
     if (changed.empty()) return;
-    m_materials.forEach([&](MaterialHandle h, MaterialRecord& m) {
+    m_materials.forEach([&](MaterialHandle, MaterialRecord& m) {
         for (const StreamedTextureId id : m.streamed)
-            if (id && std::find(changed.begin(), changed.end(), id) != changed.end()) return uploadMaterial(h);
+            if (id && std::find(changed.begin(), changed.end(), id) != changed.end()) m.dirty = true;
     });
 }
 
@@ -196,6 +195,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     const TerrainRenderer::Prepared terrain = m_terrain->prepare(scene.terrain, scene.camera.position, materials);
     m_stats.terrainPatches = terrain.visible;
     streamTextures(scene, terrain, static_cast<f32>(size.y) / (2.0f * std::tan(scene.camera.verticalFov * 0.5f)));
+
+    uploadMaterials();
 
     // --- instances: doubles become camera-relative floats here, and only here ---
     auto* gpuInstances = m_instances.write<shader::Instance>(scene.instances.size());

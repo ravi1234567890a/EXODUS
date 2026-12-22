@@ -19,7 +19,8 @@ layout(location = 0) out vec4 outColor;
 
 const uint kMaxLayers = 8u;
 const float kNegligible = 0.02;
-const float kHeightBlend = 0.25;     // depth over which two layers mix, as a fraction of their height range
+const float kHeightBlend = 0.25;     // depth over which two layers mix, as a fraction of their height range; far
+                                     // away, where stones are smaller than a pixel, it widens to plain blending
 const float kFirstScaleTiles = 12.0; // the texture is enlarged beyond this many repeats from the camera ...
 const float kScaleStep = 4.0;        // ... by this factor, again and again, to hide repetition ...
 const float kMaxScaleSteps = 3.0;    // ... this many times. Must match kLargestTextureScale in terrain_renderer.h
@@ -153,6 +154,9 @@ void main() {
 
     // Height blending: a layer shows where its weight plus its height reaches near the highest one.
     if (gLayerCount > 1u) {
+        // A pixel covers a metre or so by the time `far` is 1.
+        float far = smoothstep(-3.0, 0.0, log2(max(length(gDx), length(gDy))));
+        float plain[kMaxLayers] = gLayerWeight;
         float highest = 0.0;
         for (uint i = 0u; i < gLayerCount; ++i) {
             if (gLayerWeight[i] < kNegligible) {
@@ -164,7 +168,8 @@ void main() {
             gLayerWeight[i] += h * min(1.0, 4.0 * gLayerWeight[i]);
             highest = max(highest, gLayerWeight[i]);
         }
-        for (uint i = 0u; i < gLayerCount; ++i) gLayerWeight[i] = max(gLayerWeight[i] - highest + kHeightBlend, 0.0);
+        for (uint i = 0u; i < gLayerCount; ++i)
+            gLayerWeight[i] = mix(max(gLayerWeight[i] - highest + kHeightBlend, 0.0) / kHeightBlend, plain[i], far);
     }
     float total = 0.0;
     for (uint i = 0u; i < gLayerCount; ++i) total += gLayerWeight[i];
