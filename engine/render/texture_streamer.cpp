@@ -1,5 +1,7 @@
 #include "render/texture_streamer.h"
 
+#include "assets/ktx2.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -75,6 +77,7 @@ TextureStreamer::~TextureStreamer() {
 }
 
 Result<TextureData> TextureStreamer::loadTextureUpTo(const std::string& path, u32 maxSize) {
+    if (path.ends_with(".ktx2")) return loadKtx2(path, maxSize); // reads only the levels it needs
     auto texture = loadTexture(path);
     if (!texture) return texture;
     size_t skip = 0;

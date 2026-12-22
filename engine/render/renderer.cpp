@@ -417,10 +417,10 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         m_graph.addPass(
             "overlay", PassKind::Graphics, [&](PassBuilder& p) { p.color(output, LoadOp::Load); }, m_overlay);
 
-    if (!m_screenshotPath.empty()) {
+    if (m_captureRequest) {
         const auto buffer = m_device.createBuffer({u64{size.x} * size.y * 4, gpu::MemoryKind::Readback, "screenshot"});
-        m_screenshots.push_back({std::move(m_screenshotPath), buffer, size, m_device.frameNumber()});
-        m_screenshotPath.clear();
+        m_screenshots.push_back({std::move(m_captureRequest), buffer, size, m_device.frameNumber()});
+        m_captureRequest = nullptr;
         const auto shot = m_graph.importBuffer("screenshot", buffer);
         m_graph.addPass(
             "screenshot", PassKind::Transfer,
@@ -447,17 +447,21 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     m_graph.execute(cmd);
 }
 
+void Renderer::requestScreenshot(std::string path) {
+    requestCapture([path = std::move(path)](uvec2 size, std::span<const u8> pixels) {
+        const Status saved = savePng(path, size, pixels);
+        if (saved.ok()) LOG_INFO("render", "saved {}", path);
+        else LOG_ERROR("render", "{}", saved.error());
+    });
+}
+
 void Renderer::finishScreenshots(bool wait) {
     if (m_screenshots.empty()) return;
     if (wait) m_device.waitIdle();
     std::erase_if(m_screenshots, [&](const Screenshot& s) {
         if (!wait && m_device.frameNumber() < s.frame + gpu::kFramesInFlight) return false;
         const auto* pixels = static_cast<const u8*>(m_device.get(s.buffer).mapped);
-        const Status saved = savePng(s.path, s.size, std::span(pixels, size_t{s.size.x} * s.size.y * 4));
-        if (saved.ok())
-            LOG_INFO("render", "saved {}", s.path);
-        else
-            LOG_ERROR("render", "{}", saved.error());
+        s.done(s.size, std::span(pixels, size_t{s.size.x} * s.size.y * 4));
         m_device.destroy(s.buffer);
         return true;
     });

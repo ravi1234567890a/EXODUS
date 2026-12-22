@@ -105,7 +105,10 @@ public:
     void render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 size);
 
     // Saves the next rendered image as PNG once the GPU has finished it.
-    void requestScreenshot(std::string path) { m_screenshotPath = std::move(path); }
+    void requestScreenshot(std::string path);
+    // Hands the next rendered image to `done` instead: RGBA8, sRGB-encoded, rows from the top.
+    using CaptureCallback = std::function<void(uvec2 size, std::span<const u8> pixels)>;
+    void requestCapture(CaptureCallback done) { m_captureRequest = std::move(done); }
     void finishScreenshots(bool wait); // called every frame; `wait` before shutdown
 
     RenderSettings settings;
@@ -131,7 +134,7 @@ private:
     void streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian);
 
     struct Screenshot {
-        std::string path;
+        CaptureCallback done;
         gpu::BufferHandle buffer;
         uvec2 size;
         u64 frame;
@@ -150,7 +153,7 @@ private:
     gpu::PipelineHandle m_terrainPipeline, m_terrainWire, m_terrainShadow;
     std::vector<SceneHook> m_hooks;
     OverlayHook m_overlay;
-    std::string m_screenshotPath;
+    CaptureCallback m_captureRequest;
     std::vector<Screenshot> m_screenshots;
     RenderStats m_stats;
 };
