@@ -52,8 +52,8 @@ public:
         for (const PatchRequest& r : f.requests) {
             wanted.insert(r.id.key());
             if (m_patches.contains(r.id.key())) continue;
-            const u32 due = m_due.try_emplace(r.id.key(), m_frame + (m_maxDelay ? mix64(r.id.key()) % m_maxDelay : 0))
-                                .first->second;
+            const u32 delay = m_maxDelay ? static_cast<u32>(mix64(r.id.key()) % m_maxDelay) : 0;
+            const u32 due = m_due.try_emplace(r.id.key(), m_frame + delay).first->second;
             if (due <= m_frame) m_patches[r.id.key()] = world().mesher.build(r.id, 0, {});
         }
         // Hostile on purpose: whatever is not wanted goes at once.
