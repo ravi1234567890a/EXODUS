@@ -11,6 +11,8 @@
 - `Fractal::fbm` always has mean 0 and RMS 1, so thresholds are written in standard deviations.
 - `Fractal::ridged` keeps the rounded crests of the old project's formula. `DomainWarp` moves sample positions.
 - `Jet` is a value with its gradient. Build terrain from Jets and the slope comes out exact.
+- `shaders/noise.glsl` is the shader version of simplex noise and fBm. Hashes match exactly. Positions go in as a
+  lattice cell and a float offset, from `toLattice` or `Fractal::octavesAt`. Ridges and warps have no shader version yet.
 - Give each field its own `Seed::child("name")`.
 
 ## How the Earth-like planet is built
@@ -36,10 +38,11 @@ The coastline is placed at a measured quantile, so each planet gets the ocean sh
 
 - Only `+ - * /` and `sqrt` on doubles. Reference values in `tests/unit/noise_test.cpp` and `planet_test.cpp` pin the
   exact bits. Changing one changes every generated world, so do it on purpose and say so.
-- Anything that reshapes the ground later, such as landing sites, should wrap a `PlanetSurface` in another one.
+- Anything that reshapes the ground later, such as landing sites, wraps a `PlanetSurface` in another one. A wrapper
+  must keep `PlanetDesc::minElevation` and `maxElevation` true for the reshaped ground, because terrain culls and picks
+  detail with them. It must also return the true slope of its own surface, and depend only on its inputs.
 
 ## Not done yet
 
-- No shader version of the noise. The hash was written with 32-bit operations so that one can match it.
 - No erosion, rivers, lakes, craters, caves or overhangs.
 - One recipe: Earth-like.

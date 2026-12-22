@@ -6,6 +6,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 
 #include "core/random.h"
 #include "noise/hash.h"
@@ -32,6 +33,16 @@ constexpr f64 detailWeight(f64 wavelength, f64 minWavelength) {
     return t * t * (3.0 - 2.0 * t);
 }
 
+// One octave around an origin, for shaders. Same layout as NoiseOctave in shaders/noise.glsl.
+struct LatticeOctave {
+    vec3 rows[3]{vec3(0.0f), vec3(0.0f), vec3(0.0f)}; // metres from the origin to lattice units
+    f32 amplitude = 0.0f;                             // includes the fractal's scale and the detail fade
+    glm::ivec3 cell{0};
+    vec3 offset{0.0f};
+    LatticeSeed seed;
+};
+static_assert(sizeof(LatticeOctave) == 80);
+
 class Fractal {
 public:
     Fractal() = default;
@@ -46,6 +57,10 @@ public:
     // minWavelength are replaced by their mean, so coarse levels keep the
     // same average height.
     [[nodiscard]] Jet ridged(const dvec3& p, f64 minWavelength = 0.0) const;
+
+    // Octaves of fbm() for evaluation near `origin` in a shader. Writes at most out.size() of them, clears the rest
+    // to zero amplitude, and returns how many contribute.
+    int octavesAt(const dvec3& origin, f64 minWavelength, std::span<LatticeOctave> out) const;
 
     [[nodiscard]] int octaves() const { return m_count; }
 
