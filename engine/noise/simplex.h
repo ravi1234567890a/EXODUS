@@ -24,4 +24,11 @@ inline constexpr f64 kSimplexRms = 0.3886;
 // The portable kernel. simplex3 uses AVX2 when the CPU has it; tests check that the two agree to the last bit.
 [[nodiscard]] Jet simplex3Reference(const dvec3& p, Seed seed);
 
+// A position split for shaders/noise.glsl: an exact lattice corner and a small offset that 32-bit floats can hold.
+struct LatticePoint {
+    glm::ivec3 cell{0}; // skewed lattice coordinates
+    vec3 offset{0.0f};  // from the cell's corner, lattice units
+};
+[[nodiscard]] LatticePoint toLattice(const dvec3& p);
+
 } // namespace exo::noise

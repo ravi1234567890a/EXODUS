@@ -195,4 +195,9 @@ Jet simplex3(const dvec3& p, Seed seed) { return simplex3(p, prepareSeed(seed));
 
 Jet simplex3Reference(const dvec3& p, Seed seed) { return simplexScalar(p, prepareSeed(seed)); }
 
+LatticePoint toLattice(const dvec3& p) {
+    const Cell c = locate(p);
+    return {glm::ivec3(c.i, c.j, c.k), vec3(c.d0)};
+}
+
 } // namespace exo::noise

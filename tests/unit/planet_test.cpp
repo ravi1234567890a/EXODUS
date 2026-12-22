@@ -220,3 +220,28 @@ TEST_CASE("planet: the same planet everywhere: exact bits, any thread, any order
     for (const u64 d : forward) all = mix64(all ^ d);
     CHECK(all == 0x60F71343608E7615ull);
 }
+
+TEST_CASE("planet: exact elevations of the demonstration planet") {
+    // CI runs this with GCC and Visual Studio: matching bits here mean both build the same world.
+    struct Reference {
+        dvec3 direction;
+        f64 minWavelength;
+        u64 bits;
+    };
+    const Reference references[] = {
+        {{0, 1, 0}, 0, 0xC0680CFD93E654A3ull},               // sea floor under the north pole
+        {{-0.64, 0.6, 0.48}, 0, 0x406758827BC028E7ull},      // grassland
+        {{0.48, -0.64, 0.6}, 0, 0x407D0EFC4899DF65ull},      // boreal forest
+        {{0.8, 0.36, -0.48}, 0, 0x40873CC6F2EE45F9ull},      // desert
+        {{-0.48, 0.8, -0.36}, 0, 0x40850E9483A6F9FDull},     // tundra
+        {{0.64, -0.6, -0.48}, 0, 0x40124D686D695DA8ull},     // beach
+        {{-0.64, 0.48, -0.6}, 0, 0x4094C18B6E330BA0ull},     // volcanic
+        {{0.8, 0.36, -0.48}, 1000, 0x40865BC0F7BD3379ull},   // desert, detail above 1 km only
+        {{-0.64, 0.48, -0.6}, 50000, 0x40985D3C84BD9DF7ull}, // volcanic, detail above 50 km only
+    };
+    for (const auto& r : references) {
+        const f64 e = demo().elevation(r.direction, r.minWavelength);
+        CAPTURE(e);
+        CHECK(std::bit_cast<u64>(e) == r.bits);
+    }
+}

@@ -76,6 +76,28 @@ Jet Fractal::fbm(const dvec3& p, f64 minWavelength) const {
     return total * m_fbmScale;
 }
 
+int Fractal::octavesAt(const dvec3& origin, f64 minWavelength, std::span<LatticeOctave> out) const {
+    int used = 0;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = {};
+        if (static_cast<int>(i) >= m_count) continue;
+        const Octave& o = m_octaves[i];
+        const f64 w = detailWeight(o.wavelength, minWavelength);
+        if (w == 0.0) continue;
+        const f64* m = o.m;
+        const LatticePoint at = toLattice({m[0] * origin.x + m[1] * origin.y + m[2] * origin.z + o.offset.x,
+                                           m[3] * origin.x + m[4] * origin.y + m[5] * origin.z + o.offset.y,
+                                           m[6] * origin.x + m[7] * origin.y + m[8] * origin.z + o.offset.z});
+        for (int row = 0; row < 3; ++row) out[i].rows[row] = vec3(m[row * 3], m[row * 3 + 1], m[row * 3 + 2]);
+        out[i].amplitude = static_cast<f32>(o.amplitude * w * m_fbmScale);
+        out[i].cell = at.cell;
+        out[i].offset = at.offset;
+        out[i].seed = o.seed;
+        ++used;
+    }
+    return used;
+}
+
 Jet Fractal::ridged(const dvec3& p, f64 minWavelength) const {
     Jet total;
     Jet weight(1.0);
