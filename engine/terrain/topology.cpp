@@ -56,16 +56,18 @@ f64 maxPatchDiameter(u32 level) {
     return 1.7321 * 1.41422 / static_cast<f64>(u64{1} << level);
 }
 
-f64 distanceToPatch(const dvec3& direction, const PatchId& id) {
+PatchOutline::PatchOutline(const PatchId& id)
+    : m_corners{patchDirection(id, 0, 0, 1), patchDirection(id, 1, 0, 1), patchDirection(id, 1, 1, 1),
+                patchDirection(id, 0, 1, 1)} {
+    for (size_t k = 0; k < 4; ++k) m_inward[k] = glm::normalize(glm::cross(m_corners[k], m_corners[(k + 1) % 4]));
+}
+
+f64 PatchOutline::distance(const dvec3& direction) const {
     // Lines of constant s or t are great circles, so a patch is a convex spherical polygon.
-    const std::array<dvec3, 4> corners{patchDirection(id, 0, 0, 1), patchDirection(id, 1, 0, 1),
-                                       patchDirection(id, 1, 1, 1), patchDirection(id, 0, 1, 1)};
     bool inside = true;
     f64 nearest = 2.0;
     for (size_t k = 0; k < 4; ++k) {
-        const dvec3& a = corners[k];
-        const dvec3& b = corners[(k + 1) % 4];
-        const dvec3 inward = glm::normalize(glm::cross(a, b));
+        const dvec3 &a = m_corners[k], &b = m_corners[(k + 1) % 4], &inward = m_inward[k];
         const f64 height = glm::dot(direction, inward);
         inside = inside && height >= 0.0;
         nearest = std::min(nearest, glm::distance(direction, a));

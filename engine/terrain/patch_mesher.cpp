@@ -84,31 +84,35 @@ f64 levelWavelength(const PlanetDesc& planet, u32 cells, u32 level) {
 }
 
 std::vector<f64> estimateLevelErrors(const PlanetSurface& surface, const MeshSettings& settings, u32 maxLevel,
-                                     u32 samples) {
+                                     f64 quantile, u32 samples) {
     EXO_ASSERT(maxLevel <= PatchId::kMaxLevel && settings.cells >= 2 && settings.cells % 2 == 0);
+    EXO_ASSERT(quantile > 0 && quantile <= 1 && samples > 0);
     const PlanetDesc& planet = surface.desc();
     const u32 n = settings.cells;
-    std::vector<f64> errors(maxLevel + 1, 0.0);
+    std::vector<f64> errors(maxLevel + 1, 0.0), distances(samples);
     for (u32 level = 0; level <= maxLevel; ++level) {
-        // Distance from this level's mesh to the next level's vertices; the finest is compared with full detail.
-        const f64 coarse = levelWavelength(planet, n, level);
-        const f64 fine = level < maxLevel ? levelWavelength(planet, n, level + 1) : 0.0;
+        const f64 wavelength = levelWavelength(planet, n, level);
         Random random(Seed{level}.child("terrain level errors"));
-        for (u32 k = 0; k < samples; ++k) {
+        for (f64& distance : distances) {
             const u32 patches = 1u << level;
             const PatchId id{static_cast<u8>(random.below(6)), static_cast<u8>(level), random.below(patches),
                              random.below(patches)};
-            const u32 i = random.below(2 * n), j = random.below(2 * n);
-            const auto at = [&](u32 a, u32 b, f64 wavelength) {
-                const dvec3 d = patchDirection(id, a, b, 2 * n);
+            // Middle of a cell's side or diagonal, where the flat mesh strays furthest from a curved surface.
+            const u32 middle = random.below(3);
+            const Ends e = parentEnds(2 * random.below(n) + (middle != 1), 2 * random.below(n) + (middle != 0));
+            const auto at = [&](u32 i, u32 j) {
+                const dvec3 d = patchDirection(id, i, j, 2 * n);
                 return d * (planet.radius + surface.elevation(d, wavelength));
             };
-            const Ends e = parentEnds(i, j);
-            const dvec3 mesh = 0.5 * (at(e.i0, e.j0, coarse) + at(e.i1, e.j1, coarse));
-            errors[level] = std::max(errors[level], glm::distance(mesh, at(i, j, fine)));
+            const dvec3 mesh = 0.5 * (at(e.i0, e.j0) + at(e.i1, e.j1));
+            const f64 length = glm::length(mesh);
+            distance = std::abs(length - planet.radius - surface.elevation(mesh / length, 0.0));
         }
+        const auto rank = static_cast<size_t>(std::ceil(quantile * samples)) - 1;
+        std::nth_element(distances.begin(), distances.begin() + static_cast<std::ptrdiff_t>(rank), distances.end());
+        errors[level] = distances[rank];
     }
-    for (u32 level = maxLevel; level-- > 0;) errors[level] += errors[level + 1]; // triangle inequality
+    for (u32 level = maxLevel; level-- > 0;) errors[level] = std::max(errors[level], errors[level + 1]);
     return errors;
 }
 

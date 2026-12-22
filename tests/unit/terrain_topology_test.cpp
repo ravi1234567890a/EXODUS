@@ -91,7 +91,7 @@ TEST_CASE("patches at the poles surround them") {
         PatchId id{face, 6, 32, 32};
         for (const Edge step : {Edge::MinS, Edge::MinT, Edge::MaxS, Edge::MaxT}) {
             REQUIRE(hasCorner(id, pole));
-            REQUIRE(distanceToPatch(pole, id) < 1e-15);
+            REQUIRE(PatchOutline(id).distance(pole) < 1e-15);
             ring.insert(id.key());
             id = neighbour(id, step);
         }
@@ -132,9 +132,9 @@ TEST_CASE("distance to a patch matches a brute-force search") {
         constexpr u32 n = 48;
         for (u32 j = 0; j <= n; ++j)
             for (u32 i = 0; i <= n; ++i) brute = std::min(brute, glm::distance(d, patchDirection(id, i, j, n)));
-        const f64 exact = distanceToPatch(d, id);
+        const f64 exact = PatchOutline(id).distance(d);
         REQUIRE(exact <= brute + 1e-12);
         REQUIRE(exact >= brute - maxPatchDiameter(level) / n);
     }
-    CHECK(distanceToPatch(patchDirection({4, 20, 77, 99}, 1, 1, 2), {4, 20, 77, 99}) == 0.0);
+    CHECK(PatchOutline({4, 20, 77, 99}).distance(patchDirection({4, 20, 77, 99}, 1, 1, 2)) == 0.0);
 }

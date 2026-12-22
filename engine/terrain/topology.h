@@ -27,7 +27,17 @@ inline constexpr std::array<Step, 4> kCornerSteps{{{-1, -1}, {1, -1}, {-1, 1}, {
 // Largest distance between two points of any patch of a level, on the unit sphere.
 [[nodiscard]] f64 maxPatchDiameter(u32 level);
 
-// Straight-line distance on the unit sphere from a direction to the nearest point of a patch; 0 inside it.
-[[nodiscard]] f64 distanceToPatch(const dvec3& direction, const PatchId& id);
+// The outline of a patch on the unit sphere, kept so that repeated distance queries are cheap.
+class PatchOutline {
+public:
+    PatchOutline() = default;
+    explicit PatchOutline(const PatchId& id);
+    // Straight-line distance from a unit direction to the nearest point of the patch; 0 inside it.
+    [[nodiscard]] f64 distance(const dvec3& direction) const;
+
+private:
+    std::array<dvec3, 4> m_corners{}; // counter-clockwise from outside
+    std::array<dvec3, 4> m_inward{};  // unit normal of the plane through corners k and k + 1
+};
 
 } // namespace exo::terrain
