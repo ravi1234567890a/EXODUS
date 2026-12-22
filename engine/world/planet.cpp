@@ -1,6 +1,13 @@
 #include "world/planet.h"
 
+#include "core/assert.h"
+
 namespace exo {
+
+void PlanetSurface::elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const {
+    EXO_ASSERT(directions.size() == out.size());
+    for (size_t i = 0; i < directions.size(); ++i) out[i] = elevation(directions[i], minWavelength);
+}
 
 dvec3 surfaceNormal(const PlanetDesc& planet, const dvec3& direction, const SurfaceSample& s) {
     // Walking one metre on the reference sphere covers (radius + elevation) / radius metres at the surface.

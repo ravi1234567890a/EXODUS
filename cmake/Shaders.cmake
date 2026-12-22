@@ -37,10 +37,10 @@ function(exodus_add_shaders target)
         get_filename_component(outdir ${out} DIRECTORY)
         add_custom_command(OUTPUT ${out}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${outdir}
-            COMMAND ${EXODUS_GLSLANG_COMMAND} -V --quiet --target-env vulkan1.3
+            COMMAND ${EXODUS_GLSLANG_COMMAND} -V --target-env vulkan1.3
                     $<$<CONFIG:Debug>:-g> -I${CMAKE_SOURCE_DIR}/shaders -o ${out} ${src}
             DEPENDS ${src} ${includes} ${EXODUS_GLSLANG_TARGET}
-            COMMENT "Shader ${rel}" VERBATIM)
+            COMMENT "Shader ${rel}" VERBATIM COMMAND_EXPAND_LISTS)
         list(APPEND outputs ${out})
     endforeach()
     add_custom_target(${target} DEPENDS ${outputs})

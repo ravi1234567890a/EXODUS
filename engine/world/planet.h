@@ -4,6 +4,8 @@
 #include "core/random.h"
 #include "core/types.h"
 
+#include <span>
+
 namespace exo {
 
 struct PlanetDesc {
@@ -33,8 +35,11 @@ public:
     virtual ~PlanetSurface() = default;
     [[nodiscard]] virtual const PlanetDesc& desc() const = 0;
     // `direction` is a unit vector in the planet surface frame. Detail with a wavelength below `minWavelength`
-    // metres is left out (faded, not cut), so that coarse patches do not alias; 0 asks for full detail.
+    // metres is left out (faded, not cut); 0 asks for full detail. Terrain patches that share vertices must use the
+    // same cutoff, or their edges will not meet.
     [[nodiscard]] virtual f64 elevation(const dvec3& direction, f64 minWavelength) const = 0;
+    // Batch form for patch building. Must give exactly the same values as elevation(), which the default loops over.
+    virtual void elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const;
     [[nodiscard]] virtual SurfaceSample sample(const dvec3& direction, f64 minWavelength) const = 0;
 };
 

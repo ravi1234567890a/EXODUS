@@ -52,21 +52,24 @@ struct FacePoint {
 [[nodiscard]] dvec3 patchDirection(const PatchId& id, u32 i, u32 j, u32 n);
 
 struct TerrainVertex {
-    vec3 position; // metres, relative to TerrainPatch::origin
-    vec3 normal;   // planet surface frame
-    f32 elevation; // metres
-    u8 biomes[4];  // the four strongest biomes ...
-    u8 weights[4]; // ... and their weights, adding up to 255
+    vec3 position;    // metres, relative to TerrainPatch::origin
+    vec3 normal;      // planet surface frame
+    vec3 morphOffset; // metres: position + morphOffset lies on the parent patch's surface
+    vec3 morphNormal; // the parent surface's normal there; shaders blend towards both with distance
+    f32 elevation;    // metres
+    u8 biomes[4];     // the four strongest biomes ...
+    u8 weights[4];    // ... and their weights, adding up to 255
 };
 
+// Every patch has the same triangle list, published once by engine/terrain.
 struct TerrainPatch {
     PatchId id;
     u32 version = 0; // of the request that produced it
     dvec3 origin{0}; // planet surface frame; vertices are floats around this
     std::vector<TerrainVertex> vertices;
-    std::vector<u32> indices;
-    f64 boundingRadius = 0.0;  // around origin
-    f64 geometricError = 0.0;  // metres: largest distance to the true surface; drives screen-space error
+    f64 boundingRadius = 0.0;                      // metres, around origin
+    f64 geometricError = 0.0;                      // metres: bound on the distance to the true surface at this level
+    f32 minElevation = 0.0f, maxElevation = 0.0f; // metres, over this patch's vertices
 };
 
 // Lets a job notice that its result is no longer wanted. Copies share one flag.

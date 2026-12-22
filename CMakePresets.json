@@ -7,8 +7,8 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" } },
     { "name": "linux-debug", "inherits": "base", "generator": "Ninja", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "linux-release", "inherits": "base", "generator": "Ninja", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
-    { "name": "linux-asan", "inherits": "linux-debug", "cacheVariables": { "ASTRAEUS_SANITIZER": "address,undefined" } },
-    { "name": "linux-tsan", "inherits": "linux-debug", "cacheVariables": { "ASTRAEUS_SANITIZER": "thread" } },
+    { "name": "linux-asan", "inherits": "linux-debug", "cacheVariables": { "EXODUS_SANITIZER": "address,undefined" } },
+    { "name": "linux-tsan", "inherits": "linux-debug", "cacheVariables": { "EXODUS_SANITIZER": "thread" } },
     { "name": "mingw", "inherits": "base", "displayName": "Windows cross-build from Linux", "generator": "Ninja",
       "toolchainFile": "${sourceDir}/cmake/toolchain-mingw.cmake", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
   ],

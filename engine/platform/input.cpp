@@ -64,7 +64,8 @@ void Input::loadBindings(const Config& config) {
         for (size_t start = 0; start <= value.size();) {
             const size_t comma = std::min(value.find(',', start), value.size());
             std::string item = value.substr(start, comma - start);
-            std::erase(item, ' ');
+            item.erase(0, item.find_first_not_of(" "));
+            item.erase(item.find_last_not_of(" ") + 1); // key names such as "Left Shift" contain spaces
             if (!item.empty()) bind(action, item);
             start = comma + 1;
         }
