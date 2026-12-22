@@ -22,7 +22,19 @@ if(EXODUS_GPU_TESTS)
              --validation --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
              --benchmark ${CMAKE_BINARY_DIR}/captures/smoke.csv)
     set_tests_properties(render_smoke PROPERTIES TIMEOUT 120)
-    set(gpu_tests render_smoke)
+    # Compute shaders checked against CPU code. Put test shaders in shaders/tests/ and use compute_fixture.h.
+    file(GLOB gpu CONFIGURE_DEPENDS gpu/*.cpp gpu/*.h)
+    add_executable(exodus_gpu_tests main.cpp ${gpu})
+    target_link_libraries(exodus_gpu_tests PRIVATE exo_render)
+    foreach(module noise planet terrain streaming)
+        if(TARGET exo_${module})
+            target_link_libraries(exodus_gpu_tests PRIVATE exo_${module})
+        endif()
+    endforeach()
+    add_dependencies(exodus_gpu_tests shaders)
+    add_test(NAME gpu_compute COMMAND exodus_gpu_tests)
+
+    set(gpu_tests render_smoke gpu_compute)
     # The same with a real window, swapchain and debug UI, on a virtual display.
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)

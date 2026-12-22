@@ -248,7 +248,9 @@ void Application::drawOverlay() {
         ImGui::Text("%ux%u   %.1f fps   1%% low %.1f", m_size.x, m_size.y, s.averageFps, s.onePercentLowFps);
         ImGui::Text("frame %.2f ms   99%% %.2f   max %.2f", s.averageMs, s.p99Ms, s.maxMs);
         const auto& history = m_recent.samples();
-        std::vector<f32> plot(history.begin(), history.end());
+        std::vector<f32> plot;
+        plot.reserve(history.size());
+        for (const f64 ms : history) plot.push_back(static_cast<f32>(ms));
         ImGui::PlotLines("##frames", plot.data(), static_cast<int>(plot.size()), 0, nullptr, 0.0f, 33.3f, {-1, 40});
 
         if (ImGui::CollapsingHeader("GPU passes", ImGuiTreeNodeFlags_DefaultOpen))
