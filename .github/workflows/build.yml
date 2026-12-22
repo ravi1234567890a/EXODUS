@@ -60,14 +60,24 @@ jobs:
         shell: pwsh
         env:
           MESA: 25.2.8
+          MESA_SHA256: E47CFE0BE35F0C40C3D488C0E965D10656154ED55CFDFE4F4D79D4395672DC02
         run: |
           curl.exe -fsSLo mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z"
           if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          $hash = (Get-FileHash mesa.7z -Algorithm SHA256).Hash
+          if ($hash -ne $env:MESA_SHA256) { throw "unexpected archive: $hash" }
           7z x mesa.7z -oC:\mesa -y | Out-Null
-          Get-FileHash mesa.7z
-          "VK_DRIVER_FILES=C:\mesa\x64\lvp_icd.x86_64.json" >> $env:GITHUB_ENV
+          # Runners are elevated, and the Vulkan loader ignores VK_DRIVER_FILES in elevated programs, so the driver is
+          # registered the way an installer does it.
+          $icd = "C:\mesa\x64\lvp_icd.x86_64.json"
+          if (-not (Test-Path $icd)) { throw "no driver manifest at $icd" }
+          $key = "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers"
+          New-Item $key -Force | Out-Null
+          New-ItemProperty $key -Name $icd -Value 0 -PropertyType DWord -Force | Out-Null
       - name: Render on the software driver
         if: steps.mesa.outcome == 'success'
+        env:
+          VK_LOADER_DEBUG: error,warn,driver
         run: ctest --test-dir build/windows -C Release --output-on-failure -R "render_smoke|gpu_compute"
       - uses: actions/upload-artifact@v4
         if: always()
