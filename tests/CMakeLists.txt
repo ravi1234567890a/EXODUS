@@ -13,6 +13,7 @@ add_test(NAME unit COMMAND exodus_tests)
 file(GLOB engine CONFIGURE_DEPENDS engine/*.cpp)
 add_executable(exodus_engine_tests main.cpp ${engine})
 target_link_libraries(exodus_engine_tests PRIVATE exo_app)
+add_dependencies(exodus_engine_tests shaders)
 add_test(NAME engine COMMAND exodus_engine_tests)
 
 # Runs the real application without a window. Needs any Vulkan 1.3 driver; a software one is enough for correctness.
