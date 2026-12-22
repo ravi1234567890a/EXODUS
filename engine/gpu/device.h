@@ -163,6 +163,9 @@ private:
     VkCommandBuffer m_cmd = VK_NULL_HANDLE;
 };
 
+// Whether a SPIR-V file is all there. Drivers may hang or crash on one that was cut short.
+[[nodiscard]] bool isCompleteSpirv(std::span<const u32> words);
+
 class Device : NonCopyable {
 public:
     static Result<std::unique_ptr<Device>> create(const DeviceDesc& desc);

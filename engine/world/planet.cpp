@@ -9,6 +9,12 @@ void PlanetSurface::elevations(std::span<const dvec3> directions, f64 minWavelen
     for (size_t i = 0; i < directions.size(); ++i) out[i] = elevation(directions[i], minWavelength);
 }
 
+void PlanetSurface::sampleBatch(std::span<const dvec3> directions, f64 minWavelength,
+                                std::span<SurfaceSample> out) const {
+    EXO_ASSERT(directions.size() == out.size());
+    for (size_t i = 0; i < directions.size(); ++i) out[i] = sample(directions[i], minWavelength);
+}
+
 dvec3 surfaceNormal(const PlanetDesc& planet, const dvec3& direction, const SurfaceSample& s) {
     // Walking one metre on the reference sphere covers (radius + elevation) / radius metres at the surface.
     return glm::normalize(direction - s.slope * (planet.radius / (planet.radius + s.elevation)));

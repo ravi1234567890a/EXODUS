@@ -44,7 +44,8 @@ function(exodus_add_shaders target)
         add_custom_command(OUTPUT ${out}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${outdir}
             COMMAND ${EXODUS_GLSLANG_COMMAND} -V --target-env vulkan1.3
-                    $<$<CONFIG:Debug>:-g> -I${CMAKE_SOURCE_DIR}/shaders -o ${out} ${src}
+                    $<$<CONFIG:Debug>:-g> -I${CMAKE_SOURCE_DIR}/shaders -o ${out}.tmp ${src}
+            COMMAND ${CMAKE_COMMAND} -E rename ${out}.tmp ${out} # a running program never sees half a file
             DEPENDS ${src} ${includes} ${EXODUS_GLSLANG_TARGET}
             COMMENT "Shader ${rel}" VERBATIM COMMAND_EXPAND_LISTS)
         list(APPEND outputs ${out})
