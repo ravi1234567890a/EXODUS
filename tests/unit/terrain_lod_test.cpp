@@ -323,6 +323,7 @@ TEST_CASE("terrain benchmark (run with --no-skip)" * doctest::skip()) {
         const auto visible =
             std::count_if(f.drawn.begin(), f.drawn.end(), [](const DrawnPatch& p) { return p.aboveHorizon; });
         MESSAGE("camera ", height, " m up: select in ", each, " ms; ", f.drawn.size(), " patches drawn, ", visible,
-                " above the horizon, ", visible * 2 * cells * cells / 1e6, " M triangles before frustum culling");
+                " above the horizon, ", static_cast<f64>(visible) * 2 * cells * cells / 1e6,
+                " M triangles before frustum culling");
     }
 }
