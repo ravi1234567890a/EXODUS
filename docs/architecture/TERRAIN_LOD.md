@@ -23,13 +23,14 @@ Normals come from the surface's own gradient, so they agree across patches and f
 
 ## Choosing levels
 
-`estimateLevelErrors` measures, per level, the largest distance between its mesh and the full-detail surface. An error
+`estimateLevelErrors` measures, per level, how far its mesh lies from the full-detail surface. It takes the value that
+99% of random places stay within: with the maximum, a few cliffs would set the detail of the whole planet. An error
 of `e` metres seen from `d` metres covers `e × pixelsPerRadian / d` pixels. A level may be used from the distance at
 which that falls to `LodSettings::pixelError`.
 
 **LOD distance** is `max(h, clearance)`, with `h` measured along the reference sphere, and `clearance` the height of the
-camera above the terrain around it. It never exceeds the true distance, so the pixel bound holds for every patch below
-the maximum level. It also needs no heights of patches that do not exist yet.
+camera above the terrain around it. It never exceeds the true distance, so the pixel limit holds for every patch below
+the maximum level, for the 99% of places the errors cover. It also needs no heights of patches that do not exist yet.
 
 Errors are per level, not per patch: flat plains get as many triangles as mountains at the same distance. This is what
 makes the blend a function of distance alone. Local errors could save triangles later, at the cost of that simplicity.
@@ -70,9 +71,24 @@ Each patch also has a skirt, 2% of a cell deep. It only covers rounding of singl
 LOD never decides where things are. Ask `PlanetSurface::sample(direction, 0)` for the full-detail height and normal;
 it does not depend on the view or the graphics settings.
 
+## Measured on 2026-12-22
+
+One core of a cloud Xeon, optimised Linux build, the Earth-like planet of 1,500 km radius, 64 cells, 17 levels, 1.5
+pixels of error on a view 1,600 pixels high. No GPU was involved, and these are not results for the target laptop.
+
+| Camera height | Patches drawn | Above the horizon | Kept in memory | Selection per frame |
+|---|---|---|---|---|
+| 3,000 km | 96 | 47 | 126 | 0.07 ms |
+| 10 km | 1,158 | 732 | 1,542 | 1.0 ms |
+| 2 m | 1,722 | 1,257 | 2,294 | 1.6 ms |
+
+Building a patch took 8 ms (level 0) to 21 ms (level 17) at the median, nearly all of it terrain noise. Loading a
+ground view from nothing is therefore about 40 seconds of work for one core. 1,257 patches are 10 million triangles
+before frustum culling. At these settings the patch spacing rule, not the pixel error, sets the count.
+
 ## Limits today
 
 - No shader or GPU path yet: patches are built and checked on the CPU only.
-- Level errors come from random samples and can miss a rare extreme.
+- Steep cliffs, the 1% above, can show more than `pixelError` pixels of error at a distance.
 - After a jump of the camera (teleport), one visible change of detail is possible.
 - Terrain is a height field: no caves or overhangs.

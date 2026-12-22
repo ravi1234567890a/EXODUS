@@ -27,10 +27,11 @@ struct MeshSettings {
 // Terrain detail that a level leaves out: what two vertices per wave cannot show.
 [[nodiscard]] f64 levelWavelength(const PlanetDesc& planet, u32 cells, u32 level);
 
-// Estimates, per level 0..maxLevel, the largest distance in metres between that level's mesh and the full-detail
-// surface, from `samples` random places per level. A maximum over samples can miss rare extremes.
+// Estimates, per level 0..maxLevel, how far in metres that level's mesh lies above or below the full-detail surface,
+// from `samples` random places per level. `quantile` is the share of places within the result: with 1, the few steepest
+// cliffs of a planet decide the detail everywhere, which costs several times the triangles.
 [[nodiscard]] std::vector<f64> estimateLevelErrors(const PlanetSurface& surface, const MeshSettings& settings,
-                                                   u32 maxLevel, u32 samples = 2048);
+                                                   u32 maxLevel, f64 quantile = 0.99, u32 samples = 2048);
 
 class PatchMesher final : public TerrainPatchBuilder {
 public:

@@ -53,8 +53,9 @@ LodSelector::Node* LodSelector::node(const PatchId& id) {
 LodSelector::Node& LodSelector::add(const PatchId& id, const ResidentPatches::Elevations& elevations, f32 fade) {
     Node n;
     n.id = id;
+    n.outline = PatchOutline(id);
     n.fade = fade;
-    n.horizontal = distanceToPatch(m_cameraDirection, id) * m_frame.morph.lodRadius;
+    n.horizontal = n.outline.distance(m_cameraDirection) * m_frame.morph.lodRadius;
     n.elevations = elevations;
     return m_nodes.insert_or_assign(id.key(), n).first->second;
 }
@@ -129,34 +130,35 @@ bool LodSelector::canSplit(const Node& n) {
 }
 
 void LodSelector::mergeFar(const ResidentPatches& resident) {
-    for (u32 level = m_settings.maxLevel; level-- > 0;) {
-        m_scratch.clear();
-        for (const auto& [key, n] : m_nodes)
-            if (n.id.level == level && n.split && !wantsSplit(n)) m_scratch.push_back(n.id);
-        for (const PatchId& id : m_scratch) {
+    for (auto& ids : m_byLevel) ids.clear();
+    for (const auto& [key, n] : m_nodes)
+        if (n.split && !wantsSplit(n)) m_byLevel[n.id.level].push_back(n.id);
+    for (u32 level = m_settings.maxLevel; level-- > 0;) // finest first, so that several levels can go at once
+        for (const PatchId& id : m_byLevel[level]) {
             Node& n = *node(id);
             if (!canMerge(n) || !resident.find(id)) continue;
             for (u32 q = 0; q < 4; ++q) m_nodes.erase(id.child(q).key());
             n.split = false;
             n.fade = 0;
         }
-    }
 }
 
 void LodSelector::splitNear(const ResidentPatches& resident) {
-    for (u32 level = 0; level < m_settings.maxLevel; ++level) {
-        m_scratch.clear();
-        for (const auto& [key, n] : m_nodes)
-            if (n.id.level == level && !n.split && wantsSplit(n)) m_scratch.push_back(n.id);
-        for (const PatchId& id : m_scratch) {
+    for (auto& ids : m_byLevel) ids.clear();
+    for (const auto& [key, n] : m_nodes)
+        if (!n.split && wantsSplit(n)) m_byLevel[n.id.level].push_back(n.id);
+    for (u32 level = 0; level < m_settings.maxLevel; ++level)
+        for (const PatchId& id : m_byLevel[level]) {
             std::array<std::optional<ResidentPatches::Elevations>, 4> found;
             bool ready = true;
             for (u32 q = 0; q < 4 && ready; ++q) ready = (found[q] = resident.find(id.child(q))).has_value();
             if (!ready || !canSplit(*node(id))) continue;
             node(id)->split = true;
-            for (u32 q = 0; q < 4; ++q) add(id.child(q), *found[q], m_settings.fadeSeconds > 0 ? 1.0f : 0.0f);
+            for (u32 q = 0; q < 4; ++q) {
+                const Node& child = add(id.child(q), *found[q], m_settings.fadeSeconds > 0 ? 1.0f : 0.0f);
+                if (wantsSplit(child)) m_byLevel[level + 1].push_back(child.id);
+            }
         }
-    }
 }
 
 bool LodSelector::aboveHorizon(const Node& n) const {
@@ -236,7 +238,7 @@ const LodFrame& LodSelector::update(const LodView& view, const ResidentPatches& 
         if (ready)
             for (u8 face = 0; face < 6; ++face) add({face, 0, 0, 0}, *roots[face], 0);
     }
-    for (auto& [key, n] : m_nodes) n.horizontal = distanceToPatch(m_cameraDirection, n.id) * m_frame.morph.lodRadius;
+    for (auto& [key, n] : m_nodes) n.horizontal = n.outline.distance(m_cameraDirection) * m_frame.morph.lodRadius;
 
     if (!m_nodes.empty()) {
         const f64 cameraElevation = m_frame.morph.cameraRadius - m_planet.radius;

@@ -82,7 +82,7 @@ struct LodFrame {
 // so the pixel error bound holds, and it needs no elevation data for patches that do not exist yet.
 class LodSelector {
 public:
-    // levelErrors[level]: metres, largest distance between that level's mesh and the true surface.
+    // levelErrors[level]: metres between that level's mesh and the true surface, from estimateLevelErrors.
     LodSelector(const PlanetDesc& planet, std::span<const f64> levelErrors, const LodSettings& settings);
 
     const LodFrame& update(const LodView& view, const ResidentPatches& resident, f64 dt);
@@ -94,6 +94,7 @@ public:
 private:
     struct Node {
         PatchId id;
+        PatchOutline outline;
         bool split = false;
         f32 fade = 0;       // 1 when it has just replaced its parent, falling to 0
         f64 horizontal = 0; // metres on the LOD sphere, this frame
@@ -118,8 +119,8 @@ private:
     PlanetDesc m_planet;
     LodSettings m_settings;
     std::vector<f64> m_errors, m_ranges;
-    std::unordered_map<u64, Node> m_nodes; // every drawn patch and all its ancestors
-    std::vector<PatchId> m_scratch;
+    std::unordered_map<u64, Node> m_nodes;                              // every drawn patch and all its ancestors
+    std::array<std::vector<PatchId>, PatchId::kMaxLevel + 1> m_byLevel; // scratch: patches to merge or split
     dvec3 m_cameraDirection{0, 1, 0};
     LodFrame m_frame;
 };
