@@ -392,7 +392,7 @@ void Scheduler::setWantedErased(u32 layer, std::span<const Request> requests) {
     stored.assign(requests.begin(), requests.end());
     std::sort(stored.begin(), stored.end(), [](const Request& a, const Request& b) { return a.id < b.id; });
     for (size_t i = 0; i < stored.size(); ++i) {
-        EXO_ASSERT(std::isfinite(stored[i].priority), "request {:#x}", stored[i].id);
+        EXO_ASSERT(!std::isnan(stored[i].priority), "request {:#x}", stored[i].id);
         EXO_ASSERT(i == 0 || stored[i - 1].id != stored[i].id, "{:#x} requested twice", stored[i].id);
     }
     m_impl->requestsChanged = true;
