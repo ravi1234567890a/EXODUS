@@ -10,16 +10,68 @@ the SHA-256 of every file, and later downloads must match it. Poly Haven files a
 against the MD5 that Poly Haven publishes. ambientCG publishes no checksum, so its first download is
 checked by size only.
 
+## Checking what was downloaded
+
+    python tools/assets/check_textures.py
+
+This needs numpy and Pillow. It checks size, bit depth, that normal maps agree with their height maps
+in the OpenGL convention, that natural materials have an empty metallic channel, and that the maps
+tile. It cannot tell a clean texture from one with footprints in it, so view each new set as well,
+then set `inspected` in `textures.json` to the date. Leave it null until then.
+
+## Building the engine's textures
+
+    pip install -r tools/assets/requirements.txt
+    python tools/assets/build_textures.py
+
+This writes `assets/textures/<id>/{albedo,normal,orm,height}.ktx2` (not committed, about 860 MB for all
+sets) and `assets/materials/<id>.material` (committed). A second run only rebuilds sets whose sources
+changed. The engine reads the files with `loadKtx2` in `engine/assets/ktx2.h`, which can load just the
+small mipmaps first.
+
+- Color mipmaps are averaged in linear light, and normals are brought back to unit length at every level.
+- Leaf and grass sets carry their mask in the alpha of `albedo`. Color is extended past the leaf edges,
+  so there are no pale halos, and thin blades keep their coverage in small mipmaps. Test alpha at 0.5.
+- `height_metres` is an estimate: the range at which the height map's slopes best match the normal map.
+  No source states it. Five sets also have an assumed `tile_metres`, which the material file marks.
+- The `scattering` maps of the leaf sets are not converted yet, because materials have no slot for them.
+
+## Sets that were tried and rejected
+
+| Set | Why |
+|---|---|
+| `snow_01`, `snow_02`, `snow_04`, `snow_05` | Footprints, repeated dark marks, plough furrows, tire tracks |
+| `aerial_sand` | Tire tracks |
+| `sand_03` | Relief looks trampled |
+| `forrest_ground_01` | Small white litter that looks like cigarette ends |
+| `forest_leaves_02` | Smudged blending and a grid when tiled |
+| `gray_rocks` | Fallen maple leaves, wrong above the tree line |
+| `burned_ground_01` | Covered in pine needles, wrong for a volcanic area |
+| `palm_tree_bark` | Cut marks that repeat on every tile |
+| `aerial_grass_rock` | Obvious repeat, off color |
+| `Snow014` | Grass tufts showing through, which repeat on every tile |
+| `Snow011`, `Snow013` | Footprints and tire tracks |
+| `Foliage005` | Only three wide blades, and normals that do not match its height map |
+| `Fabric083` | Checkered cloth, wrong for a cockpit |
+
+`Snow006` is the only photographed snow found on either site that is both clean and bright. Vary it in
+the terrain shader, because there is no second set to blend it with.
+
 ## Why the images are not in Git
 
 One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 GiB of storage and
 10 GiB of downloads a month for the whole account, so a handful of clones would use it up.
 
-## Notes for the engine's importer
+## Notes on the source files
 
-- Normal maps use the OpenGL convention (+Y up). Flip green if the renderer expects DirectX.
+- Normal maps use the OpenGL convention (+Y up), and so does the engine.
 - `arm` is packed: R is ambient occlusion, G roughness, B metallic. Poly Haven sets use it, and
   ambientCG sets have separate files.
+- Height is 16-bit in most sets but 8-bit in `aerial_beach_01`, `coast_sand_rocks_02`, `lichen_rock`,
+  `rocks_ground_01`, `aerial_rocks_02` and `snow_03`. Use those for blending, not for strong
+  displacement, where the steps would show.
+- `damp_beach_sand_02` is as rough as dry sand (0.91), so wetness has to come from the shader.
+- `DiamondPlate009` is mostly covered in dirt, so its metalness map is nearly black by design.
 - `color` is sRGB. Every other map is linear.
 - `tile_m` is the real-world width of one repeat in meters, or null where the source gives none.
   ambientCG does not state a unit; its values are read as centimeters.

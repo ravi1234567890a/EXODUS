@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Painted hull panels
+[material]
+metallic = 1
+tile_metres = 2.5
+height_metres = 0.002142   # estimated from the normal map
+[textures]
+base_color = textures/blue_metal_plate/albedo.ktx2
+normal = textures/blue_metal_plate/normal.ktx2
+orm = textures/blue_metal_plate/orm.ktx2
+height = textures/blue_metal_plate/height.ktx2

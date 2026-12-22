@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Grass blades for grass cards
+[material]
+metallic = 0
+tile_metres = 0.06
+height_metres = 0.0002536   # estimated from the normal map
+[textures]
+base_color = textures/Foliage008/albedo.ktx2
+normal = textures/Foliage008/normal.ktx2
+orm = textures/Foliage008/orm.ktx2
+height = textures/Foliage008/height.ktx2
