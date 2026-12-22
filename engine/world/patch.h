@@ -30,6 +30,10 @@ struct PatchId {
     [[nodiscard]] u64 key() const { // unique across faces and levels
         return (u64{face} << 61) | (u64{level} << 56) | (u64{y} << 28) | x;
     }
+    [[nodiscard]] static PatchId fromKey(u64 k) {
+        return {static_cast<u8>(k >> 61), static_cast<u8>((k >> 56) & 31), static_cast<u32>(k & 0xFFFFFFF),
+                static_cast<u32>((k >> 28) & 0xFFFFFFF)};
+    }
     friend bool operator==(const PatchId&, const PatchId&) = default;
 };
 

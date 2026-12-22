@@ -1,0 +1,79 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-release, linux-asan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools and a software Vulkan driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build glslang-tools mesa-vulkan-drivers vulkan-validationlayers \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
+            libxkbcommon-dev xvfb
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-${{ matrix.preset }}
+          path: build/${{ matrix.preset }}/captures
+          if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Vulkan SDK (shader compiler, loader, validation layers)
+        shell: pwsh
+        run: |
+          choco install vulkan-sdk -y --no-progress
+          $sdk = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
+          "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
+          "$sdk\Bin" >> $env:GITHUB_PATH
+      - run: cmake --preset windows
+      - run: cmake --build --preset windows-release --parallel
+      # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
+      # program works but says nothing about speed.
+      - run: ctest --test-dir build/windows -C Release --output-on-failure -E render_smoke
+      - name: Install a software Vulkan driver (Mesa lavapipe)
+        id: mesa
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MESA: 25.2.8
+        run: |
+          curl.exe -fsSLo mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA/mesa3d-$env:MESA-release-msvc.7z"
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          7z x mesa.7z -oC:\mesa -y | Out-Null
+          Get-FileHash mesa.7z
+          "VK_DRIVER_FILES=C:\mesa\x64\lvp_icd.x86_64.json" >> $env:GITHUB_ENV
+      - name: Render on the software driver
+        if: steps.mesa.outcome == 'success'
+        run: ctest --test-dir build/windows -C Release --output-on-failure -R render_smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exodus-windows
+          path: |
+            build/windows/bin/Release/Exodus.exe
+            build/windows/bin/Release/shaders
+            build/windows/captures

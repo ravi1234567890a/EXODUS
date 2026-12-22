@@ -282,7 +282,7 @@ void Device::blitToSwapchain(CommandList& list, TextureHandle source) {
                    &region, VK_FILTER_LINEAR);
 
     b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    b.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
+    b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; // chains with the semaphore that presentation waits on
     b.dstAccessMask = VK_ACCESS_2_NONE;
     b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     b.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
