@@ -31,7 +31,8 @@ POLYHAVEN_FILES = "https://api.polyhaven.com/files/{id}"
 AMBIENTCG_ASSETS = "https://ambientcg.com/api/v3/assets?id={id}&include=downloads"
 
 # Our map name -> (Poly Haven map key, file format). PNG for normals and
-# displacement: JPEG artifacts show up in lighting, and height needs 16 bits.
+# displacement: JPEG artifacts show up in lighting. Most height maps are 16-bit,
+# but some older sets only exist in 8 bits (check_textures.py lists them).
 # "arm" packs ambient occlusion, roughness and metallic into R, G and B.
 POLYHAVEN_MAPS = {
     "color": ("Diffuse", "jpg"),
@@ -223,12 +224,13 @@ def write_json(path, data):
 
 
 def license_table(assets):
-    rows = ["| Asset | Source | Author | License | Biome or area | Intended use | Resolution |",
-            "|---|---|---|---|---|---|---|"]
+    rows = ["| Asset | Source | Author | License | Biome or area | Intended use | Resolution | Looked at |",
+            "|---|---|---|---|---|---|---|---|"]
     sources = {"polyhaven": "Poly Haven", "ambientcg": "ambientCG"}
     for a in assets:
         rows.append(f"| [{a['id']}]({a['page']}) | {sources[a['source']]} | {', '.join(a['authors'])} "
-                    f"| {a['license']} | {a['biome']} | {a['use']} | {a['resolution'].upper()} |")
+                    f"| {a['license']} | {a['biome']} | {a['use']} | {a['resolution'].upper()} "
+                    f"| {a['inspected'] or 'Not yet'} |")
     return "\n".join(rows)
 
 
@@ -259,6 +261,8 @@ def main(argv=None, external=EXTERNAL):
     selected = [a for a in assets if not args.ids or a["id"] in args.ids]
     lock_path = external / "textures.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8")) if lock_path.exists() else {}
+    # Sets that were taken out of the manifest must not linger in the lock file.
+    lock = {id: entry for id, entry in lock.items() if id in {a["id"] for a in assets}}
 
     failures = total = 0
     for asset in selected:

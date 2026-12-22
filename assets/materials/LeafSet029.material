@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Ivy leaves for vines and ground cover
+[material]
+metallic = 0
+tile_metres = 0.25
+height_metres = 0.001015   # estimated from the normal map
+[textures]
+base_color = textures/LeafSet029/albedo.ktx2
+normal = textures/LeafSet029/normal.ktx2
+orm = textures/LeafSet029/orm.ktx2
+height = textures/LeafSet029/height.ktx2
