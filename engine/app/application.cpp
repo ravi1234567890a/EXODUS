@@ -8,6 +8,7 @@
 #include <cstring>
 #include <imgui.h>
 #include <numeric>
+#include <utility>
 
 namespace exo {
 
@@ -147,13 +148,14 @@ void Application::loop() {
     auto previous = Clock::now();
     f64 accumulator = 0.0;
     u32 rendered = 0;
+    bool sample = false; // the previous pass rendered a frame
     while (!m_exit) {
         profiler::beginFrame();
         const f64 frameMs = millisecondsSince(previous);
         previous = Clock::now();
         // A long stall (debugger, window drag) must not turn into a burst of simulation steps.
         const f64 delta = options.fixedDelta > 0.0 ? options.fixedDelta : std::min(frameMs * 1e-3, 0.1);
-        if (rendered > 0) {
+        if (std::exchange(sample, false)) {
             m_recent.add(frameMs);
             if (options.frames) m_all.add(frameMs);
         }
@@ -206,6 +208,7 @@ void Application::loop() {
             }
         }
         ++rendered;
+        sample = true;
         const bool last = options.frames && rendered >= options.frames;
         if (last && !options.screenshot.empty()) renderer->requestScreenshot(options.screenshot);
         {
