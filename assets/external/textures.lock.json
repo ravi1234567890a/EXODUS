@@ -1,0 +1,281 @@
+{
+  "aerial_beach_01": {
+    "resolution": "2k",
+    "sha256": {
+      "aerial_beach_01_arm.jpg": "1dc21f260246d0e651836d3d473e166a61370d0784bcf91e2da3e7ab7c025f9d",
+      "aerial_beach_01_color.jpg": "1803d7e2861b304bea6d2e124dcd4c657fcb93843b84c17bb2db98ce48a87e4e",
+      "aerial_beach_01_displacement.png": "0e4d9e1ffeba996231abffb5fbea39d5688593e0180d5cde8f91dc6e63e3e79f",
+      "aerial_beach_01_normal.png": "e4d4e3aae7f104c6481d1ec8ff93003a3128fb623adcb78c3b005c1e29b730bd"
+    }
+  },
+  "aerial_rocks_02": {
+    "resolution": "2k",
+    "sha256": {
+      "aerial_rocks_02_arm.jpg": "14f3b479a298061f846ce59bb4c0bf856499f8e3303070c1ea632a15a6d5da6d",
+      "aerial_rocks_02_color.jpg": "f759d2471cb6a4b3b37d0a5a249adbad1d4d48d67825f37622a603dac8d9bb22",
+      "aerial_rocks_02_displacement.png": "3f080f5bec4b092ad4a7a6324c727010905c0f10b900a36bdeab4b2ef741147c",
+      "aerial_rocks_02_normal.png": "53d4c2cac90801132a99054bd7d6132b230ddf9b12cc20c515caa7da0da6f01a"
+    }
+  },
+  "bark_platanus": {
+    "resolution": "2k",
+    "sha256": {
+      "bark_platanus_arm.jpg": "a06c103da007483548a799788f8ca2bd2bc09c667401f1da12c6a2e5c03dcce1",
+      "bark_platanus_color.jpg": "68b2a75c71674dce0a1139aa0602df7b7e6d26cc0b3286f6e1e6bf33965cfd17",
+      "bark_platanus_displacement.png": "43b6c7fba900d96df0c9a35e04927604c3afe879ad4af03cabb5026d002d5660",
+      "bark_platanus_normal.png": "4c784a4ad4d357055a991a687ec80079ef5a4980b691d1767ef90465046fc331"
+    }
+  },
+  "bark_willow_02": {
+    "resolution": "2k",
+    "sha256": {
+      "bark_willow_02_arm.jpg": "a5bf65306a87b70faea202a07efdfc635f57b2ef87c2b36d1ad21d635564487c",
+      "bark_willow_02_color.jpg": "6bec05b58cad3907ba2704010f2d6878152b679e5f5ab5c6c6ff7d449c373a76",
+      "bark_willow_02_displacement.png": "dab4417023bb94e9869a7465e766b796982b4419700d802ea6514c157871b4af",
+      "bark_willow_02_normal.png": "d8bb42ffd6e161b60d9958bc5eae548ecc7575a1fa68bb8aa600bf5c4b877aa4"
+    }
+  },
+  "blue_metal_plate": {
+    "resolution": "4k",
+    "sha256": {
+      "blue_metal_plate_arm.jpg": "558570872361d2ac1605e46a4c1e604153a25fbb11d4b72d8a0ddce27f0b8502",
+      "blue_metal_plate_color.jpg": "297bf7902e3b808bfa75629066cd7010a54e0c5c8f8389e1c2cf3b61444d8e76",
+      "blue_metal_plate_displacement.png": "0f11939b3543446c129ab64dd36cfb64a514ffd1b14b9be78944272eaf3415a6",
+      "blue_metal_plate_normal.png": "fa0e94e8632abc57c098a27f18bcf93dd2018f78b94d88465f0ae9b42761a475"
+    }
+  },
+  "brown_mud_leaves_01": {
+    "resolution": "2k",
+    "sha256": {
+      "brown_mud_leaves_01_arm.jpg": "a80135a30b7ea0f29f093269acae10f83d327dcc0a20bc10083da59843988c15",
+      "brown_mud_leaves_01_color.jpg": "29c997d77f56e4ea16d3e998a306be0c17fddb28ab4822657c7cd8249040ffda",
+      "brown_mud_leaves_01_displacement.png": "a6d41eee4c01717b7b0b71e6fbd9a46b903312ee440c3ada3d3c013cafc65263",
+      "brown_mud_leaves_01_normal.png": "1737073d6e4af451ed7f818c12644d7eb197bfadec14ba6ea00d17c9e043db49"
+    }
+  },
+  "cliff_side": {
+    "resolution": "2k",
+    "sha256": {
+      "cliff_side_arm.jpg": "4c7eda3983f14892717baea852690840e6b4f6e7f30fb95f4f2c7c25b1856230",
+      "cliff_side_color.jpg": "bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee",
+      "cliff_side_displacement.png": "be974eb7ef5ecb17be1a574c8cadf09d47794983cacc0c27e953bbe47dedfd6f",
+      "cliff_side_normal.png": "7674007afe533d0073ff373e028c29048362d14224bf0eb2e6045bb42fc18c89"
+    }
+  },
+  "coast_sand_rocks_02": {
+    "resolution": "2k",
+    "sha256": {
+      "coast_sand_rocks_02_arm.jpg": "372caa75602902dea9e8def7f44a5772284eabe9633883dc86c3b8d2731c08bf",
+      "coast_sand_rocks_02_color.jpg": "98a8850f24cba18e4c99e46c56f5675f910809ee7f75df3e8587ec9e27088ed6",
+      "coast_sand_rocks_02_displacement.png": "acc027f53d9738e8e9f1699aa9b9ca63946330b373736e6cbc0d0c16f815e843",
+      "coast_sand_rocks_02_normal.png": "2da1509247b58bbc22a9b536c398847943759fbaf85eb5476293a3db84b2b825"
+    }
+  },
+  "cracked_red_ground": {
+    "resolution": "2k",
+    "sha256": {
+      "cracked_red_ground_arm.jpg": "b7fed827ba46fb798baa2cf978c096ad31c76c81fa16b6e44589f00aa7c665b4",
+      "cracked_red_ground_color.jpg": "c8ad67508a7bd54c7490a8b7d619b09b3c48a1fb7794c99fde286407272f2db0",
+      "cracked_red_ground_displacement.png": "2991695964834fbbe227e8d3511a2b060ab8031dc0c52b087bf4cc7c92a808e6",
+      "cracked_red_ground_normal.png": "091214783a26ad4c45377550e5e620c654e0e5b12532d1073aef32af0aeb4601"
+    }
+  },
+  "damp_beach_sand_02": {
+    "resolution": "2k",
+    "sha256": {
+      "damp_beach_sand_02_arm.jpg": "43c608b8bd48e95045c3cab22ba421397a65ac889288fdf3fb95dd72f18a1505",
+      "damp_beach_sand_02_color.jpg": "9c502efd588ac0d89d4b983a3287e88a7d627d85407729a6a08f9e259cef19e7",
+      "damp_beach_sand_02_displacement.png": "2a175a3990ff68acb869fc87e407130c1bffc9c8fd712c988078b0c9fc743dc3",
+      "damp_beach_sand_02_normal.png": "b21fa596522a56425214cd407ab74ae9ddae15602dcc173bf502cc061067da3d"
+    }
+  },
+  "dark_rock": {
+    "resolution": "2k",
+    "sha256": {
+      "dark_rock_arm.jpg": "d3a26098ea5329f78a42e223e57c10f00af2a72854982197cc37cc151aa2fd5f",
+      "dark_rock_color.jpg": "0f01bfec36ec4546e23576a10c52ef073f9eb815826c5fce2a1cdb08cd8188b8",
+      "dark_rock_displacement.png": "32370eb6d0c0e90260fcf01885f49f192b26e957c49d870be44154eddfaf0c01",
+      "dark_rock_normal.png": "cbc6ca75d74d4b6753a87fc9f211c91aa54b3ae5b9339ef4c912147c78e25977"
+    }
+  },
+  "dark_rock_02": {
+    "resolution": "2k",
+    "sha256": {
+      "dark_rock_02_arm.jpg": "e34aa572f0c578eadbf9d812ad514a22775880c7b19a6b98e979d99474fccbb5",
+      "dark_rock_02_color.jpg": "da78fb6dd90414ada98f6e1627aca6bc1acb480c8bce7aabfbde8e3beb666a71",
+      "dark_rock_02_displacement.png": "f1f452f2bbc13b2c094f52262b39e0e4e7fd7114bb4eaea33f805f1cd972ae4f",
+      "dark_rock_02_normal.png": "5dde27931ec17e3f664b0cef14665315dbadbd18b78627b67b7e82327ec7002b"
+    }
+  },
+  "dense_sand": {
+    "resolution": "2k",
+    "sha256": {
+      "dense_sand_arm.jpg": "df0ebf4a2096e9fcc4cf32c3ae12adb2cc8df6318b82382393597a31fb63c1b1",
+      "dense_sand_color.jpg": "b2e3f157c315b9645d23e55d54b4c2c8fec39e5114001cbbc9a797ed27a06980",
+      "dense_sand_displacement.png": "4e520fa3163723e2e0bfbd4cb1897a1323202fe9111910986ceeca1f1cea198e",
+      "dense_sand_normal.png": "676f3f705157ff9b0eec91d86dad01fd795093f4c0b3e42e8be2b3737fe86659"
+    }
+  },
+  "forest_leaves_03": {
+    "resolution": "2k",
+    "sha256": {
+      "forest_leaves_03_arm.jpg": "0a9141b7cad8a46ad7f56dcdfd351e06ab2f475af44abdd1311c913cff0bc2c3",
+      "forest_leaves_03_color.jpg": "638aa3006c508566fae0b78bb0f87ab8a3e7c89dd37d7a25966a4b8dd288c651",
+      "forest_leaves_03_displacement.png": "4a5eddf95d5f8a312bd994cced98ed5dddf4441822bfc7b93f128c8fc4b716ef",
+      "forest_leaves_03_normal.png": "9bbb61a52183fdf55dd01c2cf14de5344ff13c079c232e9bb1907e2932be7e03"
+    }
+  },
+  "ganges_river_pebbles": {
+    "resolution": "2k",
+    "sha256": {
+      "ganges_river_pebbles_arm.jpg": "0eff7b74b212195259a5b84daaa06bf57f8d4cb22ff9c568dd89bccc1b0a55dc",
+      "ganges_river_pebbles_color.jpg": "4284c19b6a546c8536a2d5383e5dcdbbae83ab6c2c337c7a0fb25284b0bea419",
+      "ganges_river_pebbles_displacement.png": "fdbb9d22cf6eaa573598c28b08a90d25a43cf23d363192a29a5fa91fd7a3fe1e",
+      "ganges_river_pebbles_normal.png": "00e14f0fc3d02927a6c3dd8f670f321bdca57474953799e0608ec4f928f33b7b"
+    }
+  },
+  "grass_ground": {
+    "resolution": "2k",
+    "sha256": {
+      "grass_ground_arm.jpg": "79554d3cb2c1cbf4351960e16bc6bba004fa3112d256ff1b500ac994694b5673",
+      "grass_ground_color.jpg": "4272bddc71a7fa659d1deeb13a9df8c42e68a5ac8cde7523187e4a081e028258",
+      "grass_ground_displacement.png": "536f0c619ba74e3b29c9d38b7e9dcdcc2d8f597acb6cf297a6c752ec9e90e082",
+      "grass_ground_normal.png": "d215b1ef91e7fddaef060064b3a9219551bdec51c64a14deed8aa7ce0e68d012"
+    }
+  },
+  "gravel_stones": {
+    "resolution": "2k",
+    "sha256": {
+      "gravel_stones_arm.jpg": "58c21dcfbfcbe7aa423dced4872bb0eff2988aae303cf268e787a102eb80a3dc",
+      "gravel_stones_color.jpg": "cacad132d39976f66451271b4eeb1e6ee11ecbff2cd3160f2b9d4323aa2b0136",
+      "gravel_stones_displacement.png": "ad1ef062d9ea77b0bf71624dbbbd9bfc8a9444003877bf39c52648637d529f07",
+      "gravel_stones_normal.png": "27639bb5532749a3ad08970ce4f0f18441e0df7e09d6ac9c94d933f833b771a4"
+    }
+  },
+  "lichen_rock": {
+    "resolution": "2k",
+    "sha256": {
+      "lichen_rock_arm.jpg": "957b2195e9c9addbec23add8b05315d9e9e5b4ab301c2f1f0595db4f6bca982e",
+      "lichen_rock_color.jpg": "f2ec7a10c6cb929653278e00dcfb0e7e07aea178136a37eac7478d2b9cdd5e96",
+      "lichen_rock_displacement.png": "b8e46a6c9b2dcb5349df68c1d14e86d8a29b88e3aea6a53370846bd07071e049",
+      "lichen_rock_normal.png": "7b350e313d98cbfd29368959d3aebec4c894dda3ba1324f81c0cf117b8b6de4f"
+    }
+  },
+  "marble_cliff_05": {
+    "resolution": "2k",
+    "sha256": {
+      "marble_cliff_05_arm.jpg": "fce24f3c8de2096d58da03f2e1cd22cfe65af97de81247c23db03e7334cda7b0",
+      "marble_cliff_05_color.jpg": "3b3cc8260290b381a0625047d8c6220f2a4ce7b1d1c7613c41cf2180288e7518",
+      "marble_cliff_05_displacement.png": "56ba432965085f36625bb43a29a2d53863c173e2e60d93eee17fc7331121f295",
+      "marble_cliff_05_normal.png": "d3632a82a8d096529ca7a68f36b99068402b44fc7f38c3c740c1bcbeb010e42c"
+    }
+  },
+  "metal_plate_02": {
+    "resolution": "2k",
+    "sha256": {
+      "metal_plate_02_arm.jpg": "7224eb8f7563ba0822fc882dff8d287049929a5cb17299f08004b1a3c3fe9e55",
+      "metal_plate_02_color.jpg": "2bf77bbcf18c862bf1e1501d1953ce9d511e80df6305b46e2f38b788bd37b581",
+      "metal_plate_02_displacement.png": "f67ad7e64c959ace4c9b812f48009c19588f1ae74bf41672fd428228e6be05ed",
+      "metal_plate_02_normal.png": "b6fce599aeb0e92735e812b36bfeab8e7f0029bd3b99747bfb2a456ab93a29fe"
+    }
+  },
+  "moon_01": {
+    "resolution": "2k",
+    "sha256": {
+      "moon_01_arm.jpg": "bb26c585fbabaf2c52c32bbe7bd50301e7e917e264c7e2fef55a651c67146a85",
+      "moon_01_color.jpg": "9527d2c2abba5751c84df872514227e49f64e5041b7ee48178e5cb5da0a6b374",
+      "moon_01_displacement.png": "9a4f8690e20e87ec124576ea6c388a952aa53490cda4ef86d898e81d978d4b7a",
+      "moon_01_normal.png": "5082cb90aec955528e5f7cbf3af2c750d43b7bcb1d320816a684290fefcd19a8"
+    }
+  },
+  "moon_meteor_01": {
+    "resolution": "2k",
+    "sha256": {
+      "moon_meteor_01_arm.jpg": "1c6077a70bcecd00b8f3cc1a0289ad94749cfa054fab7f36689761431a7b8881",
+      "moon_meteor_01_color.jpg": "8c427897c2da0c856ef06e90582209f5286dfcc5ce244538dd9253b106ac08da",
+      "moon_meteor_01_displacement.png": "7230c37d117148c5cc45d1388c2df93e99c944ee867e474a6c7e085a97879ffe",
+      "moon_meteor_01_normal.png": "17f6f0af0367d1f913b61b9b5da3a6fe56976e5550a7bdde385a899f816eae40"
+    }
+  },
+  "mud_cracked_dry_riverbed_002": {
+    "resolution": "2k",
+    "sha256": {
+      "mud_cracked_dry_riverbed_002_arm.jpg": "07faf6a2248e15a9eb83933b834bfe13aa30004ad018b34f34fa712fabdc2a8b",
+      "mud_cracked_dry_riverbed_002_color.jpg": "c72035416915d7990ae9cd6a421c5d33f14ed07893f1fc39f8e485964fc17504",
+      "mud_cracked_dry_riverbed_002_displacement.png": "d943df8d0837b910d40a0d4f2dff596b8a54b7e0de9f146cbb4f91836b7ab527",
+      "mud_cracked_dry_riverbed_002_normal.png": "627edbbf11fa0f5b4b364bfc0b301e2aa50c535da120345039ebe0da1e75f156"
+    }
+  },
+  "pine_bark": {
+    "resolution": "2k",
+    "sha256": {
+      "pine_bark_arm.jpg": "34b678403ce3d069d590c407b2bef54ab5b0da1a55a8a7b64f420861b3986e2b",
+      "pine_bark_color.jpg": "741f333ab9f8a0996d8a53905b5ac792fab77d7ccb8cac5fbaed8c99b9f6abd5",
+      "pine_bark_displacement.png": "3cab0dd9efa1972168d6ad7245a5b561f7a700a039f9c1313d882b638d5d0925",
+      "pine_bark_normal.png": "a2c1783e4190480d2b5eb4fd5da0ba828ba70c940d64614c60cfe4e997a0749e"
+    }
+  },
+  "red_laterite_soil_stones": {
+    "resolution": "2k",
+    "sha256": {
+      "red_laterite_soil_stones_arm.jpg": "4c5ca7ad2c363a4793b72000939a3c8035d4fcb4b75d2fa7c02ad092be512edb",
+      "red_laterite_soil_stones_color.jpg": "db3568338ecdf4467ca74f88178a60ebdb5a98f9b644db73b411913e7044fef6",
+      "red_laterite_soil_stones_displacement.png": "3f0369cd6cc03ae4974e0053683818800dc775823f042767e780246998480793",
+      "red_laterite_soil_stones_normal.png": "7a0f2bf1099a1e07b5f063109ba43dfe3d62b12e98888cc8ae95ee56ed8d2524"
+    }
+  },
+  "rock_boulder_cracked": {
+    "resolution": "2k",
+    "sha256": {
+      "rock_boulder_cracked_arm.jpg": "6bcc1431e4ebdfc188789b677d4da4659315baf67f4fcc41c89265f4956a4567",
+      "rock_boulder_cracked_color.jpg": "d7010ebf5157dc707f4bb555c74f589e1b794a308c186f6de2271f3ad0ff0da4",
+      "rock_boulder_cracked_displacement.png": "57d1a87355a85a5171e5e9d2f14013c03ee89878863b70bd8b380fad1c1fca2d",
+      "rock_boulder_cracked_normal.png": "46d354286488b5421313a2ff1948e6ab3c81778b7c1cbe332627206ee5c3b09a"
+    }
+  },
+  "rock_face": {
+    "resolution": "2k",
+    "sha256": {
+      "rock_face_arm.jpg": "7cb37a227ba58b0048289a9032e386656d10190cdf89d90e57625b3ef75a8c7a",
+      "rock_face_color.jpg": "b989c832327538a9e546cca359417acb9a657d041f300407e8398daaf743f5bc",
+      "rock_face_displacement.png": "4fbb611e61097fd95cfb87d16768a555c346c5410b8484dab438ac5084837a13",
+      "rock_face_normal.png": "b419dd13a42936d8a2803dc7fb32e46c3f578ffc5d0b4b4e83a993cb067cbf95"
+    }
+  },
+  "rock_face_03": {
+    "resolution": "2k",
+    "sha256": {
+      "rock_face_03_arm.jpg": "1921303981d12bccf72dd29d8a8daf823f1d9bb60400b447c64757203c1e2dad",
+      "rock_face_03_color.jpg": "644ee79df7ffbf5f6afc330b64dd3f33794bab8820915fe61ffe0c88ecfd7ece",
+      "rock_face_03_displacement.png": "3cb398fc7e958c4a1c05428dbdb124da70ac5c62dab0820c1fada48065370d2b",
+      "rock_face_03_normal.png": "53044f276b4f1c3041b91c7d4767bda0d75cb4b2d237f08b64eb4e95ee456a93"
+    }
+  },
+  "rocks_ground_01": {
+    "resolution": "2k",
+    "sha256": {
+      "rocks_ground_01_arm.jpg": "1b0fb23657be81ff1c7eb1dc09fe9bcf74126638fea22feda4a913999d615c0b",
+      "rocks_ground_01_color.jpg": "3397689c36be4fda00da2649fd81983fbcd6f5664189086a42ad404d6281bd48",
+      "rocks_ground_01_displacement.png": "d81e3fa663a7bcc0b4d120f1aab0b870fba7074908d7e9a848900b9ce8047173",
+      "rocks_ground_01_normal.png": "3b86cb68cf6d1627726b78a3569cd5d5a6144e8190559465bc7e3a697ca6fbd0"
+    }
+  },
+  "sandy_gravel_02": {
+    "resolution": "2k",
+    "sha256": {
+      "sandy_gravel_02_arm.jpg": "0279eea78d3f9dc3edce3631a082d662d144fb2810ad0e8a36d20028f236c3c5",
+      "sandy_gravel_02_color.jpg": "db0d563089e4a4e2f6da0172297168718c9bd4413ff7912f0180bfda33b8c2b3",
+      "sandy_gravel_02_displacement.png": "c3bc477d7b24a836e04a300a32b30c72077294e3fe77bbc72ce98f20749e0c01",
+      "sandy_gravel_02_normal.png": "6737530c0280b678a55de7a9f2046012de60e28edcadf65e556cc855a83886b4"
+    }
+  },
+  "snow_03": {
+    "resolution": "2k",
+    "sha256": {
+      "snow_03_arm.jpg": "3c46bfab5849e86d9ecb018e9b3ec6ec1a0010f7636c34e94dc27a4d7de76301",
+      "snow_03_color.jpg": "5ea976f2bcfaebff4b725e4ca1fc02d4ffd9f5c2f972cb7ff10473991bf390f7",
+      "snow_03_displacement.png": "ab3da6a803ed31b3016674694ca37ec381284c939d4727c4bba085332bdfcbff",
+      "snow_03_normal.png": "561da4bcab1e804d19c62dd065b0e51f368a73637e05d0b69532cabd501762e9"
+    }
+  }
+}

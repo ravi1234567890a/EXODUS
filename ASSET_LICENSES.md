@@ -6,9 +6,9 @@ Every external asset the project uses is listed here. The texture table is gener
 
 ## Status
 
-The sets below are selected but have not been downloaded or looked at yet. They were chosen from the
-sources' own metadata: descriptions, tags, physical size and the list of maps. Once
-`assets/external/textures.lock.json` exists, it records the exact files that were downloaded.
+The "Looked at" column gives the date a set was downloaded, checked and viewed. "Not yet" means it was
+chosen from the source's own metadata only, and nothing about the images is confirmed.
+`assets/external/textures.lock.json` records the exact files that were downloaded.
 
 ## Rules
 
@@ -33,47 +33,48 @@ required. We plan to credit both sources in the game anyway.
 ## Textures
 
 <!-- BEGIN GENERATED TABLE: tools/assets/fetch_textures.py --licenses -->
-| Asset | Source | Author | License | Biome or area | Intended use | Resolution |
-|---|---|---|---|---|---|---|
-| [sand_03](https://polyhaven.com/a/sand_03) | Poly Haven | Charlotte Baglioni | CC0-1.0 | coast | Dry beach sand, near ground | 2K |
-| [damp_beach_sand_02](https://polyhaven.com/a/damp_beach_sand_02) | Poly Haven | Dimitrios Savva | CC0-1.0 | coast | Wet sand at the waterline | 2K |
-| [coast_sand_rocks_02](https://polyhaven.com/a/coast_sand_rocks_02) | Poly Haven | Rob Tuytel | CC0-1.0 | coast | Rocky shore, mid-distance layer | 2K |
-| [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles) | Poly Haven | Amal Kumar | CC0-1.0 | coast | River beds and pebble beaches | 2K |
-| [sandy_gravel_02](https://polyhaven.com/a/sandy_gravel_02) | Poly Haven | Dario Barresi | CC0-1.0 | desert | Desert floor, near ground | 2K |
-| [red_laterite_soil_stones](https://polyhaven.com/a/red_laterite_soil_stones) | Poly Haven | Amal Kumar | CC0-1.0 | desert | Red stony soil, near ground | 2K |
-| [cracked_red_ground](https://polyhaven.com/a/cracked_red_ground) | Poly Haven | Amal Kumar | CC0-1.0 | desert | Cracked red clay flats | 2K |
-| [mud_cracked_dry_riverbed_002](https://polyhaven.com/a/mud_cracked_dry_riverbed_002) | Poly Haven | Dario Barresi, Dimitrios Savva | CC0-1.0 | desert | Dry lake and river beds | 2K |
-| [cliff_side](https://polyhaven.com/a/cliff_side) | Poly Haven | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0-1.0 | desert | Layered orange cliffs, steep slopes | 2K |
-| [rock_face](https://polyhaven.com/a/rock_face) | Poly Haven | Greg Zaal, Dario Barresi | CC0-1.0 | desert | Red-brown canyon walls | 2K |
-| [rock_boulder_cracked](https://polyhaven.com/a/rock_boulder_cracked) | Poly Haven | Dario Barresi, Dimitrios Savva | CC0-1.0 | desert | Scattered desert boulders | 2K |
-| [grass_ground](https://polyhaven.com/a/grass_ground) | Poly Haven | Charlotte Baglioni | CC0-1.0 | grassland | Worn grass on soil, near ground | 2K |
-| [aerial_grass_rock](https://polyhaven.com/a/aerial_grass_rock) | Poly Haven | Rob Tuytel | CC0-1.0 | grassland | Grass and rock, mid-distance layer | 2K |
-| [forest_leaves_02](https://polyhaven.com/a/forest_leaves_02) | Poly Haven | Rob Tuytel | CC0-1.0 | forest | Mossy forest floor, near ground | 2K |
-| [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01) | Poly Haven | Rob Tuytel | CC0-1.0 | forest | Forest floor with dry grass and litter | 2K |
-| [rock_face_03](https://polyhaven.com/a/rock_face_03) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | mountain | Brown mountain rock, steep slopes | 2K |
-| [lichen_rock](https://polyhaven.com/a/lichen_rock) | Poly Haven | Rico Cilliers | CC0-1.0 | mountain | Weathered rock with lichen, boulders | 2K |
-| [gray_rocks](https://polyhaven.com/a/gray_rocks) | Poly Haven | Dimitrios Savva | CC0-1.0 | mountain | Scree and talus slopes | 2K |
-| [aerial_rocks_02](https://polyhaven.com/a/aerial_rocks_02) | Poly Haven | Rob Tuytel | CC0-1.0 | mountain | Cliffs, far-distance layer | 2K |
-| [snow_02](https://polyhaven.com/a/snow_02) | Poly Haven | Rob Tuytel | CC0-1.0 | snow | Smooth powder snow | 2K |
-| [dark_rock](https://polyhaven.com/a/dark_rock) | Poly Haven | Amal Kumar | CC0-1.0 | volcanic | Dark layered lava rock, steep slopes | 2K |
-| [dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | Amal Kumar | CC0-1.0 | volcanic | Dark stratified rock, flats and boulders | 2K |
-| [burned_ground_01](https://polyhaven.com/a/burned_ground_01) | Poly Haven | Rob Tuytel | CC0-1.0 | volcanic | Ash and charred soil | 2K |
-| [moon_01](https://polyhaven.com/a/moon_01) | Poly Haven | Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi | CC0-1.0 | crater | Regolith on crater floors and airless moons | 2K |
-| [moon_meteor_01](https://polyhaven.com/a/moon_meteor_01) | Poly Haven | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0-1.0 | crater | Impact debris around craters | 2K |
-| [pine_bark](https://polyhaven.com/a/pine_bark) | Poly Haven | Dimitrios Savva | CC0-1.0 | vegetation | Trunks, plated bark | 2K |
-| [palm_tree_bark](https://polyhaven.com/a/palm_tree_bark) | Poly Haven | Dimitrios Savva, Rico Cilliers | CC0-1.0 | vegetation | Trunks, fibrous banded bark | 2K |
-| [bark_willow_02](https://polyhaven.com/a/bark_willow_02) | Poly Haven | Charlotte Baglioni | CC0-1.0 | vegetation | Trunks, deeply fissured bark | 2K |
-| [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Painted hull panels | 4K |
-| [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Scorched and worn metal near engines | 2K |
-| [Ground037](https://ambientcg.com/view?id=Ground037) | ambientCG | ambientCG | CC0-1.0 | grassland | Mossy green grass, near ground | 2K |
-| [Moss001](https://ambientcg.com/view?id=Moss001) | ambientCG | ambientCG | CC0-1.0 | forest | Dense moss on ground, rock and trunks | 2K |
-| [Snow014](https://ambientcg.com/view?id=Snow014) | ambientCG | ambientCG | CC0-1.0 | snow | Second snow layer to break up tiling | 2K |
-| [LeafSet024](https://ambientcg.com/view?id=LeafSet024) | ambientCG | ambientCG | CC0-1.0 | vegetation | Broad leaves for tree and shrub cards | 2K |
-| [LeafSet029](https://ambientcg.com/view?id=LeafSet029) | ambientCG | ambientCG | CC0-1.0 | vegetation | Ivy leaves for vines and ground cover | 2K |
-| [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | ambientCG | ambientCG | CC0-1.0 | vegetation | Light green leaves for shrub cards | 2K |
-| [Foliage008](https://ambientcg.com/view?id=Foliage008) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass blades for grass cards | 2K |
-| [Foliage005](https://ambientcg.com/view?id=Foliage005) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass and small plants for ground cards | 2K |
-| [DiamondPlate009](https://ambientcg.com/view?id=DiamondPlate009) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Ramp and interior floor | 2K |
-| [Metal063](https://ambientcg.com/view?id=Metal063) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Dark bare metal, landing gear and fittings | 2K |
-| [Fabric083](https://ambientcg.com/view?id=Fabric083) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Cockpit seat fabric | 2K |
+| Asset | Source | Author | License | Biome or area | Intended use | Resolution | Looked at |
+|---|---|---|---|---|---|---|---|
+| [dense_sand](https://polyhaven.com/a/dense_sand) | Poly Haven | Dimitrios Savva | CC0-1.0 | coast | Dry beach sand, near ground | 2K | 2026-12-22 |
+| [damp_beach_sand_02](https://polyhaven.com/a/damp_beach_sand_02) | Poly Haven | Dimitrios Savva | CC0-1.0 | coast | Wet sand at the waterline | 2K | 2026-12-22 |
+| [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles) | Poly Haven | Amal Kumar | CC0-1.0 | coast | River beds and pebble beaches | 2K | 2026-12-22 |
+| [aerial_beach_01](https://polyhaven.com/a/aerial_beach_01) | Poly Haven | Rob Tuytel | CC0-1.0 | coast | Rippled sand, mid-distance layer | 2K | 2026-12-22 |
+| [sandy_gravel_02](https://polyhaven.com/a/sandy_gravel_02) | Poly Haven | Dario Barresi | CC0-1.0 | desert | Desert floor, near ground | 2K | 2026-12-22 |
+| [red_laterite_soil_stones](https://polyhaven.com/a/red_laterite_soil_stones) | Poly Haven | Amal Kumar | CC0-1.0 | desert | Red stony soil, near ground | 2K | 2026-12-22 |
+| [cracked_red_ground](https://polyhaven.com/a/cracked_red_ground) | Poly Haven | Amal Kumar | CC0-1.0 | desert | Cracked red clay flats | 2K | 2026-12-22 |
+| [mud_cracked_dry_riverbed_002](https://polyhaven.com/a/mud_cracked_dry_riverbed_002) | Poly Haven | Dario Barresi, Dimitrios Savva | CC0-1.0 | desert | Dry lake and river beds | 2K | 2026-12-22 |
+| [cliff_side](https://polyhaven.com/a/cliff_side) | Poly Haven | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0-1.0 | desert | Layered orange cliffs, steep slopes | 2K | 2026-12-22 |
+| [rock_face](https://polyhaven.com/a/rock_face) | Poly Haven | Greg Zaal, Dario Barresi | CC0-1.0 | desert | Red-brown canyon walls | 2K | 2026-12-22 |
+| [rock_boulder_cracked](https://polyhaven.com/a/rock_boulder_cracked) | Poly Haven | Dario Barresi, Dimitrios Savva | CC0-1.0 | desert | Scattered desert boulders | 2K | 2026-12-22 |
+| [coast_sand_rocks_02](https://polyhaven.com/a/coast_sand_rocks_02) | Poly Haven | Rob Tuytel | CC0-1.0 | grassland | Grass and rock, mid-distance layer | 2K | 2026-12-22 |
+| [grass_ground](https://polyhaven.com/a/grass_ground) | Poly Haven | Charlotte Baglioni | CC0-1.0 | grassland | Worn grass on soil, near ground | 2K | 2026-12-22 |
+| [brown_mud_leaves_01](https://polyhaven.com/a/brown_mud_leaves_01) | Poly Haven | Rob Tuytel | CC0-1.0 | forest | Forest soil with clover, near ground | 2K | 2026-12-22 |
+| [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) | Poly Haven | Rob Tuytel, Dimitrios Savva | CC0-1.0 | forest | Dense leaf litter, near ground | 2K | 2026-12-22 |
+| [rock_face_03](https://polyhaven.com/a/rock_face_03) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | mountain | Brown mountain rock, steep slopes | 2K | 2026-12-22 |
+| [lichen_rock](https://polyhaven.com/a/lichen_rock) | Poly Haven | Rico Cilliers | CC0-1.0 | mountain | Weathered rock with lichen, boulders | 2K | 2026-12-22 |
+| [rocks_ground_01](https://polyhaven.com/a/rocks_ground_01) | Poly Haven | Rob Tuytel | CC0-1.0 | mountain | Scree and talus slopes | 2K | 2026-12-22 |
+| [aerial_rocks_02](https://polyhaven.com/a/aerial_rocks_02) | Poly Haven | Rob Tuytel | CC0-1.0 | mountain | Mossy cliffs, far-distance layer | 2K | 2026-12-22 |
+| [marble_cliff_05](https://polyhaven.com/a/marble_cliff_05) | Poly Haven | Amal Kumar | CC0-1.0 | mountain | Bare fractured cliffs, mid-distance layer | 2K | 2026-12-22 |
+| [snow_03](https://polyhaven.com/a/snow_03) | Poly Haven | Rob Tuytel | CC0-1.0 | snow | Thin, melting snow over soil at the snow line | 2K | 2026-12-22 |
+| [dark_rock](https://polyhaven.com/a/dark_rock) | Poly Haven | Amal Kumar | CC0-1.0 | volcanic | Dark layered lava rock, steep slopes | 2K | 2026-12-22 |
+| [dark_rock_02](https://polyhaven.com/a/dark_rock_02) | Poly Haven | Amal Kumar | CC0-1.0 | volcanic | Dark stratified rock, flats and boulders | 2K | 2026-12-22 |
+| [gravel_stones](https://polyhaven.com/a/gravel_stones) | Poly Haven | Amal Kumar | CC0-1.0 | volcanic | Dark cinder gravel, near ground | 2K | 2026-12-22 |
+| [moon_01](https://polyhaven.com/a/moon_01) | Poly Haven | Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi | CC0-1.0 | crater | Regolith on crater floors and airless moons | 2K | 2026-12-22 |
+| [moon_meteor_01](https://polyhaven.com/a/moon_meteor_01) | Poly Haven | Greg Zaal, Rico Cilliers, Jenelle van Heerden | CC0-1.0 | crater | Impact debris around craters | 2K | 2026-12-22 |
+| [pine_bark](https://polyhaven.com/a/pine_bark) | Poly Haven | Dimitrios Savva | CC0-1.0 | vegetation | Trunks, plated bark | 2K | 2026-12-22 |
+| [bark_platanus](https://polyhaven.com/a/bark_platanus) | Poly Haven | Dimitrios Savva | CC0-1.0 | vegetation | Trunks, flaking plated bark | 2K | 2026-12-22 |
+| [bark_willow_02](https://polyhaven.com/a/bark_willow_02) | Poly Haven | Charlotte Baglioni | CC0-1.0 | vegetation | Trunks, deeply fissured bark | 2K | 2026-12-22 |
+| [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Painted hull panels | 4K | 2026-12-22 |
+| [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Rust-worn metal panels near engines | 2K | 2026-12-22 |
+| [Ground037](https://ambientcg.com/view?id=Ground037) | ambientCG | ambientCG | CC0-1.0 | grassland | Mossy green grass, near ground | 2K | Not yet |
+| [Moss001](https://ambientcg.com/view?id=Moss001) | ambientCG | ambientCG | CC0-1.0 | forest | Dense moss on ground, rock and trunks | 2K | Not yet |
+| [Snow014](https://ambientcg.com/view?id=Snow014) | ambientCG | ambientCG | CC0-1.0 | snow | Second snow layer to break up tiling | 2K | Not yet |
+| [LeafSet024](https://ambientcg.com/view?id=LeafSet024) | ambientCG | ambientCG | CC0-1.0 | vegetation | Broad leaves for tree and shrub cards | 2K | Not yet |
+| [LeafSet029](https://ambientcg.com/view?id=LeafSet029) | ambientCG | ambientCG | CC0-1.0 | vegetation | Ivy leaves for vines and ground cover | 2K | Not yet |
+| [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | ambientCG | ambientCG | CC0-1.0 | vegetation | Light green leaves for shrub cards | 2K | Not yet |
+| [Foliage008](https://ambientcg.com/view?id=Foliage008) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass blades for grass cards | 2K | Not yet |
+| [Foliage005](https://ambientcg.com/view?id=Foliage005) | ambientCG | ambientCG | CC0-1.0 | vegetation | Grass and small plants for ground cards | 2K | Not yet |
+| [DiamondPlate009](https://ambientcg.com/view?id=DiamondPlate009) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Ramp and interior floor | 2K | Not yet |
+| [Metal063](https://ambientcg.com/view?id=Metal063) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Dark bare metal, landing gear and fittings | 2K | Not yet |
+| [Fabric083](https://ambientcg.com/view?id=Fabric083) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Cockpit seat fabric | 2K | Not yet |
 <!-- END GENERATED TABLE -->

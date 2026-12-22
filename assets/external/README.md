@@ -10,6 +10,32 @@ the SHA-256 of every file, and later downloads must match it. Poly Haven files a
 against the MD5 that Poly Haven publishes. ambientCG publishes no checksum, so its first download is
 checked by size only.
 
+## Checking what was downloaded
+
+    python tools/assets/check_textures.py
+
+This needs numpy and Pillow. It checks size, bit depth, that normal maps agree with their height maps
+in the OpenGL convention, that natural materials have an empty metallic channel, and that the maps
+tile. It cannot tell a clean texture from one with footprints in it, so view each new set as well,
+then set `inspected` in `textures.json` to the date. Leave it null until then.
+
+## Sets that were tried and rejected
+
+| Set | Why |
+|---|---|
+| `snow_01`, `snow_02`, `snow_04`, `snow_05` | Footprints, repeated dark marks, plough furrows, tire tracks |
+| `aerial_sand` | Tire tracks |
+| `sand_03` | Relief looks trampled |
+| `forrest_ground_01` | Small white litter that looks like cigarette ends |
+| `forest_leaves_02` | Smudged blending and a grid when tiled |
+| `gray_rocks` | Fallen maple leaves, wrong above the tree line |
+| `burned_ground_01` | Covered in pine needles, wrong for a volcanic area |
+| `palm_tree_bark` | Cut marks that repeat on every tile |
+| `aerial_grass_rock` | Obvious repeat, off color |
+
+Poly Haven has no clean snow set. `snow_03` is thin snow over soil, so full snow cover depends on
+ambientCG's `Snow014`.
+
 ## Why the images are not in Git
 
 One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 GiB of storage and
@@ -20,6 +46,13 @@ One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 G
 - Normal maps use the OpenGL convention (+Y up). Flip green if the renderer expects DirectX.
 - `arm` is packed: R is ambient occlusion, G roughness, B metallic. Poly Haven sets use it, and
   ambientCG sets have separate files.
+- Normalize normals after sampling. Some source maps are not unit length (`grass_ground` averages
+  0.88).
+- Height is 16-bit in most sets but 8-bit in `aerial_beach_01`, `coast_sand_rocks_02`, `lichen_rock`,
+  `rocks_ground_01`, `aerial_rocks_02` and `snow_03`. Use those for blending, not for strong
+  displacement, where the steps would show.
+- PNG normal and height files can carry extra channels. Read RGB for normals and R for height.
+- `damp_beach_sand_02` is as rough as dry sand (0.91), so wetness has to come from the shader.
 - `color` is sRGB. Every other map is linear.
 - `tile_m` is the real-world width of one repeat in meters, or null where the source gives none.
   ambientCG does not state a unit; its values are read as centimeters.
