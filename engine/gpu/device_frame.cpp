@@ -18,9 +18,17 @@ void CommandList::pushBytes(const void* data, u32 size) {
 void CommandList::bindIndexBuffer(BufferHandle h) {
     vkCmdBindIndexBuffer(m_cmd, m_device->get(h).buffer, 0, VK_INDEX_TYPE_UINT32);
 }
-void CommandList::drawIndexedIndirectCount(BufferHandle commands, BufferHandle count, u32 maxDraws) {
-    vkCmdDrawIndexedIndirectCount(m_cmd, m_device->get(commands).buffer, 0, m_device->get(count).buffer, 0, maxDraws,
-                                  sizeof(VkDrawIndexedIndirectCommand));
+void CommandList::drawIndexedIndirectCount(BufferHandle commands, BufferHandle count, u32 maxDraws, u64 commandOffset,
+                                           u64 countOffset) {
+    vkCmdDrawIndexedIndirectCount(m_cmd, m_device->get(commands).buffer, commandOffset, m_device->get(count).buffer,
+                                  countOffset, maxDraws, sizeof(VkDrawIndexedIndirectCommand));
+}
+void CommandList::setViewport(ivec2 origin, uvec2 size) {
+    const VkViewport viewport{static_cast<f32>(origin.x), static_cast<f32>(origin.y) + static_cast<f32>(size.y),
+                              static_cast<f32>(size.x), -static_cast<f32>(size.y), 0.0f, 1.0f};
+    const VkRect2D scissor{{origin.x, origin.y}, {size.x, size.y}};
+    vkCmdSetViewport(m_cmd, 0, 1, &viewport);
+    vkCmdSetScissor(m_cmd, 0, 1, &scissor);
 }
 void CommandList::fill(BufferHandle h, u32 value, u64 offset, u64 size) {
     vkCmdFillBuffer(m_cmd, m_device->get(h).buffer, offset, size, value);

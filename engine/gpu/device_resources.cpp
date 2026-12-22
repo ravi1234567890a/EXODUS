@@ -316,6 +316,10 @@ Result<VkPipeline> Device::buildGraphics(const GraphicsPipelineDesc& d) const {
                                               : VK_CULL_MODE_NONE;
     raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; // the viewport is flipped, so this is CCW as seen on screen
     raster.lineWidth = 1.0f;
+    raster.depthClampEnable = d.depthClamp && m_caps.depthClamp;
+    raster.depthBiasEnable = d.depthBias != 0.0f || d.depthBiasSlope != 0.0f;
+    raster.depthBiasConstantFactor = d.depthBias;
+    raster.depthBiasSlopeFactor = d.depthBiasSlope;
     VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};

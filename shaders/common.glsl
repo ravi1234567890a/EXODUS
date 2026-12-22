@@ -5,10 +5,12 @@
 
 layout(set = 0, binding = 0) uniform texture2D gTextures[];
 layout(set = 0, binding = 1) uniform writeonly image2D gImages[]; // needs shaderStorageImageWriteWithoutFormat
-layout(set = 0, binding = 2) uniform sampler gSamplers[3];
+layout(set = 0, binding = 2) uniform sampler gSamplers[4];
+layout(set = 0, binding = 2) uniform samplerShadow gShadowSamplers[4]; // the same samplers, seen as comparing ones
 #define SAMPLER_LINEAR_REPEAT 0
 #define SAMPLER_LINEAR_CLAMP 1
 #define SAMPLER_NEAREST_CLAMP 2
+#define SAMPLER_SHADOW_COMPARE 3
 
 const float PI = 3.14159265358979;
 

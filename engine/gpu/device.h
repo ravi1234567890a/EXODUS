@@ -83,7 +83,13 @@ struct Texture {
 };
 
 // Indices of the fixed samplers; must match shaders/common.glsl.
-enum class Sampler : u32 { LinearRepeat, LinearClamp, NearestClamp, Count };
+enum class Sampler : u32 {
+    LinearRepeat,
+    LinearClamp,
+    NearestClamp,
+    ShadowCompare, // passes where the reference depth is nearer than or equal to the stored one (reversed Z)
+    Count
+};
 
 enum class Blend : u8 { Opaque, Alpha, Additive };
 enum class Cull : u8 { None, Back, Front };
@@ -97,6 +103,9 @@ struct GraphicsPipelineDesc {
     Cull cull = Cull::Back;
     Blend blend = Blend::Opaque;
     bool lines = false, wireframe = false;
+    // For shadow maps. Clamping keeps casters in front of the near plane instead of clipping them.
+    bool depthClamp = false;
+    f32 depthBias = 0.0f, depthBiasSlope = 0.0f; // with reversed Z, negative pushes away from the viewer
 };
 
 struct Pipeline {
@@ -115,6 +124,7 @@ struct DeviceCaps {
     u64 deviceLocalBytes = 0;
     // Optional features, enabled when present.
     bool rayQuery = false, rayTracingPipeline = false, meshShader = false, memoryBudget = false, wireframe = false;
+    bool depthClamp = false;
     bool asyncComputeQueue = false, transferQueue = false;
     f32 timestampPeriodNs = 0; // 0: no GPU timing
     f32 maxAnisotropy = 1;
@@ -152,7 +162,10 @@ public:
     void dispatchPixels(u32 width, u32 height) { dispatch((width + 7) / 8, (height + 7) / 8); }
     void draw(u32 vertices, u32 instances = 1) { vkCmdDraw(m_cmd, vertices, instances, 0, 0); }
     void bindIndexBuffer(BufferHandle buffer);
-    void drawIndexedIndirectCount(BufferHandle commands, BufferHandle count, u32 maxDraws);
+    void drawIndexedIndirectCount(BufferHandle commands, BufferHandle count, u32 maxDraws, u64 commandOffset = 0,
+                                  u64 countOffset = 0);
+    // Restricts drawing to part of the target, with +Y up as for a whole target. Used for atlases.
+    void setViewport(ivec2 origin, uvec2 size);
     void fill(BufferHandle buffer, u32 value, u64 offset = 0, u64 size = VK_WHOLE_SIZE);
     void copy(BufferHandle from, BufferHandle to, u64 fromOffset, u64 toOffset, u64 size);
     [[nodiscard]] VkCommandBuffer vk() const { return m_cmd; }

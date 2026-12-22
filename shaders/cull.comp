@@ -1,5 +1,5 @@
 #version 460
-// Tests every instance's bounding sphere against the view frustum and writes one draw per survivor.
+// Tests every instance's bounding sphere against one view's planes and writes one draw per survivor.
 #extension GL_GOOGLE_include_directive : require
 #include "shared/scene.h"
 
@@ -14,8 +14,9 @@ void main() {
     vec4 center = vec4(mesh.boundingSphere.xyz, 1.0);
     vec3 position = vec3(dot(instance.row0, center), dot(instance.row1, center), dot(instance.row2, center));
     float radius = mesh.boundingSphere.w * instance.maxScale;
+    if (radius < pc.minRadius) return;
     for (int i = 0; i < 5 && pc.cullingEnabled != 0u; ++i) {
-        vec4 plane = pc.frame.v.frustum[i];
+        vec4 plane = pc.planes.v[i];
         if (dot(plane.xyz, position) + plane.w < -radius) return;
     }
     uint slot = atomicAdd(pc.count.v, 1);
