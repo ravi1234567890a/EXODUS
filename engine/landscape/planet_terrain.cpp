@@ -3,12 +3,8 @@
 #include "core/assert.h"
 #include "streaming/terrain_layer.h"
 
-#include <algorithm>
-
 namespace exo::landscape {
 namespace {
-
-constexpr f64 kMostUrgent = 1e30; // the selector marks the coarsest patches with infinity; the scheduler wants numbers
 
 // The scheduler's copy of the builder can outlive PlanetTerrain, so it keeps the surface alive too.
 class Builder final : public TerrainPatchBuilder {
@@ -43,11 +39,8 @@ const terrain::LodFrame& PlanetTerrain::update(const terrain::LodView& view, f64
     const terrain::LodFrame& frame = m_lod.update(view, *this, dt);
     m_requests.clear();
     for (const terrain::PatchRequest& r : frame.requests)
-        m_requests.push_back({.id = r.id.key(),
-                              .priority = std::min(r.priority, kMostUrgent),
-                              .bytes = m_patchBytes,
-                              .group = r.group,
-                              .inUse = r.inUse});
+        m_requests.push_back(
+            {.id = r.id.key(), .priority = r.priority, .bytes = m_patchBytes, .group = r.group, .inUse = r.inUse});
     m_scheduler.setWanted(m_layer, std::span<const streaming::Request>(m_requests));
     return frame;
 }

@@ -37,7 +37,8 @@ struct Rig {
     PlanetTerrain terrain;
 
     explicit Rig(u32 workers, size_t budget = size_t{1} << 30, const PlanetTerrainSettings& settings = kSettings)
-        : jobs(workers), scheduler(executor, {.memoryBudget = budget}), terrain(planet(), scheduler, settings) {}
+        : jobs(workers), scheduler(executor, {.memoryBudget = budget, .maxJobs = 64}),
+          terrain(planet(), scheduler, settings) {}
 
     const terrain::LodFrame& frame(const terrain::LodView& view, f64 dt = 1.0 / 60) {
         const terrain::LodFrame& f = terrain.update(view, dt);
@@ -80,8 +81,8 @@ f64 worstGap(const PlanetTerrain& t, const terrain::LodFrame& f, const dvec3& ca
         const auto at = [&](u32 i, u32 j) {
             const TerrainVertex& v = patch->vertices[j * (kCells + 1) + i];
             const dvec3 p = patch->origin + dvec3(v.position);
-            const f32 blend = terrain::morphFactor(f.morph, d, i, j, kCells, static_cast<f32>(glm::distance(p, camera)),
-                                                   v.elevation);
+            const f32 blend =
+                terrain::morphFactor(f.morph, d, i, j, kCells, static_cast<f32>(glm::distance(p, camera)), v.elevation);
             return p + dvec3(v.morphOffset) * f64{blend};
         };
         for (u32 edge = 0; edge < 4; ++edge)
@@ -92,7 +93,8 @@ f64 worstGap(const PlanetTerrain& t, const terrain::LodFrame& f, const dvec3& ca
                 const uvec2 g = point(k);
                 const dvec3 p = at(g.x, g.y);
                 const auto [it, isNew] = seen.try_emplace(patchDirection(d.id, g.x, g.y, kCells), Border{p, size});
-                if (!isNew) worst = std::max(worst, glm::distance(it->second.position, p) / std::max(size, it->second.size));
+                if (!isNew)
+                    worst = std::max(worst, glm::distance(it->second.position, p) / std::max(size, it->second.size));
                 if (k % 2 == 1 && d.edges[edge].lo == 1 && d.edges[edge].hi == 1) {
                     const uvec2 a = point(k - 1), b = point(k + 1);
                     worst = std::max(worst, glm::distance(0.5 * (at(a.x, a.y) + at(b.x, b.y)), p) / size);
@@ -147,19 +149,24 @@ TEST_CASE("planet terrain: once settled, the ground depends only on the planet a
     CHECK(differences == 0);
     CHECK(finest == kSettings.lod.maxLevel);
 
-    // What gameplay stands on is what is drawn, to within the error the level promises.
+    // What gameplay stands on is what is drawn, to within the error of the level. That error is the 99th percentile
+    // over the whole planet, so a few cliffs exceed it.
     const PlanetSurface& surface = one.terrain.surface();
     f64 worst = 0;
+    u32 points = 0, outside = 0;
     for (const terrain::DrawnPatch& d : a.drawn) {
         const auto p = one.terrain.patch(d.id);
         for (u32 j = 1; j < kCells; j += 3) {
             const dvec3 direction = patchDirection(d.id, j, j, kCells);
             const f64 drawn = p->vertices[j * (kCells + 1) + j].elevation;
-            worst = std::max(worst, std::abs(drawn - surface.elevation(direction, 0)) / p->geometricError);
+            const f64 error = std::abs(drawn - surface.elevation(direction, 0)) / p->geometricError;
+            worst = std::max(worst, error);
+            ++points;
+            outside += error > 1;
         }
     }
-    MESSAGE("largest height error: ", worst, " of the level's estimate");
-    CHECK(worst < 1.5); // the estimate comes from samples
+    MESSAGE(outside, " of ", points, " heights exceed their level's error, at worst ", worst, " times");
+    CHECK(outside < points / 50);
 }
 
 TEST_CASE("planet terrain: a small memory budget costs detail, not coverage") {
