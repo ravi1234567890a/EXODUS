@@ -51,7 +51,7 @@ template <typename T> struct LayerDesc {
 struct Request {
     u64 id = 0;
     u32 version = 0;    // raise it when the inputs of build() change; other versions are out of date
-    f64 priority = 0.0; // larger is more important
+    f64 priority = 0.0; // larger is more important; may be infinite
     size_t bytes = 0;   // upper bound of the result's size
     // Requests with the same non-zero group are only useful together: they start together, and are given memory
     // together or not at all.

@@ -330,8 +330,9 @@ TEST_CASE("streaming: graphics quality changes cosmetic content only") {
 
     scheduler.setCosmeticDensity(0.25f);
     settle(scheduler, executor);
-    CHECK(scheduler.find(terrain, 1).content == terrainBefore);
-    CHECK(scheduler.find(rocks, 1).content == rocksBefore);
+    // In parentheses: Visual Studio cannot print a shared_ptr to an unprintable type.
+    CHECK((scheduler.find(terrain, 1).content == terrainBefore));
+    CHECK((scheduler.find(rocks, 1).content == rocksBefore));
     CHECK(rocksBefore->density == 1.0f);
     CHECK(scheduler.find(grass, 1).content->density == 0.25f);
 }
@@ -422,7 +423,7 @@ TEST_CASE("streaming: real workers, a moving camera and shutdown with jobs still
         desc.memTag = MemTag::Terrain;
         const auto layer = scheduler.addLayer(std::move(desc));
         std::vector<Request> requests;
-        for (u64 step = 0; step < 300; ++step) {
+        for (u32 step = 0; step < 300; ++step) {
             requests.clear();
             for (u64 i = 0; i < 60; ++i) requests.push_back(want(step + i, -static_cast<f64>(i), step / 50));
             scheduler.setWanted(layer, requests);
