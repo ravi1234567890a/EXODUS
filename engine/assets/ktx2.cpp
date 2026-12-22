@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstring>
+#include <format>
 #include <fstream>
 
 namespace exo {
