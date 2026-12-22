@@ -5,7 +5,6 @@
 
 namespace exo::streaming {
 
-[[nodiscard]] PatchId patchFromKey(u64 key); // inverse of PatchId::key()
 [[nodiscard]] size_t patchBytes(const TerrainPatch& patch);
 [[nodiscard]] LayerDesc<TerrainPatch> terrainLayer(std::shared_ptr<const TerrainPatchBuilder> builder);
 

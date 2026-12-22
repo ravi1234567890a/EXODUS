@@ -448,7 +448,7 @@ TEST_CASE("streaming: real workers, a moving camera and shutdown with jobs still
 
 TEST_CASE("streaming: terrain patches go through the shared builder interface") {
     for (const PatchId id : {PatchId{0, 0, 0, 0}, PatchId{5, 24, (1u << 24) - 1, 12345}, PatchId{3, 7, 0, 127}})
-        CHECK(patchFromKey(id.key()) == id);
+        CHECK(PatchId::fromKey(id.key()) == id);
 
     struct Builder final : TerrainPatchBuilder {
         std::unique_ptr<TerrainPatch> build(const PatchId& id, u32 version, const CancelToken&) const override {
