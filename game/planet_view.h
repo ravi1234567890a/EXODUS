@@ -59,6 +59,7 @@ public:
 private:
     PlanetView(render::Renderer& renderer, FrameId frame) : m_renderer(renderer), m_frame(frame) {}
     [[nodiscard]] dquat orientation() const;
+    [[nodiscard]] dvec3 aboveDrawnGround(const dvec3& position) const;
 
     render::Renderer& m_renderer;
     FrameId m_frame;

@@ -95,8 +95,18 @@ f64 PlanetView::altitude() const {
 }
 
 void PlanetView::setCamera(const dvec3& position, const dquat& orientation) {
-    m_position = position;
+    m_position = aboveDrawnGround(position);
     m_placed = orientation;
+}
+
+// While terrain lags behind a descent, the coarse ground on screen can stand above the true ground.
+dvec3 PlanetView::aboveDrawnGround(const dvec3& position) const {
+    const f64 distance = glm::length(position);
+    if (const auto drawn = m_terrain->drawnElevation(position / distance)) {
+        const f64 lowest = m_surface->desc().radius + *drawn + kAboveDrawnGround;
+        if (distance < lowest) return position * (lowest / distance);
+    }
+    return position;
 }
 
 f64 PlanetView::yaw() const {
@@ -157,12 +167,7 @@ void PlanetView::update(const Input& input, f64 delta) {
 
     if (const f64 height = altitude(); height < kLowestAltitude)
         m_position += glm::normalize(m_position) * (kLowestAltitude - height);
-    // While terrain lags behind a descent, the coarse ground on screen can stand above the true ground.
-    const f64 distance = glm::length(m_position);
-    if (const auto drawn = m_terrain->drawnElevation(m_position / distance)) {
-        const f64 lowest = m_surface->desc().radius + *drawn + kAboveDrawnGround;
-        if (distance < lowest) m_position *= lowest / distance;
-    }
+    m_position = aboveDrawnGround(m_position);
     // Keep the heading level as the ground curves away underneath.
     const dvec3 newUp = glm::normalize(m_position);
     m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
