@@ -218,6 +218,14 @@ TEST_CASE("flight: saving and restoring carries on identically") {
     CHECK(glm::length(a.ship.surfaceState().position - b.ship.surfaceState().position) < 0.01);
 }
 
+TEST_CASE("flight: a save that lost the gear flag still restores a landed ship onto its feet") {
+    World w;
+    ShipState s = w.ship.state();
+    s.gearDown = false;
+    w.ship.restore(s);
+    CHECK(w.ship.gearDown());
+}
+
 TEST_CASE("flight: the player steps out onto the ground beside the ship") {
     World w;
     CHECK(w.ship.canDisembark());

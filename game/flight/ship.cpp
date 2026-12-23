@@ -131,7 +131,7 @@ void Ship::restore(const ShipState& s) {
     std::fill(m_contacts.begin(), m_contacts.end(), physics::ContactState{});
     m_throttle = s.throttle;
     m_hull = s.hull;
-    m_gearDown = s.gearDown;
+    m_gearDown = s.gearDown || s.landed; // nothing lands on its belly and stays in one piece
     m_landed = s.landed;
     m_assist = s.assist;
     m_gearChosen = false;
