@@ -209,6 +209,7 @@ void Application::loop() {
         }
         if (m_ui) {
             m_ui->beginFrame();
+            if (!m_startFailed) onHud();
             if (m_showOverlay) {
                 drawOverlay();
                 if (!m_startFailed) onDebugUi();

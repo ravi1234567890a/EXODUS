@@ -227,6 +227,7 @@ std::string Session::prompt() const {
 
 void Session::post(std::string message) {
     m_messages.push_back(std::move(message));
+    ++m_posted;
     while (m_messages.size() > kMessages) m_messages.pop_front();
 }
 

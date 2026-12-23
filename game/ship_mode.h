@@ -14,6 +14,17 @@
 
 namespace exo::game {
 
+// What the in-game display shows about the ship and the player's place in or out of it.
+struct ShipReadout {
+    bool onFoot = false, freeCamera = false, landed = false, destroyed = false;
+    bool gearDown = false, assist = false, tooSteep = false; // tooSteep: flying low over ground it cannot rest on
+    bool canGetOut = false, canGetIn = false;
+    f64 speed = 0, climb = 0, clearance = 0, altitude = 0; // metres and seconds
+    f64 throttle = 0; // -0.25..1
+    f64 hull = 1;     // 0..1
+    dvec3 position{0.0}; // the ship, planet surface frame
+};
+
 class ShipMode {
 public:
     // Parks the ship on flat ground near `view`'s camera. `frames` and `view` must outlive this.
@@ -27,6 +38,7 @@ public:
     void update(const Input& input, Window* window, f64 delta, f64 alpha);
     void render(render::RenderScene& scene) const;
     void debugUi() const;
+    [[nodiscard]] ShipReadout readout() const;
 
     [[nodiscard]] bool flying() const { return !m_free && !m_onFoot; } // at the ship's controls
     [[nodiscard]] bool onFoot() const { return m_onFoot; }
