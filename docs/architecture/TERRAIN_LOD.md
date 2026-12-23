@@ -71,7 +71,7 @@ Each patch also has a skirt, 2% of a cell deep. It only covers rounding of singl
 LOD never decides where things are. Ask `PlanetSurface::sample(direction, 0)` for the full-detail height and normal;
 it does not depend on the view or the graphics settings.
 
-## Measured on 2026-12-22
+## Measured on 2026-12-22 and 23
 
 One core of a cloud Xeon, optimised Linux build, the Earth-like planet of 1,500 km radius, 64 cells, 17 levels, 1.5
 pixels of error on a view 1,600 pixels high. No GPU was involved, and these are not results for the target laptop.
@@ -82,8 +82,9 @@ pixels of error on a view 1,600 pixels high. No GPU was involved, and these are 
 | 10 km | 1,158 | 732 | 1,542 | 1.0 ms |
 | 2 m | 1,722 | 1,257 | 2,294 | 1.6 ms |
 
-Building a patch took 8 ms (level 0) to 21 ms (level 17) at the median, nearly all of it terrain noise. Loading a
-ground view from nothing is therefore about 40 seconds of work for one core. 1,257 patches are 10 million triangles
+Building a patch takes 5 to 6 ms at the median on a core with AVX2, nearly all of it terrain noise. That is with
+batched sampling; the same machine needed 20 to 38 ms for one sample at a time. Loading a ground view from nothing is
+therefore about 13 seconds of work for one core. 1,257 patches are 10 million triangles
 before frustum culling. At these settings the patch spacing rule, not the pixel error, sets the count.
 
 ## Limits today
