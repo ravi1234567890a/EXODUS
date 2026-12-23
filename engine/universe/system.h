@@ -47,9 +47,15 @@ struct StarSystem {
     [[nodiscard]] FrameMotion frameMotion(u32 body, f64 seconds) const;
     // Unit direction to the star as seen from the body's rotating surface frame: where the sun is in the sky.
     [[nodiscard]] dvec3 sunDirection(u32 body, f64 seconds) const;
+    // Where `target`'s middle is, in metres from `observer`'s middle, in the observer's rotating surface frame.
+    [[nodiscard]] dvec3 seenFrom(u32 observer, u32 target, f64 seconds) const;
     // Sunlight at the body compared with the home planet at its mean distance.
     [[nodiscard]] f64 sunlight(u32 body, f64 seconds) const;
 };
+
+// A time in the first day at which the sun stands `elevation` radians above the horizon at `up` (a unit vector in the
+// body's surface frame) and is still rising, or the nearest the sun comes to that.
+[[nodiscard]] f64 morningTime(const StarSystem& system, u32 body, const dvec3& up, f64 elevation);
 
 // The same seed and home planet give the same system on every machine. `home` is kept as it is.
 [[nodiscard]] StarSystem generateSystem(Seed seed, const PlanetDesc& home);
