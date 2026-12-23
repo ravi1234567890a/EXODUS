@@ -29,6 +29,15 @@ exodus_team_module(scatter DEPS exo_world exo_noise exo_planet exo_terrain exo_s
 exodus_team_module(ecosystem DEPS exo_world exo_planet)    # Ecosystems
 exodus_team_module(physics DEPS exo_world)                 # Spaceflight
 exodus_team_module(landscape DEPS exo_terrain exo_streaming) # Lead: joins the modules above
+# World generation is nearly all arithmetic. Unoptimised, it takes the sanitizer tests close to the CI time limit, so
+# Debug builds of it are optimised too. The sanitizers still check it, and the generated world is the same.
+if(NOT MSVC)
+    foreach(module noise planet)
+        if(TARGET exo_${module})
+            target_compile_options(exo_${module} PRIVATE $<$<CONFIG:Debug>:-O2>)
+        endif()
+    endforeach()
+endif()
 # Terrain's water shares its wave description with the shaders.
 target_include_directories(exo_terrain PUBLIC ${CMAKE_SOURCE_DIR}/shaders)
 
