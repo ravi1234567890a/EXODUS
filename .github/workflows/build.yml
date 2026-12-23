@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build glslang-tools mesa-vulkan-drivers vulkan-validationlayers \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
-            libxkbcommon-dev xvfb
+            libxkbcommon-dev xvfb openbox
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
@@ -60,11 +60,12 @@ jobs:
           $sdk = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
           "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
           "$sdk\Bin" >> $env:GITHUB_PATH
-      - run: cmake --preset windows
+      # The C++ runtime is linked in, so that the test package runs on a machine without Visual Studio's libraries.
+      - run: cmake --preset windows "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
       - run: cmake --build --preset windows-release --parallel
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
       # program works but says nothing about speed.
-      - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_smoke|planet_smoke|gpu_compute"
+      - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_|planet_smoke|gpu_compute|window_scenarios|laptop_test"
       - name: Install a software Vulkan driver (Mesa lavapipe)
         id: mesa
         continue-on-error: true
@@ -89,7 +90,7 @@ jobs:
         if: steps.mesa.outcome == 'success'
         env:
           VK_LOADER_DEBUG: error,warn,driver
-        run: ctest --test-dir build/windows -C Release --output-on-failure -R "render_smoke|planet_smoke|gpu_compute"
+        run: ctest --test-dir build/windows -C Release --output-on-failure -R "render_|planet_smoke|gpu_compute|window_scenarios|laptop_test"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,3 +101,18 @@ jobs:
             build/windows/bin/Release/assets
             build/windows/bin/Release/data
             build/windows/captures
+      - name: Put together the package for the target laptop
+        shell: pwsh
+        run: |
+          $out = "package/EXODUS-Test"
+          New-Item $out -ItemType Directory -Force | Out-Null
+          Copy-Item build/windows/bin/Release/EXODUS-Test.exe, tests/benchmark/README.txt $out
+          Copy-Item build/windows/bin/Release/shaders $out -Recurse
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find "VC\Tools\MSVC\**\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          $needs = & $vs /nologo /dependents "$out/EXODUS-Test.exe"
+          $needs
+          if ($needs -match "MSVCP|VCRUNTIME") { throw "the package needs the Visual C++ redistributable" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EXODUS-Test
+          path: package

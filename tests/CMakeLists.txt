@@ -23,7 +23,7 @@ if(EXODUS_GPU_TESTS)
     add_test(NAME render_smoke COMMAND exodus --headless --size 640x400 --frames 8 --fixed-delta 0.016
              --validation --scene materials --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
              --benchmark ${CMAKE_BINARY_DIR}/captures/smoke.csv)
-    set_tests_properties(render_smoke PROPERTIES TIMEOUT 120)
+    set_tests_properties(render_smoke PROPERTIES TIMEOUT 120 FIXTURES_SETUP smoke_picture)
     # Compute shaders checked against CPU code. Put test shaders in shaders/tests/ and use compute_fixture.h.
     file(GLOB gpu CONFIGURE_DEPENDS gpu/*.cpp gpu/*.h)
     add_executable(exodus_gpu_tests main.cpp ${gpu})
@@ -56,3 +56,6 @@ if(EXODUS_GPU_TESTS)
         set_tests_properties(${gpu_tests} PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
     endif()
 endif()
+
+add_subdirectory(integration)
+add_subdirectory(benchmark)
