@@ -247,6 +247,27 @@ ShipReadout ShipMode::readout() const {
     return r;
 }
 
+Heard ShipMode::heard() const {
+    Heard h;
+    const PlanetDesc& planet = m_surface->desc();
+    const dvec3 ears = m_view.position();
+    const f64 height = glm::length(ears) - planet.radius;
+    h.air = planet.atmosphereHeight > 0.0 ? glm::clamp(1.0 - height / planet.atmosphereHeight, 0.0, 1.0) : 0.0;
+    if (m_free) return h; // only the wind: the ship and walker are frozen
+    h.onFoot = m_onFoot;
+    if (m_onFoot) {
+        h.grounded = m_walker.grounded();
+        h.running = m_walk.run;
+        h.feet = m_walker.feet();
+        return h;
+    }
+    h.engineOn = !m_ship.destroyed();
+    h.throttle = m_input.controls().throttle;
+    h.boost = m_input.controls().boost;
+    h.speed = m_ship.telemetry().speed;
+    return h;
+}
+
 void ShipMode::debugUi() const {
     ImGui::SetNextWindowPos({10, 420}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Ship", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {

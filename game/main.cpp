@@ -1,5 +1,6 @@
 // EXODUS. A planet to fly over, from orbit to the ground. "--scene materials" shows the renderer's test scene instead.
 #include "app/application.h"
+#include "audio/output.h"
 #include "core/file.h"
 #include "play_view.h"
 #include "planet_view.h"
@@ -64,6 +65,7 @@ private:
             m_play = std::move(*play);
             m_play->session().useShip();
             m_ship->setHulls(m_play->hulls());
+            if (!options.headless) startSound();
             return Ok{};
         }
         if (options.scene != "materials") return Error{"unknown scene " + options.scene};
@@ -90,7 +92,29 @@ private:
         return Ok{};
     }
 
+    // The game is playable without sound, so a machine without a sound device only warns.
+    void startSound() {
+        m_sound.load(assetDirectory());
+        m_sound.mixer().setVolume(static_cast<f32>(settings.getFloat("audio.volume", 0.8)));
+        auto output = audio::AudioOutput::open(m_sound.mixer());
+        if (!output) return LOG_WARN("sound", "no sound: {}", output.error());
+        m_audio = std::move(*output);
+        LOG_INFO("sound", "playing on the default device");
+    }
+
+    void updateSound(f64 delta) {
+        gameplay::Session& session = m_play->session();
+        game::Heard heard = m_ship->heard();
+        heard.scanning = session.scanProgress() > 0.0;
+        m_sound.update(heard, delta);
+        for (const gameplay::Notice::Type type : session.takeHeard()) {
+            if (type == gameplay::Notice::Type::Discovery) m_sound.scanned();
+            if (type == gameplay::Notice::Type::ItemGained) m_sound.collected();
+        }
+    }
+
     void onStop() override {
+        m_audio.reset();
         // tests/CMakeLists.txt fails planet_smoke on this message: a run that never draws the planet proves nothing.
         if (m_planet && m_planet->patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
         m_play.reset(); // it and the ship read the planet
@@ -142,7 +166,8 @@ private:
             const bool looking = look && m_ship->freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
             m_ship->update(input, window.get(), delta, alpha);
-            return m_play->update(input, delta, *m_ship);
+            m_play->update(input, delta, *m_ship);
+            return updateSound(delta);
         }
         if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
         if (look) {
@@ -190,6 +215,8 @@ private:
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::ShipMode> m_ship;
     std::unique_ptr<game::PlayView> m_play;
+    game::Soundscape m_sound;
+    std::unique_ptr<audio::AudioOutput> m_audio; // reads m_sound's mixer, so it goes first
     f64 m_delta = 0.0;
     FrameId m_frame;
     dvec3 m_origin{0.0}, m_position{0.0};

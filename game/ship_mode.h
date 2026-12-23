@@ -8,6 +8,7 @@
 #include "gameplay/rules.h"
 #include "gameplay/state.h"
 #include "planet_view.h"
+#include "sound/soundscape.h"
 #include "platform/window.h"
 
 #include <memory>
@@ -39,6 +40,8 @@ public:
     void render(render::RenderScene& scene) const;
     void debugUi() const;
     [[nodiscard]] ShipReadout readout() const;
+    // What can be heard of the player and the ship. Leaves `scanning` to the caller.
+    [[nodiscard]] Heard heard() const;
 
     [[nodiscard]] bool flying() const { return !m_free && !m_onFoot; } // at the ship's controls
     [[nodiscard]] bool onFoot() const { return m_onFoot; }
