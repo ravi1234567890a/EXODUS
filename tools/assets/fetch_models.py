@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 import fetch_textures as ft
 
 TABLE_BEGIN = "<!-- BEGIN GENERATED TABLE: tools/assets/fetch_models.py --licenses -->"
-TABLE_END = "<!-- END GENERATED TABLE -->"
+TABLE_END = "<!-- END GENERATED MODEL TABLE -->"
 
 
 def safe_path(name):
