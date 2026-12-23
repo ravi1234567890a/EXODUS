@@ -78,9 +78,9 @@ public:
     }
 
     // A one-colour texture. Test input only; the game's materials are photographs.
-    gpu::TextureHandle solid(u8 r, u8 g, u8 b, Format format = Format::RGBA8Unorm) {
+    gpu::TextureHandle solid(u8 r, u8 g, u8 b, Format format = Format::RGBA8Unorm, u8 a = 255) {
         const auto t = device->createTexture({.width = 1, .height = 1, .format = format, .name = "test"});
-        const u8 pixel[4] = {r, g, b, 255};
+        const u8 pixel[4] = {r, g, b, a};
         device->upload(t, 0, 0, std::as_bytes(std::span(pixel)));
         return t;
     }

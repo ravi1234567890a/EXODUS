@@ -7,8 +7,8 @@ layout(local_size_x = 64) in;
 layout(push_constant, scalar) uniform Push { CullPush pc; };
 
 void main() {
-    uint id = gl_GlobalInvocationID.x;
-    if (id >= pc.instanceCount) return;
+    if (gl_GlobalInvocationID.x >= pc.instanceCount) return;
+    uint id = pc.firstInstance + gl_GlobalInvocationID.x;
     Instance instance = pc.instances.v[id];
     Mesh mesh = pc.meshes.v[instance.mesh];
     vec4 center = vec4(mesh.boundingSphere.xyz, 1.0);
