@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build glslang-tools mesa-vulkan-drivers vulkan-validationlayers \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
-            libxkbcommon-dev xvfb openbox
+            libxkbcommon-dev libasound2-dev libpulse-dev xvfb openbox
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure --parallel 4
@@ -71,6 +71,7 @@ jobs:
             assets/textures
             assets/models
             assets/collision
+            assets/sounds
             assets/materials/model_*.material
           key: assets-${{ hashFiles('assets/external/*.json', 'assets/terrain/*.biomes', 'assets/scatter/*.models', 'assets/materials/craft_*.material', 'tools/assets/*.py', 'tools/assets/requirements.txt') }}
       - name: Download and build the textures and models

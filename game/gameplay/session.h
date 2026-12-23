@@ -85,6 +85,8 @@ public:
     [[nodiscard]] std::string prompt() const; // what the buttons would do now
     [[nodiscard]] const std::deque<std::string>& messages() const { return m_messages; }
     void post(std::string message);
+    // What has happened since the last call, for sounds. Only the newest are kept if nobody asks.
+    [[nodiscard]] std::vector<Notice::Type> takeHeard() { return std::exchange(m_heard, {}); }
 
 private:
     void refreshNearby(const dvec3& position);
@@ -101,6 +103,7 @@ private:
     std::vector<Deposit> m_nearby;
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
+    std::vector<Notice::Type> m_heard;
     std::optional<ScanTarget> m_creature;
     std::optional<ScanTarget> m_wreck;
     std::vector<Landmark> m_landmarks;

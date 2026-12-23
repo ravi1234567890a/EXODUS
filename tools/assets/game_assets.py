@@ -41,9 +41,10 @@ def build():
     import build_models
     import build_textures
     import fetch_models
+    import sounds
 
     for step, args in ((ft, texture_ids()), (build_textures, texture_ids()), (fetch_models, model_ids()),
-                       (build_models, model_ids()), (build_craft, [])):
+                       (build_models, model_ids()), (build_craft, []), (sounds, [])):
         status = step.main(args)
         if status:
             return status
@@ -54,7 +55,7 @@ def copy_to(folder, assets_dir=ASSETS):
     for name in texture_ids(assets_dir):
         shutil.copytree(assets_dir / "textures" / name, folder / "textures" / name, dirs_exist_ok=True)
     shutil.copytree(assets_dir / "textures" / "models", folder / "textures" / "models", dirs_exist_ok=True)
-    for name in ("models", "collision"):
+    for name in ("models", "collision", "sounds"):
         if (assets_dir / name).is_dir():
             shutil.copytree(assets_dir / name, folder / name, dirs_exist_ok=True)
     (folder / "materials").mkdir(parents=True, exist_ok=True)

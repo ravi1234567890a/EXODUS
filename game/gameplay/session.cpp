@@ -209,6 +209,8 @@ void Session::report() {
     };
     static constexpr const char* kStanding[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
     for (const Notice& n : m_rules.takeNotices()) {
+        if (m_heard.size() >= kMessages) m_heard.erase(m_heard.begin());
+        m_heard.push_back(n.type);
         switch (n.type) {
         case Notice::Type::Discovery:
             post(std::format("Discovered {} (+{} credits)", m_rules.nameOf(n.subject), n.amount));
