@@ -49,6 +49,10 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     view->m_eyeCalm = renderer.addMaterial(paint);
     paint.emissive = vec3(9000.0f, 600.0f, 200.0f);
     view->m_eyeAlert = renderer.addMaterial(paint);
+    if (!planet.sites().empty()) {
+        const planet::PlacedSite& home = planet.sites().front();
+        view->m_session->setHome(home.direction * (planet.surface().desc().radius + home.elevation));
+    }
     // A herd grazes on the way to the Bow, and its trail leads there.
     const planet::PlacedSite *landing = nullptr, *bow = nullptr;
     for (const planet::PlacedSite& site : planet.sites()) {

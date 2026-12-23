@@ -281,9 +281,16 @@ Result<PlayerView> Session::load() {
         return Error{why};
     }
     const bool older = loaded->state.generatorVersion != m_generator;
+    constexpr u32 kLandingMoved = 3; // the generator version that moved the landing area and the sites
+    const bool moved = m_home && loaded->state.generatorVersion < kLandingMoved && m_generator >= kLandingMoved;
     const bool backup = loaded->fromBackup;
     m_state = std::move(loaded->state);
     m_state.generatorVersion = m_generator;
+    if (moved) { // ShipMode parks an unplaced ship beside the player
+        m_state.ship.placed = false;
+        m_state.player.position = *m_home;
+        m_state.player.onFoot = false;
+    }
     m_rules.resume();
     m_wardens.reset();
     m_inOrbit = false;
@@ -298,6 +305,7 @@ Result<PlayerView> Session::load() {
     m_target = kNone;
     post(backup ? "The save was damaged; loaded the one before it" : "Game loaded");
     if (older) post("The planet has changed since this save");
+    if (moved) post("Your ship was moved to the new landing area");
 
     PlayerView view;
     view.position = m_state.player.position;

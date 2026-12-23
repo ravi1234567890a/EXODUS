@@ -312,6 +312,7 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.maxDistance = s.number("max_distance", x.maxDistance);
             x.minSpacing = s.number("min_spacing", x.minSpacing);
             x.padRadius = s.number("pad_radius", x.padRadius);
+            x.view = s.integer("view", 0) != 0;
             x.wardens = s.integer("wardens", 0);
             if (x.wardens < 0 || (x.wardens > 0 && x.model.empty())) s.fail("wardens need a model to stand by");
             if (!(x.padRadius > 0.0)) s.fail("pad_radius must be positive");
