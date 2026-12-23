@@ -676,3 +676,58 @@ TEST_CASE("clouds: white against the sky, seen from below and from space, hidden
     const vec3 wallCloudy = colour(f.render(size, 4));
     CHECK(std::abs(wallCloudy.x - wallClear.x) < 0.02f);
 }
+
+TEST_CASE("ambient occlusion: darkens the corner between two surfaces, leaves open ground alone, and can be off") {
+    RenderFixture f;
+    MaterialDef def;
+    def.baseColor = vec3(0.6f);
+    render::MeshInstance floor, wall;
+    f.frame([&] {
+        auto slab = f.renderer->meshes().add(render::makeBox(vec3(20.0f, 0.5f, 20.0f)));
+        auto side = f.renderer->meshes().add(render::makeBox(vec3(20.0f, 3.0f, 0.5f)));
+        REQUIRE(slab.ok());
+        REQUIRE(side.ok());
+        floor.mesh = *slab;
+        wall.mesh = *side;
+        floor.material = wall.material = f.renderer->addMaterial(def);
+    });
+    floor.position = dvec3(0.0, -0.5, 0.0);
+    wall.position = dvec3(0.0, 3.0, -0.5); // its face at z = 0
+    f.scene.instances = {floor, wall};
+    f.scene.sunDirection = {0.0f, -1.0f, 0.0f}; // below: only ambient light
+    f.scene.ambientLuminance = vec3(8000.0f);
+    f.scene.camera.position = {0.0, 4.0, 7.0};
+    f.scene.camera.orientation = glm::angleAxis(-0.5, dvec3(1.0, 0.0, 0.0));
+    const uvec2 size{160, 160};
+    // The pixel that shows a point.
+    const auto at = [&](const dvec3& world) {
+        const dvec3 v = glm::conjugate(f.scene.camera.orientation) * (world - f.scene.camera.position);
+        const f64 scale = 0.5 * size.y / std::tan(0.5 * f.scene.camera.verticalFov);
+        return uvec2(static_cast<u32>(0.5 * size.x + v.x / -v.z * scale),
+                     static_cast<u32>(0.5 * size.y - v.y / -v.z * scale));
+    };
+    const auto value = [&](const Picture& p, const dvec3& world) {
+        const uvec2 c = at(world);
+        f32 sum = 0.0f;
+        for (u32 y = c.y - 1; y <= c.y + 1; ++y)
+            for (u32 x = c.x - 2; x <= c.x + 2; ++x) sum += p.linear(x, y).x;
+        return sum / 15.0f;
+    };
+    const dvec3 corner(0.0, 0.0, 0.25), open(0.0, 0.0, 4.0);
+
+    f.renderer->settings.ambientOcclusion = false;
+    const Picture off = f.render(size, 8);
+    f.renderer->settings.ambientOcclusion = true;
+    const Picture on = f.render(size, 24);
+    MESSAGE("corner ", value(on, corner) / value(off, corner), ", open ground ", value(on, open) / value(off, open));
+    CHECK(value(on, corner) < 0.8f * value(off, corner));
+    CHECK(value(on, open) > 0.95f * value(off, open));
+
+    // Sunlight is not occluded: the same corner in full sun keeps nearly all of its light.
+    f.scene.sunDirection = glm::normalize(vec3(0.0f, 0.8f, 0.6f));
+    f.scene.ambientLuminance = vec3(100.0f);
+    const Picture sunny = f.render(size, 24);
+    f.renderer->settings.ambientOcclusion = false;
+    const Picture sunnyOff = f.render(size, 8);
+    CHECK(value(sunny, corner) > 0.93f * value(sunnyOff, corner));
+}

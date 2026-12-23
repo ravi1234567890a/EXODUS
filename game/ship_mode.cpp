@@ -99,7 +99,7 @@ void ShipMode::stepWalker(f64 step) {
         const dvec3 up = glm::normalize(middle);
         m_obstacles.push_back({middle - up * 1.2, 1.2, 2.6}); // belly to back
     }
-    m_walker.step(m_walk, m_obstacles, step);
+    m_walker.step(m_walk, m_obstacles, step, m_hulls);
     m_walk.jump = false;
 }
 
@@ -223,6 +223,27 @@ void ShipMode::render(render::RenderScene& scene) const {
     ship.position = m_drawn.position;
     ship.orientation = quat(m_drawn.orientation);
     scene.instances.push_back(ship);
+}
+
+Heard ShipMode::heard() const {
+    Heard h;
+    const PlanetDesc& planet = m_surface->desc();
+    const dvec3 ears = m_view.position();
+    const f64 height = glm::length(ears) - planet.radius;
+    h.air = planet.atmosphereHeight > 0.0 ? glm::clamp(1.0 - height / planet.atmosphereHeight, 0.0, 1.0) : 0.0;
+    if (m_free) return h; // only the wind: the ship and walker are frozen
+    h.onFoot = m_onFoot;
+    if (m_onFoot) {
+        h.grounded = m_walker.grounded();
+        h.running = m_walk.run;
+        h.feet = m_walker.feet();
+        return h;
+    }
+    h.engineOn = !m_ship.destroyed();
+    h.throttle = m_input.controls().throttle;
+    h.boost = m_input.controls().boost;
+    h.speed = m_ship.telemetry().speed;
+    return h;
 }
 
 void ShipMode::debugUi() const {

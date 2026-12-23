@@ -192,7 +192,16 @@ struct AtmospherePush {
     uint scene;  // sampled: the lit surfaces
     uint depth;  // sampled
     uint result; // storage
-    uint clouds; // sampled, half size; NO_TEXTURE when there are none
+    uint clouds;    // sampled, half size; NO_TEXTURE when there are none
+    uint occlusion; // sampled, half size; NO_TEXTURE when it is off
+};
+
+struct OcclusionPush {
+    EXO_ADDRESS(FrameData) frame;
+    uint depth;   // sampled, full size
+    uint result;  // storage, half size: the share of the sky's light that arrives
+    float radius; // metres
+    uint dither;  // changes every frame while anti-aliasing blends frames, else 0
 };
 
 struct CloudPush {

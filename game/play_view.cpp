@@ -32,6 +32,23 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
+    view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
+    // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
+    auto body = renderer.meshes().add(render::makeSphere(0.6f, 16, 24));
+    if (!body) return Error{body.error()};
+    auto eye = renderer.meshes().add(render::makeSphere(0.18f, 8, 12));
+    if (!eye) return Error{eye.error()};
+    view->m_wardenBody = *body;
+    view->m_wardenEye = *eye;
+    MaterialDef paint;
+    paint.baseColor = vec3(0.08f, 0.09f, 0.1f);
+    paint.metallic = 0.9f;
+    paint.roughness = 0.35f;
+    view->m_wardenPaint = renderer.addMaterial(paint);
+    paint.emissive = vec3(400.0f, 2500.0f, 5000.0f);
+    view->m_eyeCalm = renderer.addMaterial(paint);
+    paint.emissive = vec3(9000.0f, 600.0f, 200.0f);
+    view->m_eyeAlert = renderer.addMaterial(paint);
     // A herd grazes on the way to the Bow, and its trail leads there.
     const planet::PlacedSite *landing = nullptr, *bow = nullptr;
     for (const planet::PlacedSite& site : planet.sites()) {
@@ -49,7 +66,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
     m_session->reportShip(ship.record());
     const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
-                                    m_planet.yaw(), m_planet.pitch(), !ship.flying()};
+                                    m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera()};
     std::optional<gameplay::ScanTarget> creature;
     const ecosystem::Ecosystem& animals = m_planet.creatures().ecosystem();
     ecosystem::Sighting seen;
@@ -78,6 +95,17 @@ void PlayView::render(render::RenderScene& scene, u32 viewportHeight) const {
         if (l.interactable.empty() || m_session->rules().state().used.contains(l.interactable)) continue;
         const dvec3 up = glm::normalize(l.usePoint);
         scene.debugLine(l.usePoint + up * 30.0, l.usePoint + up * kBeaconHeight, vec4(1.0f, 0.8f, 0.2f, 1.0f));
+    }
+    for (const gameplay::Warden& w : m_session->wardens().all()) {
+        render::MeshInstance part;
+        part.mesh = m_wardenBody;
+        part.material = m_wardenPaint;
+        part.position = w.position;
+        scene.instances.push_back(part);
+        part.mesh = m_wardenEye;
+        part.material = w.sees || w.mode == gameplay::Warden::Mode::Chasing ? m_eyeAlert : m_eyeCalm;
+        part.position = w.position + w.facing * 0.55;
+        scene.instances.push_back(part);
     }
     const gameplay::Deposit* target = m_session->target();
     const PlanetDesc& planet = m_planet.surface().desc();
@@ -108,6 +136,10 @@ void PlayView::drawUi() {
             ImGui::TextWrapped("%s", o.hint.c_str());
             ImGui::PopStyleColor();
         }
+        if (const std::string wanted = m_session->wantedLine(); !wanted.empty())
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.3f, 1.0f), "%s", wanted.c_str());
+        for (const std::string& line : m_session->factionLines()) ImGui::TextUnformatted(line.c_str());
+        ImGui::Separator();
         // Which way to each place still to visit, seen from where the player looks.
         const dvec3 eye = m_planet.position();
         const TangentFrame here = tangentFrame(glm::normalize(eye));
