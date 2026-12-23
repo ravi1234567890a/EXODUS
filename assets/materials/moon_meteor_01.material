@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Impact debris around craters
+[material]
+metallic = 0
+tile_metres = 3.2
+height_metres = 0.09704   # estimated from the normal map
+[textures]
+base_color = textures/moon_meteor_01/albedo.ktx2
+normal = textures/moon_meteor_01/normal.ktx2
+orm = textures/moon_meteor_01/orm.ktx2
+height = textures/moon_meteor_01/height.ktx2
