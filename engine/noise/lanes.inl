@@ -103,7 +103,11 @@ EXO_LANE_OP(Mask4, Mask4, operator|(const Mask4& a, const Mask4& b), a.v[n] || b
 EXO_LANE_OP(Mask4, Mask4, operator!(const Mask4& a), !a.v[n])
 EXO_LANE_OP(F4, F4, select(const Mask4& m, const F4& yes, const F4& no), m.v[n] ? yes.v[n] : no.v[n])
 EXO_LANE_OP(F4, F4, oneIf(const Mask4& m), m.v[n] ? 1.0 : 0.0)
-EXO_LANE_INLINE i32 bits(const Mask4& m) { return m.v[0] | m.v[1] << 1 | m.v[2] << 2 | m.v[3] << 3; }
+EXO_LANE_INLINE i32 bits(const Mask4& m) {
+    i32 r = 0;
+    EXO_EACH_LANE r |= m.v[n] ? 1 << n : 0;
+    return r;
+}
 EXO_LANE_INLINE bool any(const Mask4& m) { return bits(m) != 0; }
 EXO_LANE_OP(Mask4, F4, same(const F4& a, const F4& b), a.v[n] == b.v[n])
 EXO_LANE_INLINE f64 first(const F4& a) { return a.v[0]; }
