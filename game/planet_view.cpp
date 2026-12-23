@@ -1,0 +1,149 @@
+#include "planet_view.h"
+
+#include "core/random.h"
+#include "render/biome_materials.h"
+#include "render/terrain_renderer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/quaternion.hpp>
+
+namespace exo::game {
+namespace {
+
+constexpr u64 kPatchStore = u64{768} << 20; // GPU memory for terrain patches
+constexpr u64 kStreamingBudget = u64{640} << 20; // below the store: removed patches linger while frames are in flight
+constexpr u32 kUploadsPerFrame = 24;
+constexpr f64 kLowestAltitude = 2.0;
+
+u64 pack(render::TerrainPatchHandle h) { return (u64{h.generation} << 32) | h.index; }
+render::TerrainPatchHandle unpack(u64 h) { return {static_cast<u32>(h), static_cast<u32>(h >> 32)}; }
+
+// A pleasant place to arrive: dry, but not on top of a mountain.
+dvec3 landingSpot(const PlanetSurface& surface, u64 seed) {
+    Random random(Seed{seed}.child("landing spot"));
+    dvec3 best(0, 0, 1);
+    for (u32 i = 0; i < 2000; ++i) {
+        dvec3 d{0.0};
+        d.x = random.range(-1, 1);
+        d.y = random.range(-0.6, 0.6); // away from the ice caps
+        d.z = random.range(-1, 1);
+        if (glm::length(d) < 0.1) continue;
+        d = glm::normalize(d);
+        const f64 height = surface.elevation(d, 1000.0) - surface.desc().seaLevel;
+        if (height > 100.0 && height < 900.0) return d;
+    }
+    return best;
+}
+
+} // namespace
+
+Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& renderer, JobSystem& jobs, FrameId frame,
+                                                       const std::string& assetDirectory,
+                                                       const PlanetViewSettings& settings) {
+    std::unique_ptr<PlanetView> view(new PlanetView(renderer, frame));
+    view->m_surface =
+        std::make_shared<planet::EarthlikeSurface>(planet::EarthlikeRecipe{.seed = Seed{settings.seed}});
+
+    renderer.terrain().setTopology(view->m_cells);
+    renderer.terrain().setBudget(kPatchStore);
+    std::vector<std::string> biomes;
+    for (int i = 0; i < planet::kBiomeCount; ++i)
+        biomes.emplace_back(planet::biomeName(static_cast<planet::Biome>(i)));
+    if (Status s = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes); !s)
+        return Error{s.error()};
+
+    view->m_executor = std::make_unique<streaming::JobSystemExecutor>(jobs);
+    view->m_scheduler = std::make_unique<streaming::Scheduler>(
+        *view->m_executor,
+        streaming::SchedulerConfig{.memoryBudget = kStreamingBudget, .maxJobs = 4 * jobs.workerCount()});
+    view->m_terrain = std::make_unique<landscape::PlanetTerrain>(
+        view->m_surface, *view->m_scheduler,
+        landscape::PlanetTerrainSettings{.mesh = {view->m_cells},
+                                         .lod = {.pixelError = settings.pixelError},
+                                         .sink = view.get()});
+
+    const dvec3 up = landingSpot(*view->m_surface, settings.seed);
+    const f64 ground = std::max(view->m_surface->elevation(up, 0.0), view->m_surface->desc().seaLevel);
+    view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
+    const TangentFrame here = tangentFrame(up);
+    view->m_heading = here.north;
+    view->m_sun = glm::normalize(up * 0.6 + here.east * 0.7 + here.north * 0.2); // mid-morning, lit from the side
+    return view;
+}
+
+PlanetView::~PlanetView() {
+    m_terrain.reset();
+    m_scheduler.reset();
+}
+
+f64 PlanetView::altitude() const {
+    const f64 radius = glm::length(m_position);
+    const f64 ground = std::max(m_surface->elevation(m_position / radius, 0.0), m_surface->desc().seaLevel);
+    return radius - m_surface->desc().radius - ground;
+}
+
+dquat PlanetView::orientation() const {
+    const dvec3 up = glm::normalize(m_position);
+    const dvec3 right = glm::normalize(glm::cross(m_heading, up));
+    const dvec3 forward = std::cos(m_pitch) * m_heading + std::sin(m_pitch) * up;
+    const dvec3 top = glm::cross(right, forward);
+    return glm::quat_cast(glm::dmat3(right, top, -forward));
+}
+
+void PlanetView::update(const Input& input, f64 delta) {
+    const dvec3 up = glm::normalize(m_position);
+    const f64 turn = input.value("stick.x") * 2.0 * delta +
+                     (input.down("look.enable") ? input.value("look.x") * 0.0025 : 0.0);
+    const f64 tilt = input.value("stick.y") * 2.0 * delta +
+                     (input.down("look.enable") ? input.value("look.y") * 0.0025 : 0.0);
+    m_heading = glm::angleAxis(-turn, up) * m_heading;
+    m_pitch = glm::clamp(m_pitch - tilt, -1.55, 1.55);
+
+    // Faster the higher up: seconds, not hours, from orbit to the ground.
+    const f64 speed = std::max(altitude() * 0.8, 15.0) * (input.down("fly.fast") ? 4.0 : 1.0);
+    const dvec3 right = glm::normalize(glm::cross(m_heading, up));
+    const dvec3 forward = std::cos(m_pitch) * m_heading + std::sin(m_pitch) * up;
+    m_position += (forward * static_cast<f64>(input.value("fly.forward")) +
+                   right * static_cast<f64>(input.value("fly.right")) + up * static_cast<f64>(input.value("fly.up"))) *
+                  (speed * delta);
+
+    if (const f64 height = altitude(); height < kLowestAltitude)
+        m_position += glm::normalize(m_position) * (kLowestAltitude - height);
+    // Keep the heading level as the ground curves away underneath.
+    const dvec3 newUp = glm::normalize(m_position);
+    m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
+}
+
+void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
+    scene.camera.frame = m_frame;
+    scene.camera.position = m_position;
+    scene.camera.orientation = orientation();
+    scene.camera.verticalFov = glm::radians(60.0f);
+    scene.sunDirection = vec3(m_sun);
+
+    m_uploadsLeft = kUploadsPerFrame;
+    const terrain::LodView view{m_position,
+                                viewportHeight / (2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}))};
+    const terrain::LodFrame& lod = m_terrain->update(view, delta);
+    m_scheduler->update();
+
+    scene.terrain.morph = lod.morph;
+    for (const terrain::DrawnPatch& d : lod.drawn)
+        scene.terrain.items.push_back({unpack(m_terrain->uploaded(d.id)), d});
+    m_drawn = static_cast<u32>(lod.drawn.size());
+}
+
+std::optional<u64> PlanetView::upload(const TerrainPatch& patch) {
+    if (m_uploadsLeft == 0) return std::nullopt;
+    auto handle = m_renderer.terrain().upload(patch);
+    if (!handle) return std::nullopt;
+    --m_uploadsLeft;
+    return pack(*handle);
+}
+
+void PlanetView::remove(u64 handle) { m_renderer.terrain().remove(unpack(handle)); }
+
+size_t PlanetView::bytesPerPatch() const { return terrain::patchVertexCount(m_cells) * sizeof(shader::TerrainGpuVertex); }
+
+} // namespace exo::game

@@ -1,8 +1,9 @@
 # exodus_tests: CPU only, builds without the renderer.  cmake --build <dir> --target exodus_tests
 file(GLOB unit CONFIGURE_DEPENDS unit/*.cpp)
 add_executable(exodus_tests main.cpp ${unit})
-target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs)
-foreach(module noise planet terrain streaming physics flight)
+target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs exo_gameplay)
+target_compile_definitions(exodus_tests PRIVATE EXO_GAME_DATA_DIR="${CMAKE_SOURCE_DIR}/game/data")
+foreach(module noise planet terrain streaming physics flight landscape scatter)
     if(TARGET exo_${module})
         target_link_libraries(exodus_tests PRIVATE exo_${module})
     endif()
@@ -20,14 +21,14 @@ add_test(NAME engine COMMAND exodus_engine_tests)
 option(EXODUS_GPU_TESTS "Run tests that need a Vulkan driver" ON)
 if(EXODUS_GPU_TESTS)
     add_test(NAME render_smoke COMMAND exodus --headless --size 640x400 --frames 8 --fixed-delta 0.016
-             --validation --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
+             --validation --scene materials --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
              --benchmark ${CMAKE_BINARY_DIR}/captures/smoke.csv)
     set_tests_properties(render_smoke PROPERTIES TIMEOUT 120 FIXTURES_SETUP smoke_picture)
     # Compute shaders checked against CPU code. Put test shaders in shaders/tests/ and use compute_fixture.h.
     file(GLOB gpu CONFIGURE_DEPENDS gpu/*.cpp gpu/*.h)
     add_executable(exodus_gpu_tests main.cpp ${gpu})
     target_link_libraries(exodus_gpu_tests PRIVATE exo_render)
-    foreach(module noise planet terrain streaming)
+    foreach(module noise planet terrain streaming landscape)
         if(TARGET exo_${module})
             target_link_libraries(exodus_gpu_tests PRIVATE exo_${module})
         endif()
@@ -35,7 +36,11 @@ if(EXODUS_GPU_TESTS)
     add_dependencies(exodus_gpu_tests shaders)
     add_test(NAME gpu_compute COMMAND exodus_gpu_tests)
 
-    set(gpu_tests render_smoke gpu_compute)
+    # The game itself: the planet streams in while it renders, under validation.
+    add_test(NAME planet_smoke COMMAND exodus --headless --size 320x200 --frames 30 --fixed-delta 0.016
+             --validation --screenshot ${CMAKE_BINARY_DIR}/captures/planet.png)
+    set_tests_properties(planet_smoke PROPERTIES TIMEOUT 600)
+    set(gpu_tests render_smoke gpu_compute planet_smoke)
     # The same with a real window, swapchain and debug UI, on a virtual display.
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
