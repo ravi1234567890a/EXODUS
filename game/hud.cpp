@@ -153,8 +153,11 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             }
             y += 18 * s;
         }
-        if (!data.wanted.empty())
-            y += pen.write({x, y}, data.wanted, 20, data.heat > 0 ? kWhite : kAccent, false, 1) + 10 * s;
+        // Under the large "WANTED" only what to do about it is left to say.
+        std::string wanted = data.wanted;
+        if (const size_t colon = wanted.find(": "); data.heat > 0 && colon != std::string::npos) wanted.erase(0, colon + 2);
+        if (!wanted.empty())
+            y += pen.write({x, y}, wanted, 20, data.heat > 0 ? kWhite : kAccent, false, 1) + 10 * s;
         y += pen.write({x, y}, std::format("{} cr", data.credits), 28, kWhite, true, 1);
         if (data.debt > 0) y += pen.write({x, y}, std::format("debt {} cr", data.debt), 19, kDim, false, 1);
         y += pen.write({x, y}, std::format("cargo {} / {}", data.cargo, data.capacity), 19, kDim, false, 1);

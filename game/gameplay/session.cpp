@@ -258,7 +258,7 @@ void Session::report() {
             post(m_content.factions.at(n.subject).name + " now: " + kStandingNames[n.amount]);
             break;
         case Notice::Type::Offer: post(m_content.choices.at(n.subject).prompt); break;
-        case Notice::Type::Heat: post(std::format("Heat {}", n.amount)); break;
+        case Notice::Type::Heat: post(n.amount > 0 ? std::format("Heat {}", n.amount) : std::string("No longer wanted")); break;
         case Notice::Type::Caught: post("Caught. Your carried cargo is gone."); break;
         case Notice::Type::ShipLost: post("Ship lost. Your carried cargo is gone."); break;
         }
