@@ -1,5 +1,6 @@
 #include "app/application.h"
 
+#include "assets/ktx2.h"
 #include "core/file.h"
 #include "core/memory.h"
 
@@ -138,6 +139,7 @@ Status Application::start(int argc, char** argv) {
         window->onEvent = [this](const SDL_Event& e) { m_ui->handleEvent(e); };
         renderer->setOverlay([this](render::PassContext& c) { m_ui->record(c.cmd); });
     }
+    registerKtx2Loader();
     input.bind("debug.overlay", "key:F1");
     input.bind("debug.reload_shaders", "key:F5");
     input.loadBindings(settings);

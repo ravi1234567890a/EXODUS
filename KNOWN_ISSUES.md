@@ -5,7 +5,10 @@
 - No anti-aliasing yet, so edges are jagged.
 - Uploads use the main graphics queue. The copy and async compute queues are detected but not used.
 - The window shows standard 8-bit colour. HDR displays are not supported yet.
-- No file loader for textures is registered yet; KTX2 is planned with the asset pipeline.
+- Terrain at eye height keeps about 2,330 patches, 600 MB, in system memory at the default detail. A scheduler with
+  the default 512 MB budget refuses some of them, which costs detail.
+- After a jump to another place, terrain takes seconds to reach full detail: 10 to 15 s with the 3 workers of the build
+  machine. It has not been measured on the target laptop.
 - Storage textures can have only one mip level.
 - The debug overlay takes keyboard and mouse input only while the pointer is over it, and it is not available in headless runs.
 - Paths containing characters outside the system's code page may fail on Windows.
