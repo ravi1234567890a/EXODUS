@@ -58,6 +58,12 @@ samples coarser than a few hundred metres, valleys from 3 km, lakes from 6 km.
 
 The coastline is placed at a measured quantile, so each planet gets the ocean share its recipe asks for.
 
+## Story sites
+
+`sites.h`. `placeSites` takes what each site needs (biomes, height, slope, distance from the first site, pad size) and
+returns where it goes, on dry ground. Each site's search is seeded by its id. `SiteSurface` wraps a surface and levels
+the pads. Line of sight between sites is not considered.
+
 ## Rules
 
 - Only `+ - * /` and `sqrt` on doubles. Reference values in `tests/unit/noise_test.cpp` and `planet_test.cpp` pin the
