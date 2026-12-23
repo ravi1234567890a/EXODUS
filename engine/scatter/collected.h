@@ -6,6 +6,12 @@
 
 namespace exo::scatter {
 
+// A placed object that cannot be walked through: an upright cylinder, planet surface frame.
+struct Solid {
+    dvec3 base{0.0};
+    f64 radius = 0.0, height = 0.0;
+};
+
 class CollectedSet {
 public:
     // False if it was collected already.

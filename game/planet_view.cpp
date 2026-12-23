@@ -45,6 +45,12 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     std::unique_ptr<PlanetView> view(new PlanetView(renderer, frame));
     view->m_surface =
         std::make_shared<planet::EarthlikeSurface>(planet::EarthlikeRecipe{.seed = Seed{settings.seed}});
+    if (!settings.sites.empty()) {
+        auto placed = planet::placeSites(*view->m_surface, settings.sites);
+        if (!placed) return Error{placed.error()};
+        view->m_sites = *placed;
+        view->m_surface = std::make_shared<planet::SiteSurface>(view->m_surface, std::move(*placed));
+    }
 
     renderer.terrain().setTopology(view->m_cells);
     renderer.terrain().setBudget(kPatchStore);
@@ -73,7 +79,13 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     view->m_scenery = std::move(*scenery);
     view->m_scenery->view.maxParts = settings.sceneryInstances;
 
-    const dvec3 up = landingSpot(*view->m_surface, settings.seed);
+    for (size_t i = 1; i < view->m_sites.size(); ++i) { // the first is open ground to land on
+        const planet::PlacedSite& site = view->m_sites[i];
+        view->m_scenery->clearings.push_back(
+            {site.direction * (view->m_surface->desc().radius + site.elevation), site.padRadius});
+    }
+
+    const dvec3 up = view->m_sites.empty() ? landingSpot(*view->m_surface, settings.seed) : view->m_sites[0].direction;
     const f64 ground = std::max(view->m_surface->elevation(up, 0.0), view->m_surface->desc().seaLevel);
     view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
     const TangentFrame here = tangentFrame(up);
@@ -174,6 +186,10 @@ void PlanetView::update(const Input& input, f64 delta) {
     // The free camera counts as a person on foot near the ground, and as something louder above it.
     const bool low = altitude() < 4.0;
     updateCreatures(delta, m_position, low ? 1.0 : 2.0, low);
+}
+
+void PlanetView::solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const {
+    m_scenery->solidsNear(position, radius, out);
 }
 
 void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
