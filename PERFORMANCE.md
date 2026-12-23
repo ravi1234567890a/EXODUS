@@ -12,9 +12,9 @@ None yet. The engine has only run on a CPU-based Vulkan driver, whose timings me
 
 | Camera height | Patches above the horizon | Patches kept | Triangles above the horizon | Memory | Work to load from nothing |
 |---|---|---|---|---|---|
-| 4,500 km | 16 | 30 | 0.1 million | 8 MiB | 0.5 s |
-| 50 km | 591 | 1,210 | 4.8 million | 311 MiB | 21 s |
-| 2 m | 1,421 | 2,502 | 11.6 million | 642 MiB | 44 s |
+| 4,500 km | 16 | 30 | 0.1 million | 8 MiB | 0.4 s |
+| 50 km | 591 | 1,210 | 4.8 million | 311 MiB | 18 s |
+| 2 m | 1,421 | 2,502 | 11.6 million | 642 MiB | 37 s |
 
 These are for 64 x 64 cells per patch and a view 1,600 pixels high, before frustum culling. The work is spread over the streaming workers.
 
