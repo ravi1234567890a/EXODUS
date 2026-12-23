@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Red-brown canyon walls
+[material]
+metallic = 0
+tile_metres = 2.38
+height_metres = 0.07077   # estimated from the normal map
+[textures]
+base_color = textures/rock_face/albedo.ktx2
+normal = textures/rock_face/normal.ktx2
+orm = textures/rock_face/orm.ktx2
+height = textures/rock_face/height.ktx2

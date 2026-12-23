@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Trunks, deeply fissured bark
+[material]
+metallic = 0
+tile_metres = 2.15
+height_metres = 0.04137   # estimated from the normal map
+[textures]
+base_color = textures/bark_willow_02/albedo.ktx2
+normal = textures/bark_willow_02/normal.ktx2
+orm = textures/bark_willow_02/orm.ktx2
+height = textures/bark_willow_02/height.ktx2

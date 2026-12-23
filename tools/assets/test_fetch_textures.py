@@ -107,6 +107,13 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Opacity", output)
 
+    def test_removed_asset_leaves_the_lock(self):
+        self.run_main()
+        (self.external / "textures.json").write_text(json.dumps({"assets": [LEAF]}))
+        self.run_main()
+        lock = json.loads((self.external / "textures.lock.json").read_text())
+        self.assertEqual(list(lock), ["Leaf1"])
+
     def test_dry_run_writes_nothing(self):
         self.assertEqual(self.run_main("--dry-run")[0], 0)
         self.assertEqual([p.name for p in self.external.iterdir()], ["textures.json"])
@@ -126,6 +133,10 @@ class ManifestTest(unittest.TestCase):
                 known = ft.POLYHAVEN_MAPS if asset["source"] == "polyhaven" else ft.AMBIENTCG_MAPS
                 self.assertLessEqual(set(asset["maps"]), set(known))
                 self.assertNotIn("procedural", asset.get("technique", ""))
+
+    def test_inspected_sets_are_locked(self):
+        lock = json.loads((ft.EXTERNAL / "textures.lock.json").read_text(encoding="utf-8"))
+        self.assertLessEqual({a["id"] for a in self.assets if a["inspected"]}, set(lock))
 
     def test_license_table_is_current(self):
         text = ft.LICENSES.read_text(encoding="utf-8")

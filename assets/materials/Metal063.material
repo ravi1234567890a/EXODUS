@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Grey metal with light rust, landing gear and fittings
+[material]
+metallic = 1
+tile_metres = 1   # assumed; the source states no size
+height_metres = 2.608e-05   # estimated from the normal map
+[textures]
+base_color = textures/Metal063/albedo.ktx2
+normal = textures/Metal063/normal.ktx2
+orm = textures/Metal063/orm.ktx2
+height = textures/Metal063/height.ktx2
