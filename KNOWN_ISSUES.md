@@ -7,6 +7,8 @@
 - The window shows standard 8-bit colour. HDR displays are not supported yet.
 - Terrain at eye height keeps about 2,330 patches, 600 MB, in system memory at the default detail. A scheduler with
   the default 512 MB budget refuses some of them, which costs detail.
+- A GPU patch store smaller than the streaming budget fills up with cached patches and stalls new detail for up to
+  600 updates. Give the scheduler a budget no larger than the store.
 - After a jump to another place, terrain takes seconds to reach full detail: 10 to 15 s with the 3 workers of the build
   machine. It has not been measured on the target laptop.
 - Storage textures can have only one mip level.

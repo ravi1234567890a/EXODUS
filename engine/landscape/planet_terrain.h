@@ -29,6 +29,8 @@ struct PlanetTerrainSettings {
     terrain::LodSettings lod;
     // With a sink, a patch counts as resident once uploaded, its vertices leave system memory, and the scheduler's
     // budget counts the sink's bytes. Must outlive the scheduler. Without one, patches keep their vertices.
+    // The sink must have room for the scheduler's whole memory budget: patches that are no longer wanted stay uploaded
+    // until the scheduler needs their memory, so a smaller sink fills up and detail stops arriving for seconds.
     PatchSink* sink = nullptr;
 };
 
@@ -38,9 +40,11 @@ public:
     // `scheduler` must outlive this object; the layer stays in it.
     PlanetTerrain(std::shared_ptr<const PlanetSurface> surface, streaming::Scheduler& scheduler,
                   const PlanetTerrainSettings& settings);
+    // Withdraws every request. The patches go when the scheduler next needs the memory, or with it.
+    ~PlanetTerrain() override;
 
-    // Uploads what has arrived, chooses patches and tells the scheduler. The result is valid until the next call. It is empty until the six
-    // coarsest patches have been built.
+    // Uploads what has arrived, chooses patches and tells the scheduler. The result is valid until the next call. It is empty until
+    // the six coarsest patches have been built.
     const terrain::LodFrame& update(const terrain::LodView& view, f64 dt);
 
     // Never null for a patch of the last LodFrame::drawn. Without vertices if there is a sink.

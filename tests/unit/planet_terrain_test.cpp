@@ -31,6 +31,8 @@ terrain::LodView above(const dvec3& towards, f64 height) {
     return {d * (planet()->desc().radius + planet()->elevation(d, 0) + height), kPixels};
 }
 
+std::shared_ptr<const PlanetSurface> testSurface() { return planet(); }
+
 struct Rig {
     JobSystem jobs;
     streaming::JobSystemExecutor executor{jobs};
@@ -226,6 +228,27 @@ TEST_CASE("planet terrain: uploaded patches leave system memory and are removed 
     }
     CHECK(sink.held.empty());
     CHECK(sink.wrong == 0);
+}
+
+TEST_CASE("planet terrain: a destroyed planet asks for nothing more, and its patches can be released") {
+    JobSystem jobs(2);
+    streaming::JobSystemExecutor executor{jobs};
+    streaming::Scheduler scheduler(executor, {.cacheUpdates = 20});
+    {
+        PlanetTerrain terrain(testSurface(), scheduler, kSettings);
+        const terrain::LodView view = above(dvec3(0.3, 0.5, -1), 1e4);
+        for (u32 i = 0; i < 2000 && terrain.stats().resident < 100; ++i) {
+            (void)terrain.update(view, 1.0);
+            scheduler.update();
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+        REQUIRE(terrain.stats().resident >= 100);
+    }
+    for (u32 i = 0; i < 100 || !scheduler.idle(); ++i) {
+        scheduler.update();
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    CHECK(scheduler.stats().residentBytes == 0);
 }
 
 TEST_CASE("planet terrain benchmark (run with --no-skip)" * doctest::skip()) {

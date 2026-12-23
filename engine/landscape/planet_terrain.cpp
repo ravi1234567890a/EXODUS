@@ -68,6 +68,8 @@ PlanetTerrain::PlanetTerrain(std::shared_ptr<const PlanetSurface> surface, strea
       m_lod(m_surface->desc(), levelErrors, settings.lod), m_sink(settings.sink), m_cells(settings.mesh.cells),
       m_patchBytes(bytesPerPatch(settings)) {}
 
+PlanetTerrain::~PlanetTerrain() { m_scheduler.setWanted(m_layer, std::span<const streaming::Request>()); }
+
 void PlanetTerrain::uploadArrivals() {
     for (const streaming::Request& r : m_requests) { // most urgent first
         const auto tile = m_scheduler.find(m_layer, r.id).content;
