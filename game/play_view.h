@@ -26,6 +26,7 @@ public:
     // The wrecks, and the markers. After the planet has set the camera.
     void render(render::RenderScene& scene, u32 viewportHeight) const;
     void drawUi();
+    [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
 private:

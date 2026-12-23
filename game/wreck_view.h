@@ -1,5 +1,6 @@
 #pragma once
 // What the story puts on the planet: draws the model at each site and says where on it things are scanned and used.
+#include "flight/walker.h"
 #include "gameplay/session.h"
 #include "planet/sites.h"
 #include "render/renderer.h"
@@ -19,6 +20,8 @@ public:
                                                      std::span<const planet::PlacedSite> sites, f64 planetRadius);
 
     [[nodiscard]] const std::vector<gameplay::Landmark>& landmarks() const { return m_landmarks; }
+    // What a walker can bump into and stand on. Valid as long as this view.
+    [[nodiscard]] std::vector<flight::Hull> hulls() const;
     // `scene.camera` must already be set; positions are in the planet surface frame.
     void render(render::RenderScene& scene, u32 viewportHeight) const;
 
@@ -35,6 +38,7 @@ private:
         dvec3 position{0.0};
         dquat orientation{1.0, 0.0, 0.0, 0.0};
         std::vector<Level> levels; // finest first
+        physics::Collider collider; // empty if there is no collision file
     };
     WreckView() = default;
 

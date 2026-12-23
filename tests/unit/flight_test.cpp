@@ -429,3 +429,28 @@ TEST_CASE("flight: assisted descent lands on a gentle slope and holds off a stee
             }
         }
 }
+
+TEST_CASE("walk: walls of a hull stop the walker, its doorway lets them in and its deck carries them") {
+    Ball ball;
+    Walker walker(ball);
+    const f64 r = ball.desc().radius;
+    // Model space is laid on the ground at (r, 0, 0): +Y out of the planet, -Z along the walker's way.
+    const Hull place{nullptr, dvec3(r, 0, 0), glm::quat_cast(dmat3(dvec3(0, 0, -1), dvec3(1, 0, 0), dvec3(0, -1, 0)))};
+    const auto box = [](dvec3 centre, dvec3 half) { return physics::Box{centre, half}; };
+    // A wall 5 m ahead with a doorway 1.4 m wide, and beyond it a deck 0.3 m up under a far wall.
+    const physics::Collider collider = physics::Collider::fromBoxes(
+        {box({-2.7, 1.5, -5}, {2, 1.5, 0.1}), box({2.7, 1.5, -5}, {2, 1.5, 0.1}), box({0, 0.15, -9}, {3, 0.15, 3}),
+         box({0, 1.5, -12}, {3, 1.5, 0.1})});
+    const Hull hull{&collider, place.position, place.orientation};
+    const auto go = [&](const dvec3& start, f64 seconds) {
+        walker.place(start, dvec3(0, 1, 0));
+        for (int i = 0; i < static_cast<int>(seconds / kStep); ++i)
+            walker.step({.forward = 1}, {}, kStep, std::span(&hull, 1));
+        return glm::conjugate(hull.orientation) * (walker.feet() - hull.position);
+    };
+    const dvec3 blocked = go(dvec3(r, 0, -2.0), 4.0);
+    CHECK(blocked.z == doctest::Approx(-4.9 + Walker::kRadius).epsilon(0.02));
+    const dvec3 inside = go(dvec3(r, 0, 0), 6.0);
+    CHECK(inside.z == doctest::Approx(-11.9 + Walker::kRadius).epsilon(0.02));
+    CHECK(height(walker, ball) == doctest::Approx(0.3).epsilon(0.05));
+}
