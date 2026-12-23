@@ -331,7 +331,8 @@ void Ecosystem::step(const Observer& observer, const Sky& sky) {
     }
 }
 
-bool Ecosystem::spot(const dvec3& eye, const dvec3& forward, f64 range, f64 cone, Sighting& out) const {
+bool Ecosystem::spot(const dvec3& eye, const dvec3& forward, f64 range, f64 cone, Sighting& out,
+                     u64 keep) const {
     f64 best = std::cos(cone);
     bool found = false;
     const dvec3 look = glm::normalize(forward);
@@ -342,10 +343,12 @@ bool Ecosystem::spot(const dvec3& eye, const dvec3& forward, f64 range, f64 cone
         const f64 distance = glm::distance(eye, body);
         if (distance > range || distance < 1e-6) continue;
         const f64 aim = glm::dot((body - eye) / distance, look);
-        if (aim < best) continue;
+        const bool kept = a.id == keep && aim >= std::cos(cone);
+        if (!kept && aim < best) continue;
         best = aim;
         found = true;
         out = {a.id, a.species, distance, up};
+        if (kept) break;
     }
     return found;
 }

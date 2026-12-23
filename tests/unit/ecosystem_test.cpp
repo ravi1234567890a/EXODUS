@@ -170,6 +170,25 @@ TEST_CASE("burrowers dig in when approached and come out again") {
     for (const Animal& a : e.animals()) CHECK(a.state != State::Hidden);
 }
 
+TEST_CASE("the scanner keeps the animal it is scanning while that animal is in view") {
+    const Plain plain;
+    Ecosystem e(plain, bare());
+    e.addGroup("grazer", at(0), 6);
+    run(e, 1, {at(200)}, kDay);
+    REQUIRE(e.animals().size() == 6);
+    const dvec3 eye = at(0, 40.0);
+    const dvec3 aim = e.animals()[0].position - eye;
+    Sighting best, kept;
+    REQUIRE(e.spot(eye, aim, 100, 0.5, best));
+    const u64 other = e.animals()[best.instance == e.animals()[1].id ? 2 : 1].id;
+    REQUIRE(e.spot(eye, aim, 100, 0.5, kept, other));
+    CHECK(kept.instance == other);
+    // Out of range or unknown, it is forgotten.
+    CHECK_FALSE(e.spot(eye, aim, 1, 0.5, kept, other));
+    REQUIRE(e.spot(eye, aim, 100, 0.5, kept, 12345));
+    CHECK(kept.instance == best.instance);
+}
+
 TEST_CASE("the night stalker hides by day, hunts after dark and flees a ship") {
     const Plain plain;
     Ecosystem e(plain, bare());
