@@ -1,0 +1,201 @@
+#include "gameplay/session.h"
+
+#include <cmath>
+#include <format>
+
+namespace exo::gameplay {
+namespace {
+constexpr f64 kAimCosine = 0.95;    // about 18 degrees either side of the middle of the view
+constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for deposits again
+constexpr f64 kRefreshHeight = 600.0;
+constexpr f64 kMarkerHeight = 0.5;
+constexpr size_t kNone = ~size_t{0};
+} // namespace
+
+Session::Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath)
+    : m_content(content), m_surface(surface), m_generator(generatorVersion), m_savePath(std::move(savePath)) {
+    newGame();
+}
+
+void Session::newGame() {
+    m_rules.newGame(m_surface.desc().seed.value, m_generator);
+    m_nearby.clear();
+    m_points.clear();
+    m_messages.clear();
+    m_scannedAround = dvec3(0.0);
+    m_target = kNone;
+    m_progress = 0.0;
+    m_cameraLands = true;
+    report();
+}
+
+void Session::shipEvent(ShipEvent event) {
+    m_cameraLands = false;
+    m_rules.shipEvent(event);
+    report();
+}
+
+void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds) {
+    m_rules.advance(seconds);
+    m_state.player = {true, view.position, view.yaw, view.pitch};
+    refreshNearby(view.position);
+
+    const f64 radius = glm::length(view.position);
+    if (m_cameraLands && !m_state.completed.contains("go_to_ground") &&
+        radius - m_surface.desc().radius - m_surface.elevation(view.position / radius, 1.0) < kLandedHeight)
+        m_rules.shipEvent(ShipEvent::Landed);
+
+    findTarget(view);
+    m_progress = 0.0;
+    const Deposit* aimed = target();
+    if (aimed && buttons.scan) {
+        m_progress = m_rules.scan({aimed->scannable, aimed->id, m_targetDistance, aimed->direction}, seconds);
+    } else {
+        m_rules.stopScan();
+    }
+    if (buttons.collect && canCollect() && m_rules.collect(aimed->id, aimed->scannable)) {
+        m_points.erase(m_points.begin() + static_cast<std::ptrdiff_t>(m_target));
+        m_nearby.erase(m_nearby.begin() + static_cast<std::ptrdiff_t>(m_target));
+        m_target = kNone;
+    }
+    if (buttons.repair)
+        if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
+    report();
+}
+
+void Session::refreshNearby(const dvec3& position) {
+    const PlanetDesc& planet = m_surface.desc();
+    const f64 radius = glm::length(position);
+    if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
+    const dvec3 direction = position / radius;
+    if (radius - planet.radius - m_surface.elevation(direction, 100.0) > kRefreshHeight) return;
+    if (m_scannedAround != dvec3(0.0) && glm::length(direction - m_scannedAround) * planet.radius < kRefreshAfter)
+        return;
+    m_scannedAround = direction;
+    m_nearby = depositsNear(m_surface, m_content, direction, kSeeDistance);
+    std::erase_if(m_nearby, [&](const Deposit& d) { return m_state.collected.contains(d.id); });
+    m_points.clear();
+    for (const Deposit& d : m_nearby)
+        m_points.push_back(d.direction * (planet.radius + m_surface.elevation(d.direction, 1.0) + kMarkerHeight));
+    m_target = kNone;
+}
+
+void Session::findTarget(const PlayerView& view) {
+    m_target = kNone;
+    f64 best = kAimCosine;
+    const dvec3 forward = glm::normalize(view.forward);
+    for (size_t i = 0; i < m_nearby.size(); ++i) {
+        const dvec3 to = m_points[i] - view.position;
+        const f64 distance = glm::length(to);
+        const f64 range = m_rules.scanRange(m_content.scannables.at(m_nearby[i].scannable));
+        const f64 aim = distance > 0.01 ? glm::dot(to / distance, forward) : 1.0;
+        if (distance <= range && aim > best) best = aim, m_target = i, m_targetDistance = distance;
+    }
+}
+
+const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }
+
+bool Session::canCollect() const {
+    const Deposit* d = target();
+    return d && m_targetDistance <= kReach && m_state.discoveries.contains(d->scannable);
+}
+
+std::string Session::firstCraftable() const {
+    for (const auto& [id, recipe] : m_content.recipes)
+        if (m_rules.canCraft(id)) return id;
+    return {};
+}
+
+std::string Session::prompt() const {
+    std::string out;
+    if (const Deposit* d = target()) {
+        const bool known = m_state.discoveries.contains(d->scannable);
+        const std::string name = known ? m_rules.nameOf(d->scannable) : "Unknown mineral";
+        out = std::format("{}, {:.0f} m", name, m_targetDistance);
+        if (canCollect())
+            out += "   [R] collect";
+        else if (known)
+            out += "   get closer to collect";
+        if (!m_state.scanned.contains(d->id)) out += "   hold [F] to scan";
+    }
+    if (const std::string recipe = firstCraftable(); !recipe.empty())
+        out += std::format("{}[T] {}", out.empty() ? "" : "\n", m_content.recipes.at(recipe).name);
+    return out;
+}
+
+void Session::post(std::string message) {
+    m_messages.push_back(std::move(message));
+    while (m_messages.size() > kMessages) m_messages.pop_front();
+}
+
+void Session::report() {
+    const auto item = [&](const std::string& id) { return m_content.items.at(id).name; };
+    const auto objective = [&](const std::string& id) {
+        for (const Objective& o : m_content.objectives)
+            if (o.id == id) return o.title;
+        return id;
+    };
+    static constexpr const char* kStanding[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
+    for (const Notice& n : m_rules.takeNotices()) {
+        switch (n.type) {
+        case Notice::Type::Discovery:
+            post(std::format("Discovered {} (+{} credits)", m_rules.nameOf(n.subject), n.amount));
+            break;
+        case Notice::Type::ItemGained: post(std::format("+{} {}", n.amount, item(n.subject))); break;
+        case Notice::Type::ItemLost: post(std::format("Lost {} {}", n.amount, item(n.subject))); break;
+        case Notice::Type::CargoFull: post("Cargo is full"); break;
+        case Notice::Type::ObjectiveOpened: post("New objective: " + objective(n.subject)); break;
+        case Notice::Type::ObjectiveDone: post("Done: " + objective(n.subject)); break;
+        case Notice::Type::Upgrade: post("Upgrade: " + m_content.upgrades.at(n.subject)); break;
+        case Notice::Type::Radio: {
+            const RadioLine& line = m_content.radio.at(n.subject);
+            post(line.speaker + ": " + line.text);
+            break;
+        }
+        case Notice::Type::Standing:
+            post(m_content.factions.at(n.subject).name + " now: " + kStanding[n.amount]);
+            break;
+        case Notice::Type::Offer: post(m_content.choices.at(n.subject).prompt); break;
+        case Notice::Type::Heat: post(std::format("Heat {}", n.amount)); break;
+        case Notice::Type::Caught: post("Caught. Your carried cargo is gone."); break;
+        case Notice::Type::ShipLost: post("Ship lost. Your carried cargo is gone."); break;
+        }
+    }
+}
+
+Status Session::save() {
+    Status saved = saveGame(m_savePath, m_state);
+    post(saved ? std::string("Game saved") : "Could not save: " + saved.error());
+    return saved;
+}
+
+Result<PlayerView> Session::load() {
+    auto loaded = loadGame(m_savePath);
+    std::string why = loaded ? std::string() : loaded.error();
+    if (loaded && loaded->state.planetSeed != m_surface.desc().seed.value) why = "the save is for another planet";
+    if (!why.empty()) {
+        post("Could not load: " + why);
+        return Error{why};
+    }
+    const bool older = loaded->state.generatorVersion != m_generator;
+    const bool backup = loaded->fromBackup;
+    m_state = std::move(loaded->state);
+    m_state.generatorVersion = m_generator;
+    m_rules.resume();
+    (void)m_rules.takeNotices(); // nothing on loading is news
+    m_nearby.clear();
+    m_points.clear();
+    m_messages.clear();
+    m_scannedAround = dvec3(0.0);
+    m_target = kNone;
+    post(backup ? "The save was damaged; loaded the one before it" : "Game loaded");
+    if (older) post("The planet has changed since this save");
+
+    PlayerView view;
+    view.position = m_state.player.position;
+    view.yaw = m_state.player.yaw;
+    view.pitch = m_state.player.pitch;
+    return view;
+}
+
+} // namespace exo::gameplay

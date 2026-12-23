@@ -1,0 +1,76 @@
+#pragma once
+// One game being played: the rules, plus what needs a place in the world (which mineral the player is looking at,
+// which lie nearby, where the save is). No window, input or drawing code, so it is tested like the rules.
+#include "gameplay/deposits.h"
+#include "gameplay/rules.h"
+#include "gameplay/save.h"
+
+#include <deque>
+
+namespace exo::gameplay {
+
+// Where the player's eyes are, in the planet's surface frame.
+struct PlayerView {
+    dvec3 position{0.0}; // metres from the planet's centre
+    dvec3 forward{0.0, 0.0, -1.0};
+    f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
+};
+
+struct PlayerButtons {
+    bool scan = false;    // held
+    bool collect = false; // pressed
+    bool repair = false;  // pressed
+};
+
+class Session : NonCopyable {
+public:
+    static constexpr f64 kSeeDistance = 300.0; // metres: deposits listed for drawing
+    static constexpr f64 kReach = 8.0;         // metres from the eyes to collect
+    static constexpr f64 kLandedHeight = 5.0;  // eyes this close to the ground count as having landed
+    static constexpr size_t kMessages = 6;
+
+    // `content` and `surface` must outlive the session. Starts a new game.
+    Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
+
+    void newGame();
+    void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds);
+    // Once flight reports its own events, the camera touching down no longer counts as a landing.
+    void shipEvent(ShipEvent event);
+
+    [[nodiscard]] Status save();
+    // Returns where the player was. The game in progress is untouched if loading fails.
+    [[nodiscard]] Result<PlayerView> load();
+
+    [[nodiscard]] const Rules& rules() const { return m_rules; }
+    [[nodiscard]] const std::vector<Deposit>& nearby() const { return m_nearby; } // not yet collected
+    [[nodiscard]] const Deposit* target() const;                                  // what the player is looking at
+    [[nodiscard]] f64 targetDistance() const { return m_targetDistance; }
+    [[nodiscard]] f64 scanProgress() const { return m_progress; }
+    [[nodiscard]] bool canCollect() const;
+    [[nodiscard]] std::string prompt() const; // what the buttons would do now
+    [[nodiscard]] const std::deque<std::string>& messages() const { return m_messages; }
+    void post(std::string message);
+
+private:
+    void refreshNearby(const dvec3& position);
+    void findTarget(const PlayerView& view);
+    void report();
+    [[nodiscard]] std::string firstCraftable() const;
+
+    const Content& m_content;
+    const PlanetSurface& m_surface;
+    u32 m_generator;
+    std::string m_savePath;
+    GameState m_state;
+    Rules m_rules{m_content, m_state};
+    std::vector<Deposit> m_nearby;
+    std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
+    std::deque<std::string> m_messages;
+    dvec3 m_scannedAround{0.0};
+    size_t m_target = ~size_t{0};
+    f64 m_targetDistance = 0.0;
+    f64 m_progress = 0.0;
+    bool m_cameraLands = true;
+};
+
+} // namespace exo::gameplay

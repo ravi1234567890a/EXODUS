@@ -13,7 +13,7 @@ Updated 2026-12-23. The lead (Agent 1) maintains this file.
 | 7 Testing and performance | Independent tests, benchmarks, image comparison, CI | `tests/integration`, `tests/benchmark`, `PERFORMANCE.md`, `TESTING.md` | 1 | Every public header, `--benchmark` | Their own | In progress |
 | Spaceflight | Flight model, gravity, atmosphere, landing | `engine/physics`, `game/flight` | Checkpoint B for play | `world/frames.h`, `world/planet.h` | `tests/unit/flight_*.cpp` | Started (parts that need no drawn planet) |
 | Gameplay | Scanning, inventory, factions, missions, saves | `game/gameplay`, `game/data` | Checkpoint B for play | `ecs/registry.h`, `platform/input.h` | `tests/unit/gameplay_*.cpp` | Started (rules without drawing) |
-| Ecosystems | Creatures and living behaviour | `engine/ecosystem`, `assets/ecosystem`, `game/creature_view.*` | `engine/scatter` | `world/planet.h`, `streaming/` | `tests/unit/ecosystem_*.cpp` | Started |
+| Ecosystems | Creatures and living behaviour | `engine/ecosystem`, `assets/ecosystem`, `game/creature_view.*` | `engine/scatter` | `world/planet.h`, `streaming/` | `tests/unit/ecosystem_*.cpp` | First version done |
 | Universe | Star systems, orbits | `engine/universe` | Vertical slice | `core/random.h`, `world/frames.h` | | Not started |
 
 Universe waits for the first playable planet.
@@ -36,7 +36,7 @@ reviewed it, it is up to date with `main`, and Linux and Windows pass.
 | 7 Testing | Test the planet from orbit to ground; make `planet_smoke` fail when nothing is drawn | Benchmarks per merge |
 | Spaceflight | Ship mode in the game | Landing gear and damage rules |
 | Gameplay | Scanning, collecting, one mission and save/load in the game | Factions in the world |
-| Ecosystems | Creatures on the CPU | Draw them, after ship mode and gameplay |
+| Ecosystems | Creatures on the planet (first version) | Sound and damage events |
 
 ## Blockers
 
