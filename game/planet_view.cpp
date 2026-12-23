@@ -202,7 +202,7 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     scene.camera.orientation = orientation();
     scene.camera.verticalFov = glm::radians(60.0f);
     scene.sunDirection = vec3(m_sun);
-    scene.exposureEv100 = 14.4f; // opens up a little on the renderer's sunny-day 15, so shade keeps its detail
+    scene.exposureEv100 = 14.0f; // a stop brighter than the renderer's sunny-day 15, so that daytime reads as day
 
     m_uploadsLeft = kUploadsPerFrame;
     const terrain::LodView view{m_position,

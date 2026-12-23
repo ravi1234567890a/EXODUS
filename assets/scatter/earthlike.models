@@ -16,6 +16,10 @@ scale = 2.5
 [stone]
 models = namaqualand_boulder_05, namaqualand_boulder_03
 
+[scrub]
+models = fern_02
+scale = 1.6
+
 [shrub]
 models = shrub_02
 scale = 0.7

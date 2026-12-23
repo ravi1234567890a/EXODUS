@@ -195,7 +195,10 @@ void main() {
     uint strongest = 0u;
     for (uint i = 1u; i < gLayerCount; ++i)
         if (gLayerWeight[i] > gLayerWeight[strongest]) strongest = i;
-    if (gLayerCount > 0u) s.baseColor *= broadVariation(view.materials.v[gLayerMaterial[strongest]]);
+    // Close by, the texture's own detail is enough, and the patches would only tint it.
+    float away = smoothstep(20.0, 80.0, length(inPosition));
+    if (gLayerCount > 0u && away > 0.0)
+        s.baseColor *= mix(1.0, broadVariation(view.materials.v[gLayerMaterial[strongest]]), away);
 
     Instance instance = view.instances.v[inInstance];
     mat3 toWorldRows = mat3(instance.row0.xyz, instance.row1.xyz, instance.row2.xyz);
