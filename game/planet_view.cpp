@@ -67,6 +67,11 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
                                          .lod = {.pixelError = settings.pixelError},
                                          .sink = view.get()});
 
+    auto scenery = Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory);
+    if (!scenery) return Error{scenery.error()};
+    view->m_scenery = std::move(*scenery);
+    view->m_scenery->view.maxParts = settings.sceneryInstances;
+
     const dvec3 up = landingSpot(*view->m_surface, settings.seed);
     const f64 ground = std::max(view->m_surface->elevation(up, 0.0), view->m_surface->desc().seaLevel);
     view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
@@ -77,6 +82,7 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
 }
 
 PlanetView::~PlanetView() {
+    m_scenery.reset();
     m_terrain.reset();
     m_scheduler.reset();
 }
@@ -147,7 +153,9 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     const terrain::LodView view{m_position,
                                 viewportHeight / (2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}))};
     const terrain::LodFrame& lod = m_terrain->update(view, delta);
+    m_scenery->stream(m_position);
     m_scheduler->update();
+    m_scenery->draw(scene, view.pixelsPerRadian);
 
     scene.terrain.morph = lod.morph;
     for (const terrain::DrawnPatch& d : lod.drawn)

@@ -24,6 +24,8 @@ f64 areaElement(u8 face, f64 s, f64 t, f64 radius) {
 bool suits(const Kind& kind, const SurfaceSample& s, f64 seaLevel, f64 chance) {
     const f64 height = s.elevation - seaLevel;
     const f64 slope2 = glm::dot(s.slope, s.slope);
+    // Sea, lake or river. Only a kind that reaches below sea level may also stand under water.
+    if (s.waterElevation > s.elevation && kind.minHeight >= 0) return false;
     if (height < kind.minHeight || height > kind.maxHeight || slope2 > kind.maxSlope * kind.maxSlope) return false;
     if (s.moisture < kind.minMoisture || s.moisture > kind.maxMoisture) return false;
     f64 share = 0.0;

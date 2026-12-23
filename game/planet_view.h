@@ -6,6 +6,7 @@
 #include "planet/earthlike.h"
 #include "platform/input.h"
 #include "render/renderer.h"
+#include "scenery.h"
 #include "world/frames.h"
 
 #include <memory>
@@ -17,6 +18,7 @@ struct PlanetViewSettings {
     u64 seed = 7;
     f64 startAltitude = 3000.0; // metres above the ground
     f64 pixelError = 1.5;       // terrain detail: largest geometric error on screen
+    u32 sceneryInstances = 20000; // most rocks and plants drawn in one frame, counted per material
 };
 
 class PlanetView final : public landscape::PatchSink {
@@ -42,6 +44,7 @@ public:
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
     [[nodiscard]] CreatureView& creatures() { return *m_creatures; }
+    [[nodiscard]] size_t objectsDrawn() const { return m_scenery->objectsDrawn(); }
 
     std::optional<u64> upload(const TerrainPatch& patch) override;
     void remove(u64 handle) override;
@@ -61,6 +64,7 @@ private:
     std::unique_ptr<streaming::Scheduler> m_scheduler;
     std::unique_ptr<landscape::PlanetTerrain> m_terrain;
     std::unique_ptr<CreatureView> m_creatures;
+    std::unique_ptr<Scenery> m_scenery;
 
     dvec3 m_position{0.0};     // planet surface frame
     dvec3 m_heading{0, 0, -1}; // level with the ground
