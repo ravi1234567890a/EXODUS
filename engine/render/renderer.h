@@ -56,7 +56,7 @@ struct CloudDesc {
     bool enabled = true;
     f32 base = 1500.0f;       // metres above the ground radius
     f32 top = 4500.0f;
-    f32 coverage = 0.45f;     // 0..1, roughly how much of the sky is covered
+    f32 coverage = 0.4f;      // 0..1, roughly how much of the sky is covered
     f32 extinction = 0.03f;   // per metre in the thick of a cloud
     vec3 wind{8.0f, 0.0f, 3.0f}; // metres a second, in the planet's frame
 };
