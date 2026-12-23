@@ -7,8 +7,6 @@ namespace exo::game {
 namespace {
 constexpr f64 kBeaconHeight = 300.0; // metres: how tall the line over an unvisited site is
 constexpr f64 kTrailStart = 0.6;     // share of the way from the landing area to the Bow that is past the herd
-// Stored in saves. To be replaced by the planet code's own number once it has one.
-constexpr u32 kPlanetVersion = 1;
 } // namespace
 
 Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& settings, PlanetView& planet,
