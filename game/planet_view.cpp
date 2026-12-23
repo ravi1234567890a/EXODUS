@@ -78,6 +78,7 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     if (!scenery) return Error{scenery.error()};
     view->m_scenery = std::move(*scenery);
     view->m_scenery->view.maxParts = settings.sceneryInstances;
+    view->m_scenery->view.maxTriangles = settings.sceneryTriangles;
 
     for (size_t i = 1; i < view->m_sites.size(); ++i) { // the first is open ground to land on
         const planet::PlacedSite& site = view->m_sites[i];
