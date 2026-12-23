@@ -1,0 +1,10 @@
+# Craft material (tools/assets/build_craft.py). Orange paint over the same metal.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.95 0.36 0.07
+metallic = 0
+roughness = 0.8
+[textures]
+base_color = textures/Metal063/albedo.ktx2
+normal = textures/Metal063/normal.ktx2
+orm = textures/Metal063/orm.ktx2
