@@ -70,6 +70,7 @@ jobs:
           path: |
             assets/textures
             assets/models
+            assets/collision
             assets/materials/model_*.material
           key: assets-${{ hashFiles('assets/external/*.json', 'assets/terrain/*.biomes', 'assets/scatter/*.models', 'assets/materials/craft_*.material', 'tools/assets/*.py', 'tools/assets/requirements.txt') }}
       - name: Download and build the textures and models

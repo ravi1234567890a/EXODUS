@@ -207,6 +207,7 @@
     },
     {
       "id": "quiver_tree_02",
+      "trunk_radius": 0.35,
       "source": "polyhaven",
       "resolution": "2k",
       "category": "plant",

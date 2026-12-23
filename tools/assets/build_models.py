@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 
 import build_textures as bt
+import collision
 import emodel
 import fetch_models as fm
 import fetch_textures as ft
@@ -172,6 +173,22 @@ def variant(name, submeshes, cutout, base=None, budgets=None, masks=None):
     return {"name": name, "bounds": (points.min(axis=0), points.max(axis=0)), "lods": lods}
 
 
+def colliders(asset, variants):
+    """Rocks and wood are solid all over, trees at the trunk only, and other plants not at all."""
+    result = {}
+    for v in variants:
+        lod = v["lods"][-1]
+        triangles = lod["vertices"]["position"][lod["indices"]].reshape(-1, 3, 3).astype(np.float64)
+        if asset.get("category") in ("rock", "wood"):
+            result[v["name"]] = collision.around_surface(triangles, limit=16 if np.ptp(triangles) > 6 else 8)
+        elif "trunk_radius" in asset:
+            height = v["bounds"][1][1]
+            near = np.linalg.norm(triangles[..., [0, 2]], axis=2).max(1) < asset["trunk_radius"]
+            low = triangles[..., 1].max(1) < height * 0.6
+            result[v["name"]] = collision.around_surface(triangles[near & low], limit=2)
+    return result
+
+
 def used_materials(asset, gltf):
     """Indices of the glTF materials that are built. "drop" leaves parts out, "merge" draws them with another one."""
     gone = set(asset.get("drop", [])) | set(asset.get("merge", {}))
@@ -272,7 +289,11 @@ def build(asset, source, assets_dir, meshes_only=False):
     masks = [mask_of(source, m.get("name", "")) for m in materials]
     names = material_names(asset, gltf)
     cutout = [is_cutout(m, mask) for m, mask in zip(materials, masks)]
-    data = emodel.encode(names, build_meshes(asset, gltf, cutout, masks))
+    variants = build_meshes(asset, gltf, cutout, masks)
+    data = emodel.encode(names, variants)
+    boxes = colliders(asset, variants)
+    if boxes:
+        collision.write(assets_dir, asset["id"], boxes)
     target = assets_dir / "models" / f"{asset['id']}.emodel"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
