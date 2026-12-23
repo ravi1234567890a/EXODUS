@@ -95,7 +95,7 @@ f64 PlanetView::altitude() const {
 }
 
 void PlanetView::setCamera(const dvec3& position, const dquat& orientation) {
-    m_position = aboveDrawnGround(position);
+    m_position = position;
     m_placed = orientation;
 }
 
@@ -167,7 +167,6 @@ void PlanetView::update(const Input& input, f64 delta) {
 
     if (const f64 height = altitude(); height < kLowestAltitude)
         m_position += glm::normalize(m_position) * (kLowestAltitude - height);
-    m_position = aboveDrawnGround(m_position);
     // Keep the heading level as the ground curves away underneath.
     const dvec3 newUp = glm::normalize(m_position);
     m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
@@ -183,7 +182,6 @@ void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness,
 
 void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
     scene.camera.frame = m_frame;
-    scene.camera.position = m_position;
     scene.camera.orientation = orientation();
     scene.camera.verticalFov = glm::radians(60.0f);
     scene.sunDirection = vec3(m_sun);
@@ -194,13 +192,16 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     const terrain::LodFrame& lod = m_terrain->update(view, delta);
     m_scenery->stream(m_position);
     m_scheduler->update();
+    // Only the eye is lifted, so the lift ends when finer terrain arrives.
+    const dvec3 eye = aboveDrawnGround(m_position);
+    scene.camera.position = eye;
     m_scenery->draw(scene, view.pixelsPerRadian);
 
     scene.terrain.morph = lod.morph;
     for (const terrain::DrawnPatch& d : lod.drawn)
         scene.terrain.items.push_back({unpack(m_terrain->uploaded(d.id)), d});
     m_drawn = static_cast<u32>(lod.drawn.size());
-    m_creatures->render(scene, m_position);
+    m_creatures->render(scene, eye);
 }
 
 std::optional<u64> PlanetView::upload(const TerrainPatch& patch) {
