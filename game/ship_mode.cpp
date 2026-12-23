@@ -66,7 +66,7 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
                                        {"walk.jump", "key:Space, pad:1"},
                                        {"walk.turn", "axis:2"},
                                        {"walk.tilt", "axis:3"},
-                                       {"player.board", "key:V, pad:6"}})
+                                       {"player.board", "key:B, pad:6"}})
         defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
     input.loadBindings(settings);
@@ -232,17 +232,17 @@ void ShipMode::debugUi() const {
                     m_ship.destroyed() ? " - destroyed, a replacement is coming" : "");
         if (m_onFoot) {
             ImGui::Text("ship %.0f m away", glm::distance(m_walker.feet(), m_ship.hatchPosition()));
-            if (canBoard()) ImGui::TextUnformatted("V: get in");
+            if (canBoard()) ImGui::TextUnformatted("B: get in");
             ImGui::Separator();
             ImGui::TextUnformatted("W A S D: walk    Shift: run    Space: jump");
-            ImGui::TextUnformatted("click: look with the mouse (Esc frees it)    V: get in    F2: free camera");
+            ImGui::TextUnformatted("click: look with the mouse (Esc frees it)    B: get in    F2: free camera");
         } else {
             ImGui::Text("speed %.0f m/s   climb %+.0f m/s", t.speed, t.verticalSpeed);
             ImGui::Text("above ground %.0f m   altitude %.0f m", t.groundClearance, t.altitude);
             ImGui::Text("throttle %.0f%%   limit %.0f m/s", m_input.controls().throttle * 100.0, t.speedLimit);
             ImGui::Text("gear %s   assist %s   hull %.0f%%", m_ship.gearDown() ? "down" : "up",
                         m_ship.assist() ? "on" : "off", m_ship.hull() * 100.0);
-            if (m_ship.canDisembark()) ImGui::TextUnformatted("V: get out");
+            if (m_ship.canDisembark()) ImGui::TextUnformatted("B: get out");
             ImGui::Separator();
             ImGui::TextUnformatted("Space / Left Ctrl: up, down    W S: throttle    X: stop");
             ImGui::TextUnformatted("click: steer with the mouse (Esc frees it)    Q E: roll    A D: strafe");
