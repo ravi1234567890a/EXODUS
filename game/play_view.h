@@ -17,7 +17,7 @@ public:
     static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
                                                     const std::string& dataDirectory, const std::string& savePath);
 
-    // After the ship's update. Passes its events and state on; the foot.* buttons act only with the free camera,
+    // After the ship's update. Passes its events and state on; the foot.* buttons act only out of the pilot's seat,
     // since some of them steer the ship too.
     void update(const Input& input, f64 delta, ShipMode& ship);
     void drawMarkers(render::RenderScene& scene) const;

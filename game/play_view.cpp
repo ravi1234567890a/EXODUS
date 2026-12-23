@@ -7,18 +7,6 @@ namespace exo::game {
 namespace {
 // Stored in saves. To be replaced by the planet code's own number once it has one.
 constexpr u32 kPlanetVersion = 1;
-
-gameplay::ShipEvent toGameplay(flight::ShipEventType type) {
-    switch (type) {
-    case flight::ShipEventType::EnteredAtmosphere: return gameplay::ShipEvent::EnteredAtmosphere;
-    case flight::ShipEventType::ReachedOrbit: return gameplay::ShipEvent::ReachedOrbit;
-    case flight::ShipEventType::Landed: return gameplay::ShipEvent::Landed;
-    case flight::ShipEventType::TookOff: return gameplay::ShipEvent::TookOff;
-    case flight::ShipEventType::HardImpact: return gameplay::ShipEvent::HardImpact;
-    case flight::ShipEventType::Destroyed: break;
-    }
-    return gameplay::ShipEvent::Destroyed;
-}
 } // namespace
 
 Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& settings, PlanetView& planet,
@@ -42,9 +30,10 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
 }
 
 void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
-    for (const flight::ShipEvent& event : ship.takeEvents()) m_session->shipEvent(toGameplay(event.type));
+    for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     m_session->reportShip(ship.record());
-    const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(), m_planet.yaw(), m_planet.pitch()};
+    const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
+                                    m_planet.yaw(), m_planet.pitch(), !ship.flying()};
     std::optional<gameplay::ScanTarget> creature;
     const ecosystem::Ecosystem& animals = m_planet.creatures().ecosystem();
     ecosystem::Sighting seen;
@@ -60,7 +49,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     if (input.pressed("foot.load") || std::exchange(m_load, false))
         if (auto loaded = m_session->load()) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
-            ship.restore(m_session->rules().state().ship, m_planet.position());
+            ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);
         }
 }
 
