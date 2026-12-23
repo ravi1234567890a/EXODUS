@@ -410,3 +410,22 @@ TEST_CASE("walk: the sea is waded into but not walked under") {
     CHECK(depth <= Walker::kWadeDepth + 0.01);
     CHECK(depth > 0.5);
 }
+
+TEST_CASE("flight: assisted descent lands on a gentle slope and holds off a steep one, unharmed") {
+    for (const f64 slope : {0.1, 0.25, 0.45, 0.7, 1.2})
+        for (const f64 heading : {0.0, 1.5708, 3.14159, 4.7}) {
+            CAPTURE(slope);
+            CAPTURE(heading);
+            World w(slope);
+            w.ship.placeAbove(dvec3(1, 0, 0), 20.0, heading);
+            ShipControls down;
+            down.lift = -1;
+            w.run(30.0, down);
+            CHECK(w.ship.hull() > 0.95);
+            CHECK(w.ship.landed() == (slope < Ship::kSteepestLanding));
+            if (slope > Ship::kSteepestLanding) {
+                CHECK(w.ship.telemetry().groundClearance > 1.0);
+                CHECK(w.ship.telemetry().speed < 1.0);
+            }
+        }
+}
