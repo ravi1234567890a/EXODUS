@@ -1,0 +1,45 @@
+#pragma once
+// What the story puts on the planet: draws the model at each site and says where on it things are scanned and used.
+#include "gameplay/session.h"
+#include "planet/sites.h"
+#include "render/renderer.h"
+
+#include <memory>
+#include <span>
+#include <string>
+
+namespace exo::game {
+
+class WreckView : NonCopyable {
+public:
+    // Between Device::beginFrame and endFrame. A model that was never built is left out with a warning; what is on
+    // it can still be scanned and used.
+    static Result<std::unique_ptr<WreckView>> create(render::Renderer& renderer, const std::string& assetDirectory,
+                                                     const gameplay::Content& content,
+                                                     std::span<const planet::PlacedSite> sites, f64 planetRadius);
+
+    [[nodiscard]] const std::vector<gameplay::Landmark>& landmarks() const { return m_landmarks; }
+    // `scene.camera` must already be set; positions are in the planet surface frame.
+    void render(render::RenderScene& scene, u32 viewportHeight) const;
+
+private:
+    struct Part {
+        render::MeshHandle mesh;
+        render::MaterialHandle material;
+    };
+    struct Level {
+        f32 error = 0.0f;
+        std::vector<Part> parts;
+    };
+    struct Wreck {
+        dvec3 position{0.0};
+        dquat orientation{1.0, 0.0, 0.0, 0.0};
+        std::vector<Level> levels; // finest first
+    };
+    WreckView() = default;
+
+    std::vector<Wreck> m_wrecks;
+    std::vector<gameplay::Landmark> m_landmarks;
+};
+
+} // namespace exo::game

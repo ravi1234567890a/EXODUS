@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 import build_textures as bt
+import collision
 import shapes as sh
 
 # Metres covered by one repeat of each material's texture.
@@ -498,6 +499,12 @@ def anchors_text(wrecks):
     return "\n".join(lines) + "\n"
 
 
+def solids(parts):
+    """A box for every part that is big enough to stop someone; small fittings can be walked through."""
+    return [collision.around_solid(p.faces) for p in parts
+            if p.detail >= 1 and np.ptp(p.faces.reshape(-1, 3), axis=0).max() > 0.6]
+
+
 def build(assets_dir):
     models = {"ship": ship(), "hover_bike": bike()}
     wrecks = {}
@@ -509,6 +516,7 @@ def build(assets_dir):
     target.mkdir(parents=True, exist_ok=True)
     for name, variants in models.items():
         (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
+        collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
     (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
     return models
 

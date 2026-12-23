@@ -77,6 +77,30 @@ TEST_CASE("session: the first repair can be played from landing to save and load
     }
     CHECK(game.rules().state().completed.contains("fix_scanner"));
 
+    // The three wrecks, then the core goes into the ship and the ship into orbit: the story can be finished.
+    const dvec3 ground(field.desc().radius + 12.0, 0.0, 0.0);
+    std::vector<Landmark> marks;
+    const char* things[] = {"bow_manifest", "habitat_recorder", "core_engine"};
+    for (int i = 0; i < 3; ++i)
+        marks.push_back({"site", "", 100u + static_cast<u64>(i), {}, things[i], ground + dvec3(0, 0, 2000.0 * i)});
+    game.setLandmarks(marks);
+    for (const Landmark& mark : marks) {
+        PlayerView at;
+        at.position = mark.usePoint - dvec3(0, 0, 3.0);
+        at.forward = dvec3(0, 0, 1);
+        game.update(at, {false, false, false, true}, 0.1);
+    }
+    CHECK(game.rules().state().completed.contains("core"));
+    game.shipEvent(ShipEvent::ReachedOrbit); // without the core fitted, this does not count
+    CHECK_FALSE(game.rules().state().completed.contains("leave"));
+    game.update(view, {false, false, true}, 0.1);
+    CHECK(game.rules().state().upgrades.contains("engine_core"));
+    game.shipEvent(ShipEvent::ReachedOrbit);
+    CHECK(game.rules().state().completed.contains("leave"));
+    REQUIRE(game.rules().state().offered.contains("records_bid"));
+    game.choose("records_bid", content->choices.at("records_bid").options.front().id);
+    CHECK(game.rules().state().chosen.contains("records_bid"));
+
     const GameState before = game.rules().state();
     REQUIRE(game.save().ok());
     game.newGame();
@@ -118,4 +142,61 @@ TEST_CASE("session: an animal in the scanner is scanned ahead of the mineral beh
     CHECK(game.target() != nullptr);
     game.update(view, {}, 0.1, ScanTarget{"grazer", 44, 500.0, dvec3(1, 0, 0)});
     CHECK_FALSE(game.creature().has_value());
+}
+
+TEST_CASE("session: the wrecks can be scanned and used, and the core gets the player to orbit") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    Session game(*content, field, 2, "unused.sav");
+    game.useShip();
+    const dvec3 ground(field.desc().radius + 12.0, 0.0, 0.0);
+    std::vector<Landmark> marks;
+    const char* things[] = {"bow_manifest", "habitat_recorder", "core_engine"};
+    for (int i = 0; i < 3; ++i) // two kilometres apart along the z axis
+        marks.push_back({"site", "meridian_wreck", 100u + static_cast<u64>(i), ground + dvec3(30, 0, 2000.0 * i),
+                         things[i], ground + dvec3(0, 0, 2000.0 * i)});
+    game.setLandmarks(marks);
+
+    PlayerView view;
+    view.position = ground - dvec3(0, 0, 20.0);
+    view.forward = glm::normalize(marks[0].scanPoint - view.position);
+    for (int i = 0; i < 40; ++i) game.update(view, {true}, 0.1);
+    CHECK(game.rules().state().discoveries.contains("meridian_wreck"));
+    CHECK(game.usable() == nullptr); // too far
+
+    for (int i = 0; i < 3; ++i) {
+        view.position = marks[static_cast<size_t>(i)].usePoint - dvec3(0, 0, 3.0);
+        view.forward = dvec3(0, 0, 1);
+        game.update(view, {}, 0.1);
+        REQUIRE(game.usable() != nullptr);
+        CHECK(game.prompt().find("[V]") != std::string::npos);
+        game.update(view, {false, false, false, true}, 0.1);
+        CHECK(game.usable() == nullptr); // once only
+    }
+    CHECK(game.rules().state().upgrades.contains("cold_suit"));
+
+    CHECK(game.rules().state().flags.contains("recording_core"));
+    CHECK(game.rules().count("engine_core") == 1);
+}
+
+TEST_CASE("session: with a ship in the game, repairs are made beside it") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    Session game(*content, field, 2, "unused.sav");
+    game.useShip();
+    PlayerView view;
+    view.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
+    CHECK_FALSE(game.atShip()); // no ship reported yet
+
+    ShipRecord ship;
+    ship.placed = true;
+    ship.position = view.position + dvec3(0.0, Session::kShipReach + 1.0, 0.0);
+    game.reportShip(ship);
+    game.update(view, {}, 0.1);
+    CHECK_FALSE(game.atShip());
+    ship.position = view.position + dvec3(0.0, Session::kShipReach - 1.0, 0.0);
+    game.reportShip(ship);
+    CHECK(game.atShip());
 }

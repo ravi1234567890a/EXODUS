@@ -4,6 +4,7 @@
 #include "play_view.h"
 #include "planet_view.h"
 #include "ship_mode.h"
+#include "story_sites.h"
 
 #include <filesystem>
 #include <glm/gtc/constants.hpp>
@@ -38,11 +39,16 @@ private:
         input.loadBindings(settings); // the player's own bindings win
 
         if (options.scene.empty()) {
+            // The mission files say what the planet has to make room for.
+            auto content = gameplay::Content::load(dataDirectory());
+            if (!content) return Error{content.error()};
             const game::PlanetViewSettings view{
                 .seed = static_cast<u64>(settings.getInt("game.seed", 7)),
                 .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
                 .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5),
-                .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000))};
+                .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000)),
+                .sceneryTriangles = static_cast<u64>(settings.getInt("graphics.scenery_triangles", 6000000)),
+                .sites = game::siteRequests(*content)};
             // The planet's inertial frame and the surface that turns with it. The scene is built in the latter.
             const FrameId inertial = frames.create({});
             const flight::PlanetFrames planetFrames{inertial, frames.create(inertial)};
@@ -52,8 +58,8 @@ private:
             auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
             if (!ship) return Error{ship.error()};
             m_ship = std::move(*ship);
-            auto play = game::PlayView::create(input, settings, *m_planet, dataDirectory(),
-                                               userDataDirectory() + "/saves/slot1.sav");
+            auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
+                                               assetDirectory(), userDataDirectory() + "/saves/slot1.sav");
             if (!play) return Error{play.error()};
             m_play = std::move(*play);
             m_play->session().useShip();
@@ -116,7 +122,7 @@ private:
             ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
                         s.residentBytes >> 20, s.refused);
             ImGui::Text("scenery: %zu objects", m_planet->objectsDrawn());
-            if (!m_ship->flying())
+            if (m_ship->freeCamera())
                 ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
         }
         ImGui::End();
@@ -127,8 +133,8 @@ private:
         m_delta = delta;
         const bool look = input.down("look.enable");
         if (m_planet) {
-            // Flying, the ship captures the mouse itself; with the free camera, the right button looks around.
-            const bool looking = look && !m_ship->flying();
+            // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
+            const bool looking = look && m_ship->freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
             m_ship->update(input, window.get(), delta, alpha);
             return m_play->update(input, delta, *m_ship);
@@ -148,7 +154,7 @@ private:
         if (m_planet) {
             m_planet->render(scene, viewportSize().y, m_delta);
             m_ship->render(scene);
-            return m_play->drawMarkers(scene);
+            return m_play->render(scene, viewportSize().y);
         }
         if (options.scene.empty()) return; // the planet failed to start, and the program is about to exit
         scene.camera.frame = m_frame;

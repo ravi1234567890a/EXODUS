@@ -14,7 +14,22 @@ def built():
         bc.build(Path(temporary))
         files = {p.stem: emodel.decode(p.read_bytes()) for p in (Path(temporary) / "models").glob("*.emodel")}
         anchors = (Path(temporary) / "models_anchors.ini").read_text(encoding="utf-8")
-        return files, anchors
+        boxes = {p.stem: read_boxes(p) for p in (Path(temporary) / "collision").glob("*.ini")}
+        return files, anchors, boxes
+
+
+def read_boxes(path):
+    rows = [line.split("=")[1].split() for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("box")]
+    return np.array(rows, float)
+
+
+def inside(box, points):
+    centre, half, (x, y, z, w) = box[:3], box[3:6], box[6:]
+    axes = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+    return (np.abs((points - centre) @ axes) <= half - 1e-3).all(1)
 
 
 class ShapeTest(unittest.TestCase):
@@ -33,7 +48,7 @@ class ShapeTest(unittest.TestCase):
 class CraftTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files, cls.anchors = built()
+        cls.files, cls.anchors, cls.boxes = built()
 
     def test_every_material_exists_and_has_levels(self):
         materials = Path(__file__).resolve().parents[2] / "assets" / "materials"
@@ -68,6 +83,20 @@ class CraftTest(unittest.TestCase):
             points = np.einsum("sk,tkx->tsx", weights, near).reshape(-1, 3)
             inside = ((points > low) & (points < high)).all(1)
             self.assertFalse(inside.any(), f"{name}: {points[inside][:3]}")
+
+    def test_collision_boxes_cover_the_walls_but_not_the_way_in(self):
+        for name, console_z in (("wreck_bow", -13.0), ("wreck_habitat", -11.0), ("wreck_core", -9.2)):
+            z = np.arange(console_z + 1.0, 17.0, 0.25)
+            x, y = np.meshgrid(np.linspace(-1.2, 1.2, 9), np.linspace(bc.FLOOR + 0.3, bc.FLOOR + 2.0, 8))
+            walk = np.array([(a, b, c) for c in z for a, b in zip(x.ravel(), y.ravel())])
+            floor = np.array([(0.0, bc.FLOOR - 0.1, c + 0.01) for c in z if c < 13.0])
+            hit = np.zeros(len(walk), bool)
+            under = np.zeros(len(floor), bool)
+            for box in self.boxes[name]:
+                hit |= inside(box, walk)
+                under |= inside(box, floor)
+            self.assertFalse(hit.any(), f"{name}: {walk[hit][:3]}")
+            self.assertTrue(under.all(), f"{name}: no floor at {floor[~under][:3]}")
 
     def test_anchors_name_the_things_to_use(self):
         for name in ("bow_manifest", "habitat_recorder", "core_engine"):

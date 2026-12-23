@@ -15,12 +15,24 @@ struct PlayerView {
     dvec3 position{0.0}; // metres from the planet's centre
     dvec3 forward{0.0, 0.0, -1.0};
     f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
+    bool onFoot = true;         // only stored in the save
 };
 
 struct PlayerButtons {
     bool scan = false;    // held
     bool collect = false; // pressed
     bool repair = false;  // pressed
+    bool use = false;     // pressed
+};
+
+// Something the story put on the planet, such as a wreck: what can be scanned and used there.
+struct Landmark {
+    std::string site;         // id in Content::sites
+    std::string scannable;    // empty if nothing to scan
+    u64 instance = 0;         // unique, like a deposit's id
+    dvec3 scanPoint{0.0};     // planet surface frame, metres
+    std::string interactable; // empty if nothing to use
+    dvec3 usePoint{0.0};
 };
 
 class Session : NonCopyable {
@@ -28,8 +40,10 @@ public:
     static constexpr f64 kSeeDistance = 300.0; // metres: deposits listed for drawing
     static constexpr f64 kReach = 8.0;         // metres from the eyes to collect
     static constexpr f64 kLandedHeight = 5.0;  // eyes this close to the ground count as having landed
+    static constexpr f64 kShipReach = 15.0;    // metres from the eyes to the ship's middle, to work on it
     static constexpr size_t kMessages = 6;
     static constexpr f64 kAimCosine = 0.95;    // about 18 degrees either side of the middle of the view
+    static constexpr f64 kUseAimCosine = 0.8;  // things in reach need less care
 
     // `content` and `surface` must outlive the session. Starts a new game.
     Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
@@ -42,10 +56,20 @@ public:
     [[nodiscard]] f64 creatureRange() const;
     // The animal the scanner points at. While there is one, no mineral is targeted.
     [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
+    // Where the story's things are in this world. Not saved: they follow from the planet's seed.
+    void setLandmarks(std::vector<Landmark> landmarks) { m_landmarks = std::move(landmarks); }
+    [[nodiscard]] const std::vector<Landmark>& landmarks() const { return m_landmarks; }
+    // What the use button would act on, or nullptr.
+    [[nodiscard]] const Landmark* usable() const;
+    // The landmark the scanner points at.
+    [[nodiscard]] const std::optional<ScanTarget>& wreck() const { return m_wreck; }
+    void choose(const std::string& choice, const std::string& option);
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
     // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.
-    void useShip() { m_cameraLands = false; }
+    void useShip() { m_hasShip = true, m_cameraLands = false; }
+    // Repairs and fitting happen at the ship. Always true in a game without one.
+    [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
 
     [[nodiscard]] Status save();
@@ -78,11 +102,15 @@ private:
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
     std::optional<ScanTarget> m_creature;
+    std::optional<ScanTarget> m_wreck;
+    std::vector<Landmark> m_landmarks;
+    size_t m_usable = ~size_t{0};
     dvec3 m_scannedAround{0.0};
     size_t m_target = ~size_t{0};
     f64 m_targetDistance = 0.0;
     f64 m_progress = 0.0;
     bool m_cameraLands = true;
+    bool m_hasShip = false;
 };
 
 } // namespace exo::gameplay

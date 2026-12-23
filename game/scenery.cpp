@@ -2,9 +2,9 @@
 
 #include "assets/model.h"
 #include "core/log.h"
+#include "model_mesh.h"
 
 #include <algorithm>
-#include <cstring>
 #include <map>
 #include <sstream>
 
@@ -13,18 +13,6 @@ namespace {
 
 // Scenery's share of the mesh pool, which everything else uses too.
 constexpr size_t kMaxVertices = 3'000'000, kMaxIndices = 12'000'000;
-
-static_assert(sizeof(ModelVertex) == sizeof(shader::Vertex));
-
-Result<render::MaterialHandle> loadMaterial(render::Renderer& renderer, const std::string& assetDirectory,
-                                            const std::string& name) {
-    const std::string path = assetDirectory + "/materials/" + name + ".material";
-    auto config = Config::load(path);
-    if (!config) return Error{config.error()};
-    auto definition = MaterialDef::fromConfig(*config);
-    if (!definition) return Error{path + ": " + definition.error()};
-    return renderer.addStreamedMaterial(*definition);
-}
 
 std::vector<std::string> list(const std::string& text) {
     std::vector<std::string> out;
@@ -49,12 +37,14 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
     std::unique_ptr<Scenery> scenery(new Scenery(scheduler));
     scenery->m_shapes.resize(rules->kinds.size());
     scenery->m_parts.resize(rules->kinds.size());
+    scenery->m_solid.resize(rules->kinds.size());
     size_t vertices = 0, indices = 0;
     std::map<std::string, render::MaterialHandle> materials;
 
     for (size_t k = 0; k < rules->kinds.size(); ++k) {
         const std::string& kind = rules->kinds[k].name;
         scenery->m_shapes[k].scale = mapping->getFloat(kind + ".scale", 1.0);
+        const bool solid = mapping->getBool(kind + ".solid", false);
         for (const std::string& name : list(mapping->getString(kind + ".models"))) {
             auto model = loadModel(assetDirectory + "/models/" + name + ".emodel");
             if (!model) {
@@ -64,7 +54,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
             std::vector<render::MaterialHandle> handles;
             for (const std::string& material : model->materials) {
                 if (!materials.contains(material)) {
-                    auto handle = loadMaterial(renderer, assetDirectory, material);
+                    auto handle = loadModelMaterial(renderer, assetDirectory, material);
                     if (!handle) {
                         LOG_WARN("scenery", "{} is not drawn with {}: {}", kind, name, handle.error());
                         break;
@@ -81,18 +71,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                 for (const ModelLod& lod : variant.lods) {
                     std::vector<Part> parts;
                     for (const ModelSubmesh& submesh : lod.submeshes) {
-                        render::MeshData data;
-                        std::map<u32, u32> used; // vertex of the level to vertex of this part
-                        for (u32 i = 0; i < submesh.indexCount; ++i) {
-                            const u32 from = lod.indices[submesh.firstIndex + i];
-                            const auto [it, isNew] = used.try_emplace(from, static_cast<u32>(data.vertices.size()));
-                            if (isNew) {
-                                shader::Vertex v;
-                                std::memcpy(&v, &lod.vertices[from], sizeof(v));
-                                data.vertices.push_back(v);
-                            }
-                            data.indices.push_back(it->second);
-                        }
+                        const render::MeshData data = submeshData(lod, submesh);
                         vertices += data.vertices.size();
                         indices += data.indices.size();
                         if (vertices > kMaxVertices || indices > kMaxIndices)
@@ -103,7 +82,13 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                     }
                     shape.lodErrors.push_back(lod.error);
                     shape.lodParts.push_back(static_cast<u32>(parts.size()));
+                    shape.lodTriangles.push_back(static_cast<u32>(lod.indices.size() / 3));
                     lods.push_back(std::move(parts));
+                }
+                if (solid) {
+                    const vec3 reach = glm::max(glm::abs(variant.boundsMin), glm::abs(variant.boundsMax));
+                    // A little inside the widest point: rocks are not cylinders.
+                    scenery->m_solid[k].push_back(vec2(0.8f * std::max(reach.x, reach.z), variant.boundsMax.y));
                 }
                 scenery->m_shapes[k].variants.push_back(std::move(shape));
                 scenery->m_parts[k].push_back(std::move(lods));
@@ -127,7 +112,8 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
                 m_held.push_back(std::move(cell));
             }
     scatter::selectVisible(m_cells, collected, m_shapes, scene.camera.position, pixelsPerRadian, view, m_visible);
-    for (const scatter::Visible& object : m_visible)
+    for (const scatter::Visible& object : m_visible) {
+        if (inClearing(object.position)) continue;
         for (const Part& part : m_parts[object.kind][object.variant][object.lod]) {
             render::MeshInstance i;
             i.mesh = part.mesh;
@@ -136,6 +122,25 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
             i.orientation = object.rotation;
             i.scale = vec3(object.scale);
             scene.instances.push_back(i);
+        }
+    }
+}
+
+bool Scenery::inClearing(const dvec3& position) const {
+    return std::any_of(clearings.begin(), clearings.end(),
+                       [&](const Clearing& c) { return glm::distance(position, c.centre) < c.radius; });
+}
+
+void Scenery::solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const {
+    for (const scatter::ScatterCell* cell : m_cells)
+        for (const scatter::Instance& instance : cell->instances) {
+            const std::vector<vec2>& variants = m_solid[instance.kind];
+            if (variants.empty() || collected.contains(instance.id)) continue;
+            const dvec3 at = cell->origin + dvec3(instance.position);
+            if (inClearing(at)) continue; // not drawn, so not there to walk into
+            const size_t variant = mix64(instance.id) % variants.size(); // as selectVisible picks it
+            const vec2 size = variants[variant] * static_cast<f32>(m_shapes[instance.kind].scale) * instance.scale;
+            if (glm::distance(at, position) < radius + size.x) out.push_back({at, size.x, size.y});
         }
 }
 

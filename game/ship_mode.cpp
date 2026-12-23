@@ -21,6 +21,21 @@ render::MeshData meshOf(const flight::Shape& shape) {
     return mesh;
 }
 
+// The ship's body as far as a walker is concerned: the fuselage, from nose to tail. One can walk under the wings.
+constexpr f64 kHull[] = {-5.0, -3.0, -1.0, 1.0, 3.0, 5.0}; // metres along the body
+
+gameplay::ShipEvent toGameplay(flight::ShipEventType type) {
+    switch (type) {
+    case flight::ShipEventType::EnteredAtmosphere: return gameplay::ShipEvent::EnteredAtmosphere;
+    case flight::ShipEventType::ReachedOrbit: return gameplay::ShipEvent::ReachedOrbit;
+    case flight::ShipEventType::Landed: return gameplay::ShipEvent::Landed;
+    case flight::ShipEventType::TookOff: return gameplay::ShipEvent::TookOff;
+    case flight::ShipEventType::HardImpact: return gameplay::ShipEvent::HardImpact;
+    case flight::ShipEventType::Destroyed: break;
+    }
+    return gameplay::ShipEvent::Destroyed;
+}
+
 } // namespace
 
 Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, FrameTree& frames,
@@ -45,46 +60,120 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
     defaults.set("bindings.debug.free_camera", "key:F2, pad:4");
     defaults.set("bindings.ship.capture_mouse", "mouse:1");
     defaults.set("bindings.ship.release_mouse", "key:Escape");
+    for (const auto& [action, keys] : {std::pair{"walk.forward", "key:W, key:S*-1, axis:1*-1"},
+                                       {"walk.right", "key:D, key:A*-1, axis:0"},
+                                       {"walk.run", "key:Left Shift, pad:7"},
+                                       {"walk.jump", "key:Space, pad:1"},
+                                       {"walk.turn", "axis:2"},
+                                       {"walk.tilt", "axis:3"},
+                                       {"player.board", "key:B, pad:6"}})
+        defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
     input.loadBindings(settings);
 
-    // Until the missions are in the game there is no way to earn the engine core, so it starts fitted.
-    mode->m_ship.upgrades.engineCore = settings.getBool("game.engine_core", true);
+    mode->m_coreFromStart = settings.getBool("game.engine_core", false);
+    mode->setEngineCore(false);
     flight::parkNear(mode->m_ship, *mode->m_surface, view.position());
     mode->m_drawn = mode->m_ship.interpolated(1.0);
     return mode;
 }
 
 void ShipMode::fixedUpdate(f64 step) {
-    if (!m_flying) return;
+    if (m_free) return;
     m_time += step;
     m_planetFrames.setTime(m_frames, m_surface->desc(), m_time);
-    m_ship.step(m_input.controls(), step);
+    m_ship.step(m_onFoot ? flight::ShipControls{} : m_input.controls(), step);
+    if (m_onFoot) stepWalker(step);
+    m_wrecked = m_ship.destroyed() ? m_wrecked + step : 0.0;
+    if (m_wrecked > kWreckSeconds) replaceWreck();
+}
+
+void ShipMode::stepWalker(f64 step) {
+    m_solids.clear();
+    m_view.solidsNear(m_walker.feet(), 8.0, m_solids);
+    m_obstacles.clear();
+    for (const scatter::Solid& s : m_solids) m_obstacles.push_back({s.base, s.radius, s.height});
+    const KinematicState ship = m_ship.surfaceState();
+    for (const f64 along : kHull) {
+        const dvec3 middle = ship.position + ship.orientation * dvec3(0.0, 0.0, along);
+        const dvec3 up = glm::normalize(middle);
+        m_obstacles.push_back({middle - up * 1.2, 1.2, 2.6}); // belly to back
+    }
+    m_walker.step(m_walk, m_obstacles, step);
+    m_walk.jump = false;
+}
+
+void ShipMode::replaceWreck() {
+    // Someone on foot stays where they are; otherwise the new ship is parked near the wreck.
+    const dvec3 where = m_onFoot ? m_walker.feet() : m_ship.surfaceState().position;
+    restore({}, where, m_onFoot);
+    m_wrecked = 0.0;
+}
+
+bool ShipMode::canBoard() const {
+    return !m_ship.destroyed() &&
+           glm::distance(m_walker.feet(), m_ship.hatchPosition()) < kBoardReach;
 }
 
 void ShipMode::update(const Input& input, Window* window, f64 delta, f64 alpha) {
     if (input.pressed("debug.free_camera")) {
-        m_flying = !m_flying;
+        m_free = !m_free;
         m_camera.reset();
     }
-    const bool capture = m_flying && (input.pressed("ship.capture_mouse") || (m_captured && !input.pressed("ship.release_mouse")));
+    const bool capture = !m_free && (input.pressed("ship.capture_mouse") ||
+                                     (m_captured && !input.pressed("ship.release_mouse")));
     if (capture != m_captured) {
         m_captured = capture;
         if (window) window->setMouseCaptured(capture);
     }
-    if (!m_flying) {
+    if (m_free) {
         m_drawn = m_ship.interpolated(1.0);
         m_view.update(input, delta);
+        return;
+    }
+    m_alpha = alpha;
+    if (input.pressed("player.board")) {
+        if (!m_onFoot && m_ship.canDisembark()) {
+            const KinematicState exit = m_ship.exitPoint();
+            m_walker.place(exit.position, exit.orientation * dvec3(0, 0, -1));
+            m_ship.setPilot(false);
+            m_input.reset();
+            m_walk = {};
+            m_onFoot = true;
+            m_boarding.push_back(gameplay::ShipEvent::Disembarked);
+        } else if (m_onFoot && canBoard()) {
+            m_ship.setPilot(true);
+            m_camera.reset();
+            m_onFoot = false;
+            m_boarding.push_back(gameplay::ShipEvent::Boarded);
+        }
+    }
+    m_drawn = m_ship.interpolated(alpha);
+    if (m_onFoot) {
+        m_walk.forward = input.value("walk.forward");
+        m_walk.right = input.value("walk.right");
+        m_walk.run = input.down("walk.run");
+        m_walk.jump |= input.pressed("walk.jump"); // kept until a step has seen it
+        glm::dvec2 turn = glm::dvec2(-input.value("walk.turn"), -input.value("walk.tilt")) * (2.0 * delta);
+        if (m_captured) turn -= glm::dvec2(input.value("look.x"), input.value("look.y")) * 0.0025;
+        m_walker.turn(turn);
+        m_view.setCamera(m_walker.eye(alpha), m_walker.orientation());
+        m_view.updateCreatures(delta, m_walker.feet(), m_walk.run ? 2.0 : 1.0, true);
         return;
     }
     const flight::FlightButtons buttons = m_input.update(input, delta, m_captured);
     if (buttons.gear) m_ship.toggleGear();
     if (buttons.assist) m_ship.setAssist(!m_ship.assist());
     if (buttons.camera) m_camera.toggleView();
-    m_drawn = m_ship.interpolated(alpha);
     const flight::CameraPose pose = m_camera.update(m_drawn, *m_surface, delta, m_input.look());
     m_view.setCamera(pose.position, pose.orientation);
     m_view.updateCreatures(delta, m_drawn.position, 3.0, false); // a ship is louder than a person
+}
+
+std::vector<gameplay::ShipEvent> ShipMode::takeEvents() {
+    std::vector<gameplay::ShipEvent> events = std::exchange(m_boarding, {});
+    for (const flight::ShipEvent& e : m_ship.takeEvents()) events.push_back(toGameplay(e.type));
+    return events;
 }
 
 gameplay::ShipRecord ShipMode::record() const {
@@ -104,23 +193,30 @@ gameplay::ShipRecord ShipMode::record() const {
     return r;
 }
 
-void ShipMode::restore(const gameplay::ShipRecord& r, const dvec3& near) {
+void ShipMode::restore(const gameplay::ShipRecord& r, const dvec3& player, bool onFoot) {
     if (r.placed) {
         m_ship.restore({r.position, r.velocity, r.orientation, r.angularVelocity, r.throttle, r.hull, r.gearDown,
                         r.landed, r.assist});
     } else {
         flight::ShipState fresh;
+        fresh.position = player;
         m_ship.restore(fresh); // repairs a wreck before it is moved
-        flight::parkNear(m_ship, *m_surface, near);
+        flight::parkNear(m_ship, *m_surface, player);
     }
     m_input.setThrottle(m_ship.state().throttle);
     m_drawn = m_ship.interpolated(1.0);
     m_camera.reset();
+    // Out in flight there is nowhere to stand.
+    m_onFoot = onFoot && m_ship.landed();
+    if (m_onFoot) m_walker.place(player, m_view.viewDirection(), m_view.pitch());
+    m_ship.setPilot(!m_onFoot);
+    m_walk = {};
+    if (m_onFoot) m_input.reset();
 }
 
 void ShipMode::render(render::RenderScene& scene) const {
     // From the cockpit the plain hull would only block the view.
-    if (m_flying && m_camera.view == flight::View::Cockpit) return;
+    if (flying() && m_camera.view == flight::View::Cockpit) return;
     render::MeshInstance ship;
     ship.mesh = m_ship.gearDown() ? m_hullWithGear : m_hull;
     ship.material = m_paint;
@@ -133,17 +229,28 @@ void ShipMode::debugUi() const {
     ImGui::SetNextWindowPos({10, 420}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Ship", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         const flight::Telemetry& t = m_ship.telemetry();
-        ImGui::Text("%s%s", !m_flying ? "free camera (ship frozen)" : m_ship.landed() ? "landed" : "flying",
-                    m_ship.destroyed() ? " - destroyed" : "");
-        ImGui::Text("speed %.0f m/s   climb %+.0f m/s", t.speed, t.verticalSpeed);
-        ImGui::Text("above ground %.0f m   altitude %.0f m", t.groundClearance, t.altitude);
-        ImGui::Text("throttle %.0f%%   limit %.0f m/s", m_input.controls().throttle * 100.0, t.speedLimit);
-        ImGui::Text("gear %s   assist %s   hull %.0f%%", m_ship.gearDown() ? "down" : "up",
-                    m_ship.assist() ? "on" : "off", m_ship.hull() * 100.0);
-        ImGui::Separator();
-        ImGui::TextUnformatted("Space / Left Ctrl: up, down    W S: throttle    X: stop");
-        ImGui::TextUnformatted("click: steer with the mouse (Esc frees it)    Q E: roll    A D: strafe");
-        ImGui::TextUnformatted("G: gear   Z: assist   C: view   Shift: boost   F2: free camera");
+        ImGui::Text("%s%s", m_free ? "free camera (all frozen)" : m_onFoot ? "on foot" : m_ship.landed() ? "landed" : "flying",
+                    m_ship.destroyed() ? " - destroyed, a replacement is coming" : "");
+        if (m_onFoot) {
+            ImGui::Text("ship %.0f m away", glm::distance(m_walker.feet(), m_ship.hatchPosition()));
+            if (canBoard()) ImGui::TextUnformatted("B: get in");
+            ImGui::Separator();
+            ImGui::TextUnformatted("W A S D: walk    Shift: run    Space: jump");
+            ImGui::TextUnformatted("click: look with the mouse (Esc frees it)    B: get in    F2: free camera");
+        } else {
+            ImGui::Text("speed %.0f m/s   climb %+.0f m/s", t.speed, t.verticalSpeed);
+            ImGui::Text("above ground %.0f m   altitude %.0f m", t.groundClearance, t.altitude);
+            ImGui::Text("throttle %.0f%%   limit %.0f m/s", m_input.controls().throttle * 100.0, t.speedLimit);
+            ImGui::Text("gear %s   assist %s   hull %.0f%%", m_ship.gearDown() ? "down" : "up",
+                        m_ship.assist() ? "on" : "off", m_ship.hull() * 100.0);
+            if (m_ship.canDisembark()) ImGui::TextUnformatted("B: get out");
+            if (t.tooSteep && m_ship.assist() && !m_ship.landed())
+                ImGui::TextUnformatted("too steep to land here: move to flatter ground");
+            ImGui::Separator();
+            ImGui::TextUnformatted("Space / Left Ctrl: up, down    W S: throttle    X: stop");
+            ImGui::TextUnformatted("click: steer with the mouse (Esc frees it)    Q E: roll    A D: strafe");
+            ImGui::TextUnformatted("G: gear   Z: assist   C: view   Shift: boost   F2: free camera");
+        }
     }
     ImGui::End();
 }
