@@ -294,11 +294,17 @@ TEST_CASE("texture streaming: small first, then as large as needed, within the b
 
 TEST_CASE("texture streaming: loads on workers, and may be destroyed while they read") {
     RenderFixture f;
-    std::atomic<int> started{0};
+    std::atomic<int> started{0}, large{0};
+    std::atomic<bool> destroyed{false}; // the streamer
     JobSystem jobs(3); // outlives the streamers
     const auto loader = [&](const std::string&, u32 maxSize) -> Result<TextureData> {
         ++started;
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (maxSize == 512) { // the loads nobody collects: still reading when the streamer goes
+            ++large;
+            for (int i = 0; i < 5000 && !destroyed; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        } else {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
         TextureData t;
         t.format = Format::R8Unorm;
         t.levels.push_back({0, size_t{maxSize} * maxSize, maxSize, maxSize});
@@ -322,7 +328,11 @@ TEST_CASE("texture streaming: loads on workers, and may be destroyed while they 
         CHECK(settled());
         for (const auto id : ids) streamer.want(id, 512, 1.0f);
         f.frame([&] { streamer.update(); }); // starts loads that nobody will collect
+        // The destructor does not wait for them, so wait here until a worker has one.
+        for (int i = 0; i < 5000 && large == 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        CHECK(large > 0);
     }
+    destroyed = true;
     CHECK(started > 24);
 }
 
