@@ -138,6 +138,9 @@ Status Application::start(int argc, char** argv) {
     auto r = render::Renderer::create(*device, jobs.get());
     if (!r) return Error{r.error()};
     renderer = std::move(*r);
+    renderer->settings.antiAliasing = settings.getBool("graphics.anti_aliasing", true);
+    renderer->settings.clouds = settings.getBool("graphics.clouds", true);
+    renderer->settings.ambientOcclusion = settings.getBool("graphics.ambient_occlusion", true);
     if (window) {
         m_ui = std::make_unique<DebugUi>(*device, *window, render::Renderer::kOutputFormat);
         window->onEvent = [this](const SDL_Event& e) { m_ui->handleEvent(e); };
@@ -292,9 +295,16 @@ void Application::drawOverlay() {
             ImGui::Checkbox("GPU culling", &renderer->settings.gpuCulling);
             ImGui::SameLine();
             ImGui::Checkbox("wireframe", &renderer->settings.wireframe);
-            ImGui::Checkbox("anti-aliasing", &renderer->settings.antiAliasing);
-            ImGui::Checkbox("clouds", &renderer->settings.clouds);
-            ImGui::Checkbox("ambient occlusion", &renderer->settings.ambientOcclusion);
+            // These three are remembered in settings.ini.
+            const auto remembered = [this](const char* label, const char* key, bool& value) {
+                if (!ImGui::Checkbox(label, &value)) return;
+                settings.set(key, value ? "true" : "false");
+                if (const Status s = settings.save(userDataDirectory() + "/settings.ini"); !s)
+                    LOG_WARN("app", "setting not saved: {}", s.error());
+            };
+            remembered("anti-aliasing", "graphics.anti_aliasing", renderer->settings.antiAliasing);
+            remembered("clouds", "graphics.clouds", renderer->settings.clouds);
+            remembered("ambient occlusion", "graphics.ambient_occlusion", renderer->settings.ambientOcclusion);
         }
     }
     ImGui::End();

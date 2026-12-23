@@ -100,7 +100,8 @@ colours now around the pixel, which removes what has newly appeared.
 ## Clouds (`shaders/clouds.comp`)
 
 A layer around the planet, 1.5 to 4.5 km up by default (`RenderScene::clouds`, `CloudDesc`), in scenes that have air.
-Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, cloud
+Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, groups of
+clouds over about 15 km, cloud
 shapes over kilometres and eroded edges nearby. No textures are used, made or shipped; the shapes are computed like the
 terrain's. Each ray takes up to 80 steps, with 5 more towards the sun from each step inside a cloud. Light scattered
 many times is a stand-in (an even glow that fades with depth as diffusion does), and the sky light comes from the
@@ -124,6 +125,9 @@ a share of brightness, the small difference in colour between sun and sky light 
   has the checkbox. It is off in debug views, and the sea takes none.
 - Memory: one 8-bit image at half size, 1 MiB at 2560x1600. Not timed on a real GPU.
 - Screen space only: what is off screen or behind the nearest surface does not occlude.
+
+The anti-aliasing, cloud and occlusion switches are read from `settings.ini` (`graphics.anti_aliasing`,
+`graphics.clouds`, `graphics.ambient_occlusion`) and saved there when changed in the overlay.
 
 ## Not implemented
 
