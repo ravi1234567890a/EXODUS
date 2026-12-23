@@ -60,6 +60,123 @@ bool suits(const PlanetSurface& surface, const SiteRequest& want, const dvec3& d
     return true;
 }
 
+// ------------------------------------------------------------------ views
+
+constexpr int kViewCandidates = 30000;// places looked at briefly
+constexpr int kViewKept = 48;         // of those, looked at closely
+
+// A point `metres` from `home` along a compass direction given as (east, north), a unit vector.
+dvec3 away(const dvec3& home, const TangentFrame& f, f64 east, f64 north, f64 metres, f64 radius) {
+    return unit(home + (f.east * east + f.north * north) * (metres / radius));
+}
+
+// How far ground `height` above the eye at `metres` rises above the level, as rise over run; the planet curves away.
+f64 rise(f64 height, f64 metres, f64 radius) { return height / metres - metres / (2.0 * radius); }
+
+// A rough look: enough to drop the plains. Negative means no good.
+f64 glance(const PlanetSurface& surface, const SiteRequest& want, const dvec3& home) {
+    const f64 radius = surface.desc().radius;
+    const TangentFrame f = tangentFrame(home);
+    constexpr f64 kHalf = 0.5, kRoot3 = 0.8660254037844386;
+    constexpr f64 ahead[3][2] = {{0, 1}, {kHalf, kRoot3}, {-kHalf, kRoot3}};
+    constexpr f64 around[4][2] = {{1, 0}, {0, -1}, {-1, 0}, {0, 1}};
+    dvec3 points[14];
+    f64 metres[14] = {};
+    int n = 0;
+    points[n++] = home;
+    for (const auto& a : around) points[n++] = away(home, f, a[0], a[1], want.padRadius, radius);
+    for (const auto& a : ahead)
+        for (const f64 d : {800.0, 1800.0, 3500.0}) {
+            metres[n] = d;
+            points[n++] = away(home, f, a[0], a[1], d, radius);
+        }
+    f64 height[14];
+    surface.elevations(std::span(points, 14), 60.0, height);
+    const f64 here = height[0];
+    if (here < want.minElevation || here > want.maxElevation) return -1.0;
+    for (int i = 1; i < 5; ++i)
+        if (std::fabs(height[i] - here) > want.maxSlope * want.padRadius) return -1.0;
+    f64 highest = 0.0;
+    for (int i = 5; i < 14; ++i) highest = std::max(highest, rise(height[i] - here - 8.0, metres[i], radius));
+    return std::min(highest, 0.25);
+}
+
+// The whole horizon, seen from the height of the camera behind a landed ship.
+f64 viewScore(const PlanetSurface& surface, const dvec3& home, f64 elevation) {
+    constexpr int kBearings = 24; // every 15 degrees, from north
+    constexpr f64 kCos = 0.9659258262890683, kSin = 0.25881904510252074;
+    constexpr f64 kDistances[] = {150, 260, 420, 650, 950, 1350, 1900, 2700, 3800, 5300, 7500};
+    constexpr int kCount = static_cast<int>(std::size(kDistances));
+    const f64 radius = surface.desc().radius;
+    const TangentFrame f = tangentFrame(home);
+    std::vector<dvec3> points;
+    points.reserve(size_t{kBearings} * kCount);
+    f64 east = 0.0, north = 1.0;
+    for (int b = 0; b < kBearings; ++b) {
+        for (const f64 d : kDistances) points.push_back(away(home, f, east, north, d, radius));
+        const f64 turned = east * kCos + north * kSin;
+        north = north * kCos - east * kSin;
+        east = turned;
+    }
+    std::vector<f64> ground(points.size()), water(points.size());
+    surface.elevationsAndWater(points, 30.0, ground, water);
+
+    f64 skyline[kBearings];
+    f64 shore = 0.0;
+    for (int b = 0; b < kBearings; ++b) {
+        skyline[b] = -1.0;
+        const bool infront = b <= 3 || b >= kBearings - 3; // within 45 degrees of north
+        for (int k = 0; k < kCount; ++k) {
+            const size_t at = static_cast<size_t>(b * kCount + k);
+            const f64 seen = std::max(ground[at], water[at]);
+            skyline[b] = std::max(skyline[b], rise(seen - elevation - 8.0, kDistances[k], radius));
+            if (infront && water[at] > ground[at]) shore = 0.03;
+        }
+    }
+    f64 landmark = -1.0, sides = 0.0;
+    for (const int b : {0, 1, 2, kBearings - 2, kBearings - 1}) landmark = std::max(landmark, skyline[b]);
+    f64 sorted[kBearings];
+    std::copy(skyline, skyline + kBearings, sorted);
+    std::sort(sorted, sorted + kBearings);
+    const f64 usual = sorted[kBearings / 2];
+    for (int b = 0; b < kBearings; ++b) sides += std::clamp(skyline[b], 0.0, 0.1) / kBearings;
+    // Best is something that stands clearly above the rest of the horizon, between 7 and 14 degrees up, with hills
+    // elsewhere. Higher than that fills the screen, and a ring of walls hides everything behind it.
+    f64 score = std::clamp(landmark, 0.0, 0.24) - std::max(0.0, landmark - 0.24);
+    score += 0.8 * std::clamp(landmark - usual, 0.0, 0.18) + sides + shore;
+    score -= std::max(0.0, sorted[kBearings / 4] - 0.12);
+    return score;
+}
+
+struct Spot {
+    f64 score = 0.0;
+    dvec3 direction{0.0};
+    f64 elevation = 0.0;
+};
+
+// Suitable places for the first site, the best view first.
+std::vector<Spot> viewSpots(const PlanetSurface& surface, const SiteRequest& want) {
+    Random random(surface.desc().seed.child("view", 0));
+    std::vector<Spot> seen;
+    for (int i = 0; i < kViewCandidates; ++i) {
+        const dvec3 direction = unit(inUnitBall(random));
+        if (std::fabs(direction.y) > 0.75) continue;
+        const f64 score = glance(surface, want, direction);
+        if (score > 0.04) seen.push_back({score, direction, 0.0});
+    }
+    const auto better = [](const Spot& a, const Spot& b) { return a.score > b.score; };
+    std::stable_sort(seen.begin(), seen.end(), better);
+    std::vector<Spot> kept;
+    for (const Spot& spot : seen) {
+        if (kept.size() == kViewKept) break;
+        f64 elevation = 0.0;
+        if (!suits(surface, want, spot.direction, elevation)) continue;
+        kept.push_back({viewScore(surface, spot.direction, elevation), spot.direction, elevation});
+    }
+    std::stable_sort(kept.begin(), kept.end(), better);
+    return kept;
+}
+
 } // namespace
 
 Result<std::vector<PlacedSite>> placeSites(const PlanetSurface& surface, std::span<const SiteRequest> requests) {
@@ -68,9 +185,18 @@ Result<std::vector<PlacedSite>> placeSites(const PlanetSurface& surface, std::sp
     const Seed seed = surface.desc().seed.child("site");
     std::string missing = requests[0].id;
 
-    for (int area = 0; area < kLandingAreas; ++area) {
+    const std::vector<Spot> views = requests[0].view ? viewSpots(surface, requests[0]) : std::vector<Spot>{};
+    const int viewAreas = static_cast<int>(views.size());
+
+    // Landing areas with a view first, then any suitable one.
+    for (int attempt = 0; attempt < viewAreas + kLandingAreas; ++attempt) {
         std::vector<PlacedSite> placed;
-        for (const SiteRequest& want : requests) {
+        const int area = attempt - (attempt < viewAreas ? 0 : viewAreas);
+        if (attempt < viewAreas) {
+            const Spot& spot = views[static_cast<size_t>(attempt)];
+            placed.push_back({requests[0].id, spot.direction, spot.elevation, 0.0, requests[0].padRadius});
+        }
+        for (const SiteRequest& want : requests.subspan(placed.size())) {
             EXO_ASSERT(want.padRadius > 0.0);
             Random random(seed.child(want.id.c_str(), static_cast<u64>(area)));
             bool found = false;

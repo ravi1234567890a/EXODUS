@@ -7,6 +7,8 @@
 
 #include <doctest.h>
 
+#include <optional>
+
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -115,7 +117,8 @@ TEST_CASE("gameplay: the first planet can be finished with the sites in any orde
         REQUIRE(rules.choose("records_bid", "cutters"));
         CHECK_FALSE(rules.choose("records_bid", "haulers"));
         CHECK(state.debt == 30000);
-        CHECK(rules.standing("cutters") == Standing::Neutral);
+        CHECK(rules.standing("cutters") == Standing::Trusted); // the first friend
+        CHECK(rules.standing("haulers") == Standing::Distrusted);
         ++orders;
     } while (std::next_permutation(sites.begin(), sites.end()));
     CHECK(orders == 6);
@@ -233,6 +236,7 @@ TEST_CASE("gameplay: a save brings everything back") {
     state.ship.throttle = 0.5;
     state.ship.gearDown = true;
     state.ship.assist = false;
+    state.bike = {true, {5.0, -2e6, 0.25}, {0.0, 0.0, 1.0}};
     state.ship.placed = true;
     state.ship.hull = 0.25;
     state.player = {true, {4, 5, 6}, 0.1, -0.2};
@@ -243,6 +247,9 @@ TEST_CASE("gameplay: a save brings everything back") {
     auto back = readSave(text);
     REQUIRE_MESSAGE(back.ok(), (back.ok() ? "" : back.error()));
     CHECK(writeSave(*back) == text);
+    CHECK(back->bike.placed);
+    CHECK(back->bike.position == state.bike.position);
+    CHECK(back->bike.facing == state.bike.facing);
     CHECK(back->planetSeed == std::numeric_limits<u64>::max());
     CHECK(back->discoveries.at("ferrite").customName == "50% # [odd] = name, ok");
     CHECK(back->ship.position == state.ship.position);
@@ -336,4 +343,45 @@ TEST_CASE("gameplay: a destroyed ship costs the cargo and never reloads as a wre
     state.heat.level = 5;
     rules.resume();
     CHECK(state.heat.level == 3);
+}
+
+TEST_CASE("gameplay: how a faction treats the player follows their standing") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    const auto offer = [&](const std::string& id, bool atShip) -> std::optional<Offer> {
+        for (const Offer& o : rules.services(atShip))
+            if (o.id == id) return o;
+        return std::nullopt;
+    };
+    state.cargo["ferrite"] = 40;
+    CHECK_FALSE(offer("haulers_sell_ferrite", false)); // only at the ship
+    CHECK_FALSE(offer("cutters_favor", true)->refusal.empty()); // no quartz yet
+    CHECK(rules.hunter().empty());
+    REQUIRE(rules.buy("haulers_sell_ferrite", true));
+    CHECK(state.credits == 400);
+    CHECK(state.cargo["ferrite"] == 30);
+
+    state.standing["haulers"] = 30; // trusted: a better price
+    REQUIRE(rules.buy("haulers_sell_ferrite", true));
+    CHECK(state.credits == 900);
+
+    state.standing["haulers"] = -30; // distrusted: no trade, but a favour mends it
+    CHECK_FALSE(rules.buy("haulers_sell_ferrite", true));
+    REQUIRE(rules.buy("haulers_favor", true));
+    CHECK(rules.standing("haulers") == Standing::Neutral);
+    CHECK_FALSE(offer("haulers_favor", true));
+
+    state.standing["cutters"] = -70;
+    CHECK(rules.hunter() == "cutters");
+
+    // Losing Heat for money, only while wanted and only from Cutters who will deal.
+    CHECK_FALSE(offer("cutters_scrub", false));
+    rules.alarm(2);
+    state.credits = 2000;
+    CHECK_FALSE(rules.buy("cutters_scrub", false));
+    state.standing["cutters"] = 0;
+    REQUIRE(rules.buy("cutters_scrub", false));
+    CHECK(state.heat.level == 0);
+    CHECK(state.credits == 500);
 }

@@ -154,6 +154,9 @@ std::string writeSave(const GameState& s) {
     c.set("ship.landed", s.ship.landed ? "1" : "0");
     c.set("ship.hull", std::format("{}", s.ship.hull));
     c.set("ship.fuel", std::format("{}", s.ship.fuel));
+    c.set("bike.placed", s.bike.placed ? "1" : "0");
+    c.set("bike.position", vector3(s.bike.position));
+    c.set("bike.facing", vector3(s.bike.facing));
     c.set("story.flags", join(s.flags));
     c.set("story.used", join(s.used));
     c.set("story.completed", join(s.completed));
@@ -216,6 +219,9 @@ Result<GameState> readSave(std::string_view text) {
     s.ship.hull = std::clamp(r.number("ship.hull", 1.0), 0.0, 1.0);
     if (s.ship.hull <= 0.0) s.ship = {}; // never reload as a wreck
     s.ship.fuel = std::clamp(r.number("ship.fuel", 1.0), 0.0, 1.0);
+    s.bike.position = r.point("bike.position");
+    s.bike.facing = r.point("bike.facing");
+    s.bike.placed = r.text("bike.placed") == "1" && glm::length(s.bike.position) > 1.0;
     s.flags = r.names("story.flags");
     s.used = r.names("story.used");
     s.completed = r.names("story.completed");

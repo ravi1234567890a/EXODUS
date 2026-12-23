@@ -5,6 +5,8 @@
 #include "brdf.glsl"
 #include "atmosphere.glsl"
 
+const vec3 kBounceAlbedo = vec3(0.24, 0.20, 0.15);
+
 // Tent filter over 5x5 texels in nine bilinear comparisons (Castano, "Shadow Mapping Summary", 2013).
 float filterShadow(uint atlas, vec2 uv, float depth) {
     vec2 size = vec2(textureSize(sampler2D(gTextures[atlas], gSamplers[SAMPLER_NEAREST_CLAMP]), 0));
@@ -99,7 +101,19 @@ vec4 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
         // Without air, the stand-in for sky light fades through twilight (the sun 12 degrees below the horizon).
         ambient *= smoothstep(-0.21, 0.1, sunAboveHorizon(frame, position));
     }
-    vec3 around = shadeAmbient(s, v, ambient);
+    vec3 diffuseAround = ambient, mirrored = ambient;
+    if (frame.planetRadius > 0.0) {
+        // The sky is above and the lit ground below. Level ground sees only sky, so it is lit as before; walls, hulls
+        // and the undersides of things also get the sunlight the ground sends back up, and metal has a horizon to
+        // reflect. The ground's colour is a stand-in for whatever is really below.
+        vec3 up = normalize(position - frame.planetCenter);
+        vec3 ground = kBounceAlbedo * (ambient + sunlight * max(dot(up, frame.sunDirection), 0.0) *
+                                                     sunOverHorizon(frame, position) / PI);
+        diffuseAround = mix(ground, ambient, 0.5 + 0.5 * dot(s.normal, up));
+        float horizon = smoothstep(-0.25, 0.25, dot(reflect(-v, s.normal), up));
+        mirrored = mix(mix(ground, ambient, horizon), diffuseAround, s.roughness);
+    }
+    vec3 around = shadeAmbient(s, v, diffuseAround, mirrored);
     vec3 total = shadeDirect(s, v, frame.sunDirection, sunlight * sun) + around + s.emissive;
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
     return vec4(total, clamp(dot(around, luma) / max(dot(total, luma), 1e-6), 0.0, 1.0));
