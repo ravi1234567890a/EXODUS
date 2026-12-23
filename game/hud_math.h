@@ -1,6 +1,6 @@
 #pragma once
 // Where a place in the world shows on the screen, for the in-game display's markers. No window or drawing code.
-#include "core/math.h"
+#include "core/types.h"
 
 #include <algorithm>
 #include <cmath>

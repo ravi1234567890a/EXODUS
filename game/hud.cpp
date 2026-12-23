@@ -53,7 +53,10 @@ struct Pen {
     }
 };
 
+f64 whole(f64 v) { return std::round(v) + 0.0; } // never "-0"
+
 std::string distanceText(f64 metres) {
+    metres = std::max(0.0, whole(metres));
     return metres < 1000.0 ? std::format("{:.0f} m", metres) : std::format("{:.1f} km", metres / 1000.0);
 }
 
@@ -91,7 +94,8 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     m_modeAge += delta;
     if (ship.onFoot != m_wasOnFoot) m_wasOnFoot = ship.onFoot, m_modeAge = 0;
 
-    // Markers first, so that the readouts lie over them.
+    // Markers first, so that the readouts lie over them. Labels that would cover each other move down.
+    std::vector<ImVec2> placed;
     for (const HudMarker& m : data.markers) {
         const ScreenPoint p = placeMarker(m.position, camera.position, camera.orientation, camera.verticalFov,
                                           screen.x, screen.y, 70 * s);
@@ -103,8 +107,14 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             pen.list.AddPolyline(diamond, 4, colour, 2.5f * s, ImDrawFlags_Closed);
         else
             pen.list.AddConvexPolyFilled(diamond, 4, colour);
-        pen.write({at.x, at.y + 12 * s}, m.name, 19, colour, true, 0.5f);
-        pen.write({at.x, at.y + 31 * s}, distanceText(m.distance), 18, kWhite, false, 0.5f);
+        ImVec2 label(at.x, at.y + 12 * s);
+        const auto covers = [&](const ImVec2& o) {
+            return std::abs(o.x - label.x) < 110 * s && std::abs(o.y - label.y) < 42 * s;
+        };
+        while (std::any_of(placed.begin(), placed.end(), covers)) label.y += 14 * s;
+        placed.push_back(label);
+        pen.write(label, m.name, 19, colour, true, 0.5f);
+        pen.write({label.x, label.y + 19 * s}, distanceText(m.distance), 18, kWhite, false, 0.5f);
     }
 
     if (ship.onFoot && !ship.freeCamera) {
@@ -193,10 +203,10 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     } else if (!ship.onFoot) {
         const float top = screen.y - margin - 190 * s;
         pen.panel({margin, top - 10 * s}, {margin + 330 * s, screen.y - margin}, kShip);
-        pen.write({left, top}, std::format("{:.0f}", ship.speed), 52, kWhite, true);
+        pen.write({left, top}, std::format("{:.0f}", whole(ship.speed)), 52, kWhite, true);
         pen.write({left + 130 * s, top + 26 * s}, "m/s", 19, kDim);
         pen.write({left + 180 * s, top + 4 * s}, std::format("height {}", distanceText(ship.clearance)), 20, kWhite);
-        pen.write({left + 180 * s, top + 28 * s}, std::format("climb {:+.0f}", ship.climb), 20, kDim);
+        pen.write({left + 180 * s, top + 28 * s}, std::format("climb {:+.0f}", whole(ship.climb)), 20, kDim);
         const auto gauge = [&](float at, const char* name, f64 share, ImU32 colour) {
             pen.write({left, at}, name, 18, kDim);
             pen.bar({left + 80 * s, at + 8 * s}, 210 * s, 7 * s, share, colour);
