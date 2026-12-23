@@ -37,6 +37,17 @@ jobs:
           path: build/${{ matrix.preset }}/captures
           if-no-files-found: ignore
 
+  asset-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the Python asset tools
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -r tools/assets/requirements.txt
+          /tmp/venv/bin/python -m unittest discover -s tools/assets -v
+
   windows:
     runs-on: windows-2022
     timeout-minutes: 45
