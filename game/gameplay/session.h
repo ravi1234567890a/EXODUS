@@ -6,6 +6,7 @@
 #include "gameplay/save.h"
 
 #include <deque>
+#include <optional>
 
 namespace exo::gameplay {
 
@@ -28,12 +29,19 @@ public:
     static constexpr f64 kReach = 8.0;         // metres from the eyes to collect
     static constexpr f64 kLandedHeight = 5.0;  // eyes this close to the ground count as having landed
     static constexpr size_t kMessages = 6;
+    static constexpr f64 kAimCosine = 0.95;    // about 18 degrees either side of the middle of the view
 
     // `content` and `surface` must outlive the session. Starts a new game.
     Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
 
     void newGame();
-    void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds);
+    // `creature` is the animal nearest the middle of the view, if the world has one there.
+    void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
+                const std::optional<ScanTarget>& creature = std::nullopt);
+    // How far away a creature can be worth looking for.
+    [[nodiscard]] f64 creatureRange() const;
+    // The animal the scanner points at. While there is one, no mineral is targeted.
+    [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
 
@@ -66,6 +74,7 @@ private:
     std::vector<Deposit> m_nearby;
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
+    std::optional<ScanTarget> m_creature;
     dvec3 m_scannedAround{0.0};
     size_t m_target = ~size_t{0};
     f64 m_targetDistance = 0.0;

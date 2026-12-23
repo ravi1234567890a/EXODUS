@@ -5,7 +5,6 @@
 
 namespace exo::gameplay {
 namespace {
-constexpr f64 kAimCosine = 0.95;    // about 18 degrees either side of the middle of the view
 constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for deposits again
 constexpr f64 kRefreshHeight = 600.0;
 constexpr f64 kMarkerHeight = 0.5;
@@ -22,6 +21,7 @@ void Session::newGame() {
     m_nearby.clear();
     m_points.clear();
     m_messages.clear();
+    m_creature.reset();
     m_scannedAround = dvec3(0.0);
     m_target = kNone;
     m_progress = 0.0;
@@ -35,7 +35,8 @@ void Session::shipEvent(ShipEvent event) {
     report();
 }
 
-void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds) {
+void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
+                     const std::optional<ScanTarget>& creature) {
     m_rules.advance(seconds);
     m_state.player = {true, view.position, view.yaw, view.pitch};
     refreshNearby(view.position);
@@ -46,9 +47,21 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_rules.shipEvent(ShipEvent::Landed);
 
     findTarget(view);
+    // An animal in front of a rock is what the player means.
+    m_creature.reset();
+    if (creature) {
+        const auto found = m_content.scannables.find(creature->scannable);
+        if (found != m_content.scannables.end() && creature->distance <= m_rules.scanRange(found->second) &&
+            (!target() || creature->distance < m_targetDistance)) {
+            m_creature = creature;
+            m_target = kNone;
+        }
+    }
     m_progress = 0.0;
     const Deposit* aimed = target();
-    if (aimed && buttons.scan) {
+    if (m_creature && buttons.scan) {
+        m_progress = m_rules.scan(*m_creature, seconds);
+    } else if (aimed && buttons.scan) {
         m_progress = m_rules.scan({aimed->scannable, aimed->id, m_targetDistance, aimed->direction}, seconds);
     } else {
         m_rules.stopScan();
@@ -93,6 +106,13 @@ void Session::findTarget(const PlayerView& view) {
     }
 }
 
+f64 Session::creatureRange() const {
+    f64 range = 0.0;
+    for (const auto& [id, s] : m_content.scannables)
+        if (s.kind == "creature") range = std::max(range, m_rules.scanRange(s));
+    return range;
+}
+
 const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }
 
 bool Session::canCollect() const {
@@ -108,7 +128,12 @@ std::string Session::firstCraftable() const {
 
 std::string Session::prompt() const {
     std::string out;
-    if (const Deposit* d = target()) {
+    if (m_creature) {
+        const bool known = m_state.discoveries.contains(m_creature->scannable);
+        const std::string name = known ? m_rules.nameOf(m_creature->scannable) : "Unknown creature";
+        out = std::format("{}, {:.0f} m", name, m_creature->distance);
+        if (!m_state.scanned.contains(m_creature->instance)) out += "   hold [F] to scan";
+    } else if (const Deposit* d = target()) {
         const bool known = m_state.discoveries.contains(d->scannable);
         const std::string name = known ? m_rules.nameOf(d->scannable) : "Unknown mineral";
         out = std::format("{}, {:.0f} m", name, m_targetDistance);
@@ -186,6 +211,7 @@ Result<PlayerView> Session::load() {
     m_nearby.clear();
     m_points.clear();
     m_messages.clear();
+    m_creature.reset();
     m_scannedAround = dvec3(0.0);
     m_target = kNone;
     post(backup ? "The save was damaged; loaded the one before it" : "Game loaded");

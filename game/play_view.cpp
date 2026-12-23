@@ -1,5 +1,6 @@
 #include "play_view.h"
 
+#include <cmath>
 #include <imgui.h>
 
 namespace exo::game {
@@ -30,8 +31,14 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
 
 void PlayView::update(const Input& input, f64 delta) {
     const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(), m_planet.yaw(), m_planet.pitch()};
+    std::optional<gameplay::ScanTarget> creature;
+    const ecosystem::Ecosystem& animals = m_planet.creatures().ecosystem();
+    ecosystem::Sighting seen;
+    if (animals.spot(view.position, view.forward, m_session->creatureRange(),
+                     std::acos(gameplay::Session::kAimCosine), seen))
+        creature = {animals.bestiary().species[seen.species].name, seen.instance, seen.distance, seen.direction};
     m_session->update(view, {input.down("foot.scan"), input.pressed("foot.collect"), input.pressed("foot.repair")},
-                      delta);
+                      delta, creature);
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
     if (input.pressed("foot.load") || std::exchange(m_load, false))
