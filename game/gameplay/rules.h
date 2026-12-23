@@ -49,6 +49,13 @@ struct Pursuit {
     f64 distanceFromLastSeen = 0.0; // metres
 };
 
+// A service as it stands for the player now.
+struct Offer {
+    std::string id;
+    std::string text;    // what it is and what it gives or costs
+    std::string refusal; // why it cannot be had now, or empty
+};
+
 class Rules {
 public:
     // Both must outlive the rules.
@@ -83,6 +90,12 @@ public:
 
     [[nodiscard]] Standing standing(const std::string& faction) const;
     bool choose(const std::string& choice, const std::string& option);
+    // What the factions offer from where the player is. `atShip`: on foot beside it.
+    [[nodiscard]] std::vector<Offer> services(bool atShip) const;
+    bool buy(const std::string& service, bool atShip);
+    // The first faction that is hunting the player, or empty.
+    [[nodiscard]] std::string hunter() const;
+    void ambushed(); // one of their hunters got to the player
 
     // Heat rises only when a witness sees the player or an alarm goes off.
     void alarm(i64 level);
@@ -96,6 +109,9 @@ public:
 
 private:
     void apply(const std::vector<Effect>& effects);
+    [[nodiscard]] std::vector<Effect> priced(const std::vector<Effect>& effects, const std::string& faction,
+                                             f64 sign) const;
+    [[nodiscard]] std::string refusal(const Service& s) const;
     void updateObjectives();
     [[nodiscard]] bool stateTaskMet(const Task& t) const;
     void setHeat(i64 level);
