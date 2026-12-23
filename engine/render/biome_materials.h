@@ -11,6 +11,8 @@ namespace exo::render {
 struct BiomeMaterialNames {
     std::string flat, steep;
     f32 slopeStart = 0, slopeEnd = 0;
+    // "color" and "steep_color": linear, shown where a material's texture is missing. Optional.
+    std::optional<vec3> flatColor, steepColor;
 };
 // One entry per name, in that order. A biome without a section, and a section without a biome, is an error.
 Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config,

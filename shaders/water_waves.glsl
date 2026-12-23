@@ -13,8 +13,8 @@ struct WaterSurfacePoint {
     vec3 normal; // planet axes
 };
 
-// `depth` is the water above the seabed; waves die out as it falls to 0. `spacing` is the distance between mesh
-// vertices (or a pixel's size): waves too short for it are faded out. 0 keeps all of them.
+// `depth` is the water above the bed as the waves feel it (WaterVertex::waveDepth); waves die out as it falls to 0.
+// `spacing` is the distance between mesh vertices (or a pixel's size): waves too short for it are faded out. 0 keeps all.
 WaterSurfacePoint waterWaves(WaterWavesBuffer set, vec3 wrapped, vec3 up, float depth, float spacing) {
     const vec3 e1 = normalize(cross(abs(up.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), up));
     const vec3 e2 = cross(up, e1);
@@ -40,8 +40,8 @@ WaterSurfacePoint waterWaves(WaterWavesBuffer set, vec3 wrapped, vec3 up, float 
     return WaterSurfacePoint(offset, normalize(cross(t1, t2)));
 }
 
-// One vertex of a water patch (terrain::WaterVertex). `morph` is terrain::morphFactor with elevation = sea level,
-// `spacing` the patch's vertex spacing. At morph 1 the vertex lies exactly on the parent's mesh, waves included.
+// One vertex of a water patch (terrain::WaterVertex). `morph` is terrain::morphFactor with elevation = WaterVertex::level,
+// `spacing` the patch's vertex spacing, `depth` and `parentDepths` the waveDepth fields. At morph 1 the vertex lies exactly on the parent's mesh, waves included.
 // Returns the position relative to the patch origin.
 WaterSurfacePoint waterVertex(WaterWavesBuffer set, vec3 wrappedOrigin, vec3 origin, vec3 position, vec3 morphOffset,
                               vec3 parentStep, float depth, vec2 parentDepths, float spacing, float morph) {

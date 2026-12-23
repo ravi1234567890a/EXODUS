@@ -18,7 +18,7 @@ constexpr u32 kMaxVertices = 6u << 20; // 192 MiB
 constexpr u32 kMaxIndices = 24u << 20; // 96 MiB
 constexpr u32 kMaxMeshes = 65536;
 constexpr u32 kViews = 1 + shader::SHADOW_CASCADES; // the camera, then the cascades
-constexpr u32 kCounters = 2 * kViews;               // per view: meshes, terrain patches
+constexpr u32 kCounters = 3 * kViews;               // per view: meshes, terrain patches, foliage
 constexpr f32 kMissingTextureTint = 0.35f;
 } // namespace
 
@@ -86,6 +86,18 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     shadow.depthClamp = true;
     shadow.depthBiasSlope = -1.5f;
     r->m_meshShadow = take(device.createGraphicsPipeline(shadow));
+    gpu::GraphicsPipelineDesc foliage = mesh;
+    foliage.name = "foliage";
+    foliage.fragmentShader = "mesh_foliage.frag";
+    foliage.wireframe = false;
+    foliage.cull = gpu::Cull::None;
+    r->m_foliage = take(device.createGraphicsPipeline(foliage));
+    gpu::GraphicsPipelineDesc foliageShadow = shadow;
+    foliageShadow.name = "foliage shadow";
+    foliageShadow.vertexShader = "mesh_shadow_foliage.vert";
+    foliageShadow.fragmentShader = "mesh_shadow_foliage.frag";
+    foliageShadow.cull = gpu::Cull::None;
+    r->m_foliageShadow = take(device.createGraphicsPipeline(foliageShadow));
     shadow.name = "terrain shadow";
     shadow.vertexShader = "terrain_shadow.vert";
     r->m_terrainShadow = take(device.createGraphicsPipeline(shadow));
@@ -118,9 +130,10 @@ MaterialHandle Renderer::addMaterial(const MaterialDef& def, const MaterialTextu
     EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
     return m_materials.insert({def, textures});
 }
-MaterialHandle Renderer::addStreamedMaterial(const MaterialDef& def) {
+MaterialHandle Renderer::addStreamedMaterial(const MaterialDef& def, const std::optional<vec3>& fallbackColor) {
     EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
     MaterialRecord record{def, {}, true};
+    record.fallbackColor = fallbackColor;
     const std::string* paths[] = {&def.baseColorTexture, &def.normalTexture, &def.ormTexture, &def.heightTexture};
     for (int i = 0; i < 4; ++i)
         if (!paths[i]->empty()) record.streamed[i] = m_textures->acquire(*paths[i]);
@@ -155,10 +168,13 @@ void Renderer::uploadMaterials() {
         m.normalTexture = index(1);
         m.ormTexture = index(2);
         m.heightTexture = index(3);
-        if (r.streamed[0] && m.baseColorTexture == gpu::kNoTexture) m.baseColor *= kMissingTextureTint;
+        if (r.streamed[0] && m.baseColorTexture == gpu::kNoTexture)
+            m.baseColor = r.fallbackColor ? *r.fallbackColor : m.baseColor * kMissingTextureTint;
         m.uvScale = 1.0f / r.def.tileMetres;
         m.terrainScale = terrainRepeatsPerMetre(r.def.tileMetres);
         m.heightMetres = r.def.heightMetres;
+        m.alphaCutoff = r.def.alphaCutoff;
+        m.twoSided = r.def.twoSided ? 1u : 0u;
         m_device.upload<shader::Material>(m_materialBuffer, u64{h.index} * sizeof(m), std::span(&m, 1));
     });
 }
@@ -204,11 +220,11 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     // The culling result written two frames ago by this slot has reached the CPU by now.
     if (const auto h = m_countReadback[m_device.frameSlot()]; h) {
         const u32* counts = static_cast<const u32*>(m_device.get(h).mapped);
-        m_stats.drawnInstances = counts[0];
+        m_stats.drawnInstances = counts[0] + counts[2];
         m_stats.drawnTerrainPatches = counts[1];
         m_stats.drawnTerrainTriangles = u64{counts[1]} * m_terrain->trianglesPerPatch();
         m_stats.shadowDraws = 0;
-        for (u32 i = 2; i < kCounters; ++i) m_stats.shadowDraws += counts[i];
+        for (u32 i = 3; i < kCounters; ++i) m_stats.shadowDraws += counts[i];
     }
 
     const u64 materials = m_device.get(m_materialBuffer).address;
@@ -223,8 +239,13 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     const u64 instanceAddress = m_instances.address();
     u32 count = 0;
     m_stats.submittedTriangles = 0;
-    for (const MeshInstance& i : scene.instances) {
-        if (!m_meshes->alive(i.mesh) || !m_materials.get(i.material)) continue;
+    u32 opaqueCount = 0; // the first instances; cut-out and two-sided ones follow
+    for (const bool foliage : {false, true}) {
+      if (foliage) opaqueCount = count;
+      for (const MeshInstance& i : scene.instances) {
+        const MaterialRecord* material = m_materials.get(i.material);
+        if (!m_meshes->alive(i.mesh) || !material) continue;
+        if (foliage != (material->def.twoSided || material->def.alphaCutoff > 0.0f)) continue;
         const vec3 p(i.position - scene.camera.position);
         const mat3 m = glm::mat3_cast(i.orientation);
         shader::Instance g{};
@@ -238,6 +259,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         g.maxScale = std::max({std::abs(i.scale.x), std::abs(i.scale.y), std::abs(i.scale.z)});
         std::memcpy(gpuInstances + count++, &g, sizeof(g));
         m_stats.submittedTriangles += m_meshes->triangles(i.mesh);
+    }
     }
     m_stats.instances = count;
 
@@ -342,15 +364,23 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         f.cascades[0].texelMetres, f.cascades[1].texelMetres, f.cascades[2].texelMetres, f.cascades[3].texelMetres};
 
     // Draws what culling left of one view.
-    const auto drawMeshes = [=, this](PassContext& c, u32 view, gpu::PipelineHandle pipeline) {
+    const u32 foliageCount = count - opaqueCount;
+    const auto drawMeshes = [=, this](PassContext& c, u32 view, gpu::PipelineHandle pipeline,
+                                      gpu::PipelineHandle foliage) {
         if (count == 0) return;
-        c.cmd.bind(pipeline);
-        c.cmd.push(shader::ScenePush{frameAddress, m_device.get(m_meshes->vertexBuffer()).address, meshTable, materials,
-                                     instanceAddress, view - 1});
         c.cmd.bindIndexBuffer(m_meshes->indexBuffer());
-        c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCounts), count,
-                                       u64{view} * perView * sizeof(shader::DrawCommand), 2 * view * sizeof(u32));
-        ++m_stats.drawCalls;
+        const auto draw = [&](gpu::PipelineHandle p, u32 first, u32 instances, u32 counter) {
+            if (instances == 0) return;
+            c.cmd.bind(p);
+            c.cmd.push(shader::ScenePush{frameAddress, m_device.get(m_meshes->vertexBuffer()).address, meshTable,
+                                         materials, instanceAddress, view - 1});
+            c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCounts), instances,
+                                           (u64{view} * perView + first) * sizeof(shader::DrawCommand),
+                                           (3 * view + counter) * sizeof(u32));
+            ++m_stats.drawCalls;
+        };
+        draw(pipeline, 0, opaqueCount, 0);
+        draw(foliage, opaqueCount, foliageCount, 2);
     };
     const auto drawTerrain = [=, this](PassContext& c, u32 view, gpu::PipelineHandle pipeline) {
         if (terrain.count == 0) return;
@@ -359,7 +389,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         c.cmd.bindIndexBuffer(terrain.indices);
         c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCounts), terrain.count,
                                        (u64{view} * perView + capacity) * sizeof(shader::DrawCommand),
-                                       (2 * view + 1) * sizeof(u32));
+                                       (3 * view + 1) * sizeof(u32));
         ++m_stats.drawCalls;
     };
     m_stats.drawCalls = 0;
@@ -383,14 +413,18 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
                 const u32 enabled = settings.gpuCulling ? 1u : 0u;
                 const f32 smallest = view == 0 ? 0.0f : cascadeTexel[view - 1]; // thinner than its shadow's texels
                 const u64 commands = c.address(draws) + u64{view} * perView * sizeof(shader::DrawCommand);
-                const u64 counts = c.address(drawCounts) + 2 * view * sizeof(u32);
+                const u64 counts = c.address(drawCounts) + 3 * view * sizeof(u32);
                 const u32 patches = view == 0 ? terrain.visible : terrain.count;
-                c.cmd.push(
-                    shader::CullPush{planes, meshTable, instanceAddress, commands, counts, count, enabled, smallest});
-                c.cmd.dispatch((count + 63) / 64);
+                c.cmd.push(shader::CullPush{planes, meshTable, instanceAddress, commands, counts, opaqueCount, enabled,
+                                            smallest, 0});
+                c.cmd.dispatch((opaqueCount + 63) / 64);
+                c.cmd.push(shader::CullPush{planes, meshTable, instanceAddress,
+                                            commands + opaqueCount * sizeof(shader::DrawCommand),
+                                            counts + 2 * sizeof(u32), foliageCount, enabled, smallest, opaqueCount});
+                c.cmd.dispatch((foliageCount + 63) / 64);
                 c.cmd.push(shader::CullPush{planes, terrain.meshes, terrain.instances,
                                             commands + capacity * sizeof(shader::DrawCommand), counts + sizeof(u32),
-                                            patches, enabled, smallest});
+                                            patches, enabled, smallest, 0});
                 c.cmd.dispatch((patches + 63) / 64);
             }
         });
@@ -407,7 +441,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
             [=, this](PassContext& c) {
                 for (u32 i = 0; i < shader::SHADOW_CASCADES; ++i) {
                     c.cmd.setViewport(ivec2(i & 1, i >> 1) * static_cast<i32>(cascadeTexels), uvec2(cascadeTexels));
-                    drawMeshes(c, i + 1, m_meshShadow);
+                    drawMeshes(c, i + 1, m_meshShadow, m_foliageShadow);
                     drawTerrain(c, i + 1, m_terrainShadow);
                 }
             });
@@ -452,7 +486,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         [=, this](PassContext& c) {
             // The atlas is a graph resource, so its index is known only now; nothing on the GPU has read this yet.
             if (shadows) frame->shadowAtlas = c.sampled(shadowAtlas);
-            drawMeshes(c, 0, settings.wireframe ? m_meshWire : m_mesh);
+            drawMeshes(c, 0, settings.wireframe ? m_meshWire : m_mesh,
+                       settings.wireframe ? m_meshWire : m_foliage);
             drawTerrain(c, 0, settings.wireframe ? m_terrainWire : m_terrainPipeline);
         });
 

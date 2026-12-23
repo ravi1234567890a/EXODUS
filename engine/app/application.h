@@ -76,6 +76,7 @@ private:
     std::vector<f64> m_gpuTotals;
     f64 m_workerMs = 0;
     bool m_started = false, m_exit = false, m_showOverlay = true;
+    bool m_startFailed = false;
 };
 
 } // namespace exo

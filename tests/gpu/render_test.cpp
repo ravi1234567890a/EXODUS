@@ -373,32 +373,33 @@ TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air f
 }
 
 namespace {
-// Sea everywhere, over a bed at one depth.
+// Water everywhere at one level, over a bed at one depth: the sea at level 0, else a lake.
 class FlatSea final : public PlanetSurface {
 public:
-    explicit FlatSea(f64 depth) : m_depth(depth) {
+    explicit FlatSea(f64 depth, f64 level = 0.0) : m_depth(depth), m_level(level) {
         m_desc.radius = 1.5e6;
         m_desc.hasOcean = true;
-        m_desc.minElevation = m_desc.maxElevation = -depth;
+        m_desc.minElevation = m_desc.maxElevation = level - depth;
     }
     const PlanetDesc& desc() const override { return m_desc; }
-    f64 elevation(const dvec3&, f64) const override { return -m_depth; }
+    f64 elevation(const dvec3&, f64) const override { return m_level - m_depth; }
     SurfaceSample sample(const dvec3&, f64) const override {
         SurfaceSample s;
-        s.elevation = -m_depth;
+        s.elevation = m_level - m_depth;
+        s.waterElevation = m_level;
         return s;
     }
 
 private:
-    f64 m_depth;
+    f64 m_depth, m_level;
     PlanetDesc m_desc;
 };
 } // namespace
 
 TEST_CASE("water: the bed shows through shallows, deep water is dark blue, and it mirrors the sky at a grazing angle") {
-    const auto picture = [](f64 depth, const dvec3& direction) {
+    const auto picture = [](f64 depth, const dvec3& direction, f64 level = 0.0) {
         RenderFixture f;
-        const FlatSea surface(depth);
+        const FlatSea surface(depth, level);
         MeshHandle bed;
         MaterialHandle white;
         f.frame([&] {
@@ -409,7 +410,7 @@ TEST_CASE("water: the bed shows through shallows, deep water is dark blue, and i
         f.scene.sunDirection = glm::normalize(vec3(-0.5f, 0.8f, 0.3f));
         lookAt(f.scene.camera, {0, 6, 0}, direction, {0, 0, -1});
         if (std::abs(direction.z) > 0.5) lookAt(f.scene.camera, {0, 6, 0}, direction, {0, 1, 0});
-        const dvec3 center(0.0, -surface.desc().radius, 0.0);
+        const dvec3 center(0.0, -(surface.desc().radius + level), 0.0); // the camera is 6 m above the water
         f.scene.water.center = center;
         f.scene.water.waves = terrain::waterWaves(3.0, 9.81);
         test::WaterStand sea(f, surface);
@@ -424,8 +425,69 @@ TEST_CASE("water: the bed shows through shallows, deep water is dark blue, and i
     const vec3 shallow = picture(0.5, {0, -1, 0});
     const vec3 deep = picture(30.0, {0, -1, 0});
     const vec3 grazing = picture(30.0, {0.0, -0.08, -1.0});
-    CHECK(shallow.y > deep.y + 0.2f); // the white bed
+    const vec3 lake = picture(0.5, {0, -1, 0}, 800.0); // drawn, with its bed, high above the sea
+    CHECK(lake.y > deep.y + 0.2f);
+    CHECK(shallow.y > deep.y + 0.2f);     // the white bed
     CHECK(shallow.y > shallow.x + 0.02f); // red goes first
     CHECK(deep.z > deep.x * 1.3f);
     CHECK(glm::dot(grazing, vec3(1.0f)) > glm::dot(deep, vec3(1.0f)) + 0.2f);
+}
+
+TEST_CASE("foliage: two-sided and cut-out materials draw and cast shadows as they should") {
+    RenderFixture f;
+    MeshHandle card, ground;
+    MaterialHandle oneSided, twoSided, cutAway, kept, floor;
+    f.frame([&] {
+        // A square facing +y, seen from above and lit from above.
+        MeshData quad;
+        const u32 up = packOctahedral({0, 1, 0}), tangent = packTangent({1, 0, 0}, false);
+        for (const vec2 c : {vec2(-1, -1), vec2(-1, 1), vec2(1, 1), vec2(1, -1)})
+            quad.vertices.push_back({vec3(c.x, 0, c.y), up, c, tangent, 0xFFFFFFFFu});
+        quad.indices = {0, 1, 2, 0, 2, 3};
+        card = *f.renderer->meshes().add(quad);
+        ground = *f.renderer->meshes().add(makeBox({15.0f, 0.5f, 15.0f}));
+        floor = f.renderer->addMaterial({.baseColor = vec3(0.8f)});
+        oneSided = f.renderer->addMaterial({.baseColor = vec3(0.8f)});
+        twoSided = f.renderer->addMaterial({.baseColor = vec3(0.8f), .twoSided = true});
+        MaterialTextures clear, solid;
+        clear.baseColor = f.solid(255, 255, 255, Format::RGBA8Unorm, 0);
+        solid.baseColor = f.solid(255, 255, 255);
+        cutAway = f.renderer->addMaterial({.alphaCutoff = 0.5f}, clear);
+        kept = f.renderer->addMaterial({.alphaCutoff = 0.5f}, solid);
+    });
+    f.scene.sunDirection = glm::normalize(vec3(1, 1, 0));
+    f.renderer->settings.debugView = DebugView::SunVisibility;
+    f.renderer->settings.shadows.distance = 100.0f;
+    lookAt(f.scene.camera, {0, 20, 0.01}, {0, -1, 0}, {0, 0, -1});
+
+    // The card 4 m above the ground throws its shadow 4 m towards -x. It shows as dark ground there.
+    const auto shadowed = [&](MaterialHandle m, const dquat& turn) {
+        MeshInstance i{card, m, {0, 4, 0}};
+        i.orientation = quat(turn);
+        f.scene.instances = {{ground, floor, {0, -0.5, 0}}, i};
+        const Picture p = f.render(kSize);
+        const uvec2 at = pixelOf(f.scene.camera, {-4, 0, 0}, kSize);
+        return p.linear(at.x, at.y).x < 0.5f;
+    };
+    const dquat faceUp(1, 0, 0, 0), faceDown = glm::angleAxis(3.14159265358979, dvec3(1, 0, 0));
+    CHECK(shadowed(oneSided, faceUp));
+    CHECK_FALSE(shadowed(cutAway, faceUp));
+    CHECK(shadowed(kept, faceUp));
+    CHECK(shadowed(twoSided, faceDown)); // turned away from the sun, still in its way
+
+    // Seen directly: is the card there? Its base colour is darker than the floor's in the base colour view.
+    f.renderer->settings.debugView = DebugView::Normal;
+    const auto normalAtCard = [&](MaterialHandle m, const dquat& turn) {
+        MeshInstance i{card, m, {0, 4, 0}};
+        i.orientation = quat(turn);
+        f.scene.instances = {i};
+        const Picture p = f.render(kSize);
+        const uvec2 at = pixelOf(f.scene.camera, {0, 4, 0}, kSize);
+        return p.linear(at.x, at.y);
+    };
+    CHECK(normalAtCard(kept, faceUp).y > 0.9f);
+    CHECK(normalAtCard(cutAway, faceUp).y < 0.1f);      // nothing drawn
+    CHECK(normalAtCard(oneSided, faceDown).y < 0.1f);   // culled
+    CHECK(normalAtCard(twoSided, faceDown).y > 0.9f);   // its back, with the normal turned to the viewer
+    CHECK(normalAtCard(kept, faceDown).y < 0.1f);       // cut out but not two-sided
 }

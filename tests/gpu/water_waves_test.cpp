@@ -44,9 +44,9 @@ TEST_CASE("gpu: water vertices move as on the CPU") {
         v.position = c.position;
         v.morphOffset = c.morphOffset;
         v.parentStep = c.parentStep;
-        v.depth = c.depth;
-        v.parentDepths[0] = c.parentDepths.x;
-        v.parentDepths[1] = c.parentDepths.y;
+        v.waveDepth = c.depth;
+        v.parentWaveDepths[0] = c.parentDepths.x;
+        v.parentWaveDepths[1] = c.parentDepths.y;
         const auto cpu = terrain::waterVertexShape(c.waves, c.wrappedOrigin, c.origin, v, c.spacing, c.morph);
         worstOffset = std::max(worstOffset, glm::distance(out[i].offset, cpu.offset));
         worstNormal = std::max(worstNormal, glm::distance(out[i].normal, cpu.normal));

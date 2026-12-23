@@ -48,6 +48,8 @@ struct Material {
     uint heightTexture; // 0..1, for blending between terrain materials
     float heightMetres; // what 0..1 spans
     float terrainScale; // repeats per metre on terrain: 1 / tile size, rounded so that kTextureWrap is a multiple
+    float alphaCutoff;  // meshes: base colour alpha below this is cut out; 0 is opaque
+    uint twoSided;      // meshes: also lit and drawn from behind
 };
 
 struct Instance {
@@ -156,6 +158,7 @@ struct CullPush {
     uint instanceCount;
     uint cullingEnabled;
     float minRadius; // metres; smaller objects are dropped, e.g. those below a shadow texel
+    uint firstInstance; // the instances tested are this one and the `instanceCount` - 1 after it
 };
 
 struct TonemapPush {
