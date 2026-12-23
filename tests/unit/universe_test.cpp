@@ -161,3 +161,31 @@ TEST_CASE("universe: seed 7 gives the same bits with every compiler") {
     CHECK(sys.sunDirection(sys.home, 1.0e6) ==
           dvec3(-0x1.c0a77815951bdp-1, 0x1.5d9bf7dd83d55p-7, -0x1.ed3fb00f0ae96p-2));
 }
+
+TEST_CASE("universe: the moon seen from home is its orbit, turned with the ground") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    const u32 moon = sys.home + 1;
+    for (f64 t : {0.0, 4.0e4, 2.0e6}) {
+        const dvec3 seen = sys.seenFrom(sys.home, moon, t);
+        CHECK(glm::length(seen) == doctest::Approx(glm::length(orbitState(sys.bodies[moon].orbit, t).position)));
+        // The same turning that puts the sun in the sky: the angle between sun and moon survives it.
+        const dvec3 toMoon = glm::normalize(sys.state(moon, t).position - sys.state(sys.home, t).position);
+        const dvec3 toSun = glm::normalize(-sys.state(sys.home, t).position);
+        CHECK(glm::dot(glm::normalize(seen), sys.sunDirection(sys.home, t)) ==
+              doctest::Approx(glm::dot(toMoon, toSun)));
+    }
+}
+
+TEST_CASE("universe: the game can start on a mid-morning") {
+    for (u64 seed = 0; seed < 20; ++seed) {
+        CAPTURE(seed);
+        const StarSystem sys = generateSystem({seed}, homeDesc());
+        for (const dvec3 up : {dvec3(1, 0, 0), glm::normalize(dvec3(0.3, 0.55, -0.7))}) {
+            const f64 t = morningTime(sys, sys.home, up, 0.42);
+            const f64 height = std::asin(glm::dot(sys.sunDirection(sys.home, t), up));
+            CHECK(height > 0.38);
+            CHECK(height < 0.45);
+            CHECK(glm::dot(sys.sunDirection(sys.home, t + 600.0), up) > glm::dot(sys.sunDirection(sys.home, t), up));
+        }
+    }
+}

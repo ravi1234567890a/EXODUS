@@ -86,7 +86,7 @@ public:
             {"credits", Effect::Type::Credits},   {"give", Effect::Type::Give},   {"take", Effect::Type::Take},
             {"standing", Effect::Type::Standing}, {"flag", Effect::Type::Flag},   {"upgrade", Effect::Type::Upgrade},
             {"radio", Effect::Type::Radio},       {"offer", Effect::Type::Offer}, {"heat", Effect::Type::Heat},
-            {"debt", Effect::Type::Debt}};
+            {"debt", Effect::Type::Debt},         {"clear_heat", Effect::Type::ClearHeat}};
         std::vector<Effect> out;
         for (const std::string& part : split(text(key), ';')) {
             const auto words = split(part, ' ');
@@ -96,8 +96,8 @@ public:
                 continue;
             }
             Effect e{verb->second, {}, 1};
-            const bool amountOnly =
-                e.type == Effect::Type::Credits || e.type == Effect::Type::Heat || e.type == Effect::Type::Debt;
+            const bool amountOnly = e.type == Effect::Type::Credits || e.type == Effect::Type::Heat ||
+                                    e.type == Effect::Type::Debt || e.type == Effect::Type::ClearHeat;
             size_t next = 1;
             if (!amountOnly && next < words.size()) e.subject = words[next++];
             if (next < words.size() && !toInt(words[next++], e.amount)) fail("bad amount in '" + part + "'");
@@ -156,7 +156,8 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
             case Effect::Type::Flag: flags.insert(e.subject); break;
             case Effect::Type::Credits:
             case Effect::Type::Heat:
-            case Effect::Type::Debt: break;
+            case Effect::Type::Debt:
+            case Effect::Type::ClearHeat: break;
             }
         }
     };
@@ -180,6 +181,14 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
     }
     for (const auto& [id, choice] : c.choices)
         for (const auto& option : choice.options) effects(option.effects, "choice " + id);
+    for (const auto& [id, x] : c.services) {
+        need(c.factions.contains(x.faction), "service " + id, "faction " + x.faction);
+        effects(x.cost, "service " + id);
+        effects(x.effects, "service " + id);
+        for (const Effect& e : x.cost)
+            need(e.type == Effect::Type::Take || e.type == Effect::Type::Credits, "service " + id,
+                 "cost that is not 'take' or 'credits'");
+    }
     for (const auto& [id, s] : c.scannables)
         need(s.item.empty() || c.items.contains(s.item), "scannable " + id, "item " + s.item);
 
@@ -257,6 +266,13 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             t.wardenWake = s.number("warden_wake", t.wardenWake);
             t.wardenCatch = s.number("warden_catch", t.wardenCatch);
             t.wardenReturn = s.number("warden_return", t.wardenReturn);
+            t.airSight = s.number("air_sight", t.airSight);
+            t.airSpeed = s.number("air_speed", t.airSpeed);
+            t.hunterEvery = s.number("hunter_every", t.hunterEvery);
+            t.hunterDistance = s.number("hunter_distance", t.hunterDistance);
+            t.hunterSpeed = s.number("hunter_speed", t.hunterSpeed);
+            t.trustedBonus = s.number("trusted_bonus", t.trustedBonus);
+            t.familyBonus = s.number("family_bonus", t.familyBonus);
             if (t.depositCell < 1.0) s.fail("deposit_cell must be at least 1 metre");
             continue;
         }
@@ -312,12 +328,36 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.maxDistance = s.number("max_distance", x.maxDistance);
             x.minSpacing = s.number("min_spacing", x.minSpacing);
             x.padRadius = s.number("pad_radius", x.padRadius);
+            x.view = s.integer("view", 0) != 0;
             x.wardens = s.integer("wardens", 0);
             if (x.wardens < 0 || (x.wardens > 0 && x.model.empty())) s.fail("wardens need a model to stand by");
             if (!(x.padRadius > 0.0)) s.fail("pad_radius must be positive");
             c.sites.push_back(std::move(x));
         } else if (type == "recipe") {
             c.recipes[id] = {s.required("name"), s.effects("cost"), s.effects("effects")};
+        } else if (type == "service") {
+            static const std::map<std::string, int> kStanding = {
+                {"hunted", 0}, {"distrusted", 1}, {"neutral", 2}, {"trusted", 3}, {"family", 4}};
+            const auto standing = [&](const char* key, const char* fallback) {
+                const std::string word = s.text(key);
+                const auto found = kStanding.find(word.empty() ? fallback : word);
+                if (found != kStanding.end()) return found->second;
+                s.fail("unknown standing '" + word + "'");
+                return 0;
+            };
+            Service x;
+            x.faction = s.required("faction");
+            x.label = s.required("label");
+            const std::string where = s.text("where");
+            if (where == "chased")
+                x.where = Service::Where::Chased;
+            else if (!where.empty() && where != "ship")
+                s.fail("where is ship or chased");
+            x.atLeast = standing("at_least", "neutral");
+            x.atMost = standing("at_most", "family");
+            x.cost = s.effects("cost");
+            x.effects = s.effects("effects");
+            c.services[id] = std::move(x);
         } else if (type == "choice") {
             c.choices[id].prompt = s.required("prompt");
         } else if (type == "radio") {
@@ -334,7 +374,8 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
                 s.fail("a heat level is [heat.N] with escape = unseen, hidden or distance");
                 continue;
             }
-            heat[level] = {escape->second, s.number("seconds", 10.0), s.number("distance", 0.0), s.number("speed", 5.0)};
+            heat[level] = {escape->second,        s.number("seconds", 10.0), s.number("distance", 0.0),
+                           s.number("speed", 5.0), s.integer("drones", 0),     s.integer("air", 0) != 0};
         } else {
             s.fail("unknown kind of section");
         }

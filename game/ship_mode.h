@@ -87,6 +87,7 @@ private:
     };
     [[nodiscard]] Status loadShipModel(render::Renderer& renderer, const std::string& assetDirectory);
     std::vector<Level> m_hull, m_gear; // finest first; gear is drawn only when it is down
+    bool m_standIn = false;            // the plain shape, whose mesh with gear includes the hull
     flight::Walker m_walker;
     flight::WalkInput m_walk;
     std::vector<scatter::Solid> m_solids;    // reused every step

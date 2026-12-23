@@ -65,6 +65,12 @@ The coastline is placed at a measured quantile, so each planet gets the ocean sh
 returns where it goes, on dry ground. Each site's search is seeded by its id. `SiteSurface` wraps a surface and levels
 the pads. Line of sight between sites is not considered.
 
+With `view` set on the first request, the landing area is chosen for what is seen from it. 30,000 places get a short
+look (flat where the pad goes, something rising to the north), and the best 48 suitable ones a full look around the
+horizon. The score favours a peak or cliff 7 to 14 degrees up to the north, the way a ship parked with heading 0 faces,
+that stands above the rest of the horizon, with water in front as a bonus. It costs about half a second at load. The
+ground itself is not changed.
+
 ## Rules
 
 - Only `+ - * /` and `sqrt` on doubles. Reference values in `tests/unit/noise_test.cpp` and `planet_test.cpp` pin the

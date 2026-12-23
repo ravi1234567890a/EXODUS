@@ -25,6 +25,7 @@ struct HudData {
     std::vector<HudMarker> markers;
     std::string offer; // a question for the player, or empty
     std::vector<std::string> options;
+    std::vector<std::pair<std::string, std::string>> services; // what the factions offer, and why not if they will not
     std::string prompt; // what the buttons would do now, one per line
     f64 scanProgress = 0;
     std::vector<std::string> messages; // oldest first

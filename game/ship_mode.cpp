@@ -58,6 +58,7 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
         if (!withGear) return Error{withGear.error()};
         mode->m_hull = {{0.0f, {{*hull, material}}}};
         mode->m_gear = {{0.0f, {{*withGear, material}}}};
+        mode->m_standIn = true;
     }
 
     flight::FlightInput::bind(input, settings);
@@ -262,9 +263,7 @@ void ShipMode::render(render::RenderScene& scene) const {
             scene.instances.push_back(i);
         }
     };
-    // The stand-in with gear includes its hull.
-    const bool standIn = m_gear.size() == 1 && m_hull.size() == 1;
-    if (!standIn || !m_ship.gearDown()) draw(m_hull);
+    if (!m_standIn || !m_ship.gearDown()) draw(m_hull);
     if (m_ship.gearDown()) draw(m_gear);
 }
 

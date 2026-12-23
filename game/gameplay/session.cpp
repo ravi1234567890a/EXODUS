@@ -101,7 +101,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_nearby.erase(m_nearby.begin() + static_cast<std::ptrdiff_t>(m_target));
         m_target = kNone;
     }
-    m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds);
+    m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds, view.flying);
     if (buttons.repair && atShip())
         if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
     report();
@@ -174,6 +174,15 @@ std::string Session::wantedLine() const {
     if (m_state.heat.timer > 0.0)
         out += std::format(" ({:.0f} s)", std::max(0.0, level.seconds - m_state.heat.timer));
     return out;
+}
+
+std::vector<Offer> Session::services() const { return m_rules.services(m_state.player.onFoot && atShip()); }
+
+void Session::buy(size_t index) {
+    const std::vector<Offer> offers = services();
+    if (index >= offers.size()) return;
+    if (!m_rules.buy(offers[index].id, m_state.player.onFoot && atShip())) post(offers[index].refusal);
+    report();
 }
 
 const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }
@@ -282,9 +291,16 @@ Result<PlayerView> Session::load() {
         return Error{why};
     }
     const bool older = loaded->state.generatorVersion != m_generator;
+    constexpr u32 kLandingMoved = 3; // the generator version that moved the landing area and the sites
+    const bool moved = m_home && loaded->state.generatorVersion < kLandingMoved && m_generator >= kLandingMoved;
     const bool backup = loaded->fromBackup;
     m_state = std::move(loaded->state);
     m_state.generatorVersion = m_generator;
+    if (moved) { // ShipMode parks an unplaced ship beside the player
+        m_state.ship.placed = false;
+        m_state.player.position = *m_home;
+        m_state.player.onFoot = false;
+    }
     m_rules.resume();
     m_wardens.reset();
     m_inOrbit = false;
@@ -299,6 +315,7 @@ Result<PlayerView> Session::load() {
     m_target = kNone;
     post(backup ? "The save was damaged; loaded the one before it" : "Game loaded");
     if (older) post("The planet has changed since this save");
+    if (moved) post("Your ship was moved to the new landing area");
 
     PlayerView view;
     view.position = m_state.player.position;
