@@ -87,7 +87,7 @@ f32 Input::read(const Binding& b) const {
 
 f32 Input::value(const std::string& action) const {
     const auto it = m_actions.find(action);
-    if (it == m_actions.end() || m_suppressed) return 0.0f;
+    if (it == m_actions.end() || suppressed(action)) return 0.0f;
     f32 sum = 0.0f;
     for (const Binding& b : it->second) sum += read(b);
     return sum;
@@ -97,7 +97,7 @@ bool Input::down(const std::string& action) const { return std::abs(value(action
 
 bool Input::pressed(const std::string& action) const {
     const auto it = m_actions.find(action);
-    if (it == m_actions.end() || m_suppressed) return false;
+    if (it == m_actions.end() || suppressed(action)) return false;
     return std::any_of(it->second.begin(), it->second.end(), [this](const Binding& b) {
         switch (b.source) {
         case Source::Key: return m_keys[b.code].pressed;
