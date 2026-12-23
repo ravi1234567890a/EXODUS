@@ -19,7 +19,11 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                                                     {"foot.repair", "key:T, pad:3"},
                                                                     {"foot.use", "key:V, pad:10"},
                                                                     {"foot.save", "key:F6"},
-                                                                    {"foot.load", "key:F9"}})
+                                                                    {"foot.load", "key:F9"},
+                                                                    {"ui.choice1", "key:1"},
+                                                                    {"ui.choice2", "key:2"},
+                                                                    {"ui.choice3", "key:3"},
+                                                                    {"ui.help", "key:H"}})
         defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
     input.loadBindings(settings);
@@ -31,6 +35,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
+    view->m_hud.loadFonts(assetDirectory + "/fonts");
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
     // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
@@ -84,6 +89,17 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         buttons = {input.down("foot.scan"), input.pressed("foot.collect"), input.pressed("foot.repair"),
                    input.pressed("foot.use")};
     m_session->update(view, buttons, delta, creature);
+    if (input.pressed("ui.help")) m_hud.toggleHelp();
+    // The offer on screen, answered by number. The first one, if there are several.
+    for (const auto& [id, choice] : m_content.choices) {
+        if (!m_session->rules().state().offered.contains(id)) continue;
+        for (size_t i = 0; i < choice.options.size() && i < 3; ++i)
+            if (input.pressed("ui.choice" + std::to_string(i + 1))) {
+                m_session->choose(id, choice.options[i].id);
+                break;
+            }
+        break;
+    }
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
     if (input.pressed("foot.load") || std::exchange(m_load, false))
@@ -93,7 +109,8 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         }
 }
 
-void PlayView::render(render::RenderScene& scene, u32 viewportHeight) const {
+void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {
+    m_camera = scene.camera;
     m_wrecks->render(scene, viewportHeight);
     for (const gameplay::Landmark& l : m_session->landmarks()) {
         if (l.interactable.empty() || m_session->rules().state().used.contains(l.interactable)) continue;
@@ -124,6 +141,46 @@ void PlayView::render(render::RenderScene& scene, u32 viewportHeight) const {
         scene.debugLine(middle - t.east * 0.6, middle + t.east * 0.6, colour);
         scene.debugLine(middle - t.north * 0.6, middle + t.north * 0.6, colour);
     }
+}
+
+void PlayView::drawHud(const ShipMode& ship, f64 delta) {
+    const gameplay::Rules& rules = m_session->rules();
+    const gameplay::GameState& state = rules.state();
+    HudData data;
+    data.ship = ship.readout();
+    for (const auto& o : m_content.objectives)
+        if (rules.isOpen(o)) data.objectives.push_back({o.title, o.hint});
+    const dvec3 eye = m_planet.position();
+    for (const gameplay::Landmark& l : m_session->landmarks()) {
+        if (l.interactable.empty() || state.used.contains(l.interactable)) continue;
+        for (const gameplay::Site& site : m_content.sites)
+            if (site.id == l.site)
+                data.markers.push_back(
+                    {site.name, l.usePoint + glm::normalize(l.usePoint) * 6.0, glm::distance(eye, l.usePoint), false});
+    }
+    if ((data.ship.onFoot || data.ship.freeCamera) && !data.ship.destroyed)
+        data.markers.push_back({"Ship", data.ship.position, glm::distance(eye, data.ship.position), true});
+    for (const auto& [id, choice] : m_content.choices) {
+        if (!state.offered.contains(id)) continue;
+        data.offer = choice.prompt;
+        for (const gameplay::ChoiceOption& option : choice.options) data.options.push_back(option.label);
+        break;
+    }
+    data.prompt = m_session->prompt();
+    data.scanProgress = m_session->scanProgress();
+    data.messages.assign(m_session->messages().begin(), m_session->messages().end());
+    data.messageCount = m_session->messageCount();
+    data.wanted = m_session->wantedLine();
+    data.heat = state.heat.level;
+    data.maxHeat = static_cast<i64>(m_content.heat.size());
+    data.standings = m_session->factionLines();
+    data.credits = state.credits;
+    data.debt = state.debt;
+    data.cargo = rules.cargoUsed();
+    data.capacity = m_content.tuning.cargoCapacity;
+    for (const auto& [id, n] : state.cargo)
+        data.cargoItems.push_back(m_content.items.at(id).name + " x" + std::to_string(n));
+    m_hud.draw(data, m_camera, delta);
 }
 
 void PlayView::drawUi() {

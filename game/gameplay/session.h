@@ -97,6 +97,7 @@ public:
     [[nodiscard]] bool canCollect() const;
     [[nodiscard]] std::string prompt() const; // what the buttons would do now
     [[nodiscard]] const std::deque<std::string>& messages() const { return m_messages; }
+    [[nodiscard]] u64 messageCount() const { return m_posted; } // ever posted, so a display can time new ones
     void post(std::string message);
     // What has happened since the last call, for sounds. Only the newest are kept if nobody asks.
     [[nodiscard]] std::vector<Notice::Type> takeHeard() { return std::exchange(m_heard, {}); }
@@ -117,6 +118,7 @@ private:
     std::vector<Deposit> m_nearby;
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
+    u64 m_posted = 0;
     std::vector<Notice::Type> m_heard;
     std::optional<ScanTarget> m_creature;
     std::optional<ScanTarget> m_wreck;
