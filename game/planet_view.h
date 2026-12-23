@@ -38,6 +38,8 @@ public:
     // from there at the next update().
     void setCamera(const dvec3& position, const dquat& orientation);
     [[nodiscard]] std::shared_ptr<const PlanetSurface> sharedSurface() const { return m_surface; }
+    // Towards the sun, in the planet surface frame.
+    void setSun(const dvec3& direction) { m_sun = direction; }
     // Lets the animals carry on while something other than the free camera is in charge.
     // Rocks and other things that stop a walker.
     void solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const;

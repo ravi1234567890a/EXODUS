@@ -14,7 +14,7 @@ Updated 2026-12-23. The lead (Agent 1) maintains this file.
 | Spaceflight | Flight model, gravity, atmosphere, landing | `engine/physics`, `game/flight` | Checkpoint B for play | `world/frames.h`, `world/planet.h` | `tests/unit/flight_*.cpp` | Started (parts that need no drawn planet) |
 | Gameplay | Scanning, inventory, factions, missions, saves | `game/gameplay`, `game/data` | Checkpoint B for play | `ecs/registry.h`, `platform/input.h` | `tests/unit/gameplay_*.cpp` | Started (rules without drawing) |
 | Ecosystems | Creatures and living behaviour | `engine/ecosystem`, `assets/ecosystem`, `game/creature_view.*` | `engine/scatter` | `world/planet.h`, `streaming/` | `tests/unit/ecosystem_*.cpp` | First version done |
-| Universe | Star systems, orbits | `engine/universe` | Vertical slice | `core/random.h`, `world/frames.h` | `tests/unit/universe_test.cpp` | Star system and orbits done; not used by the game yet |
+| Universe | Star systems, orbits | `engine/universe` | Vertical slice | `core/random.h`, `world/frames.h` | `tests/unit/universe_test.cpp` | Star system in the game's sky (`game/sky_view.*`); no travel yet |
 
 Checkpoints are defined in the [port plan](architecture/EXODUS_PORT_PLAN.md).
 
@@ -35,7 +35,7 @@ reviewed it, it is up to date with `main`, and Linux and Windows pass.
 | Spaceflight | Walker collision with wreck hulls | Landing gear and damage rules |
 | Gameplay | First factions and wanted level in play | Scanning creatures; creature damage |
 | Ecosystems | Idle | Creature damage and sound events |
-| Universe | Star system merged | The sun and other bodies in the game's sky, then travel |
+| Universe | Sun, moon and planets in the game's sky | Travel to other bodies |
 
 The first milestone's loop is in the game on `main`: land, walk, scan, collect, repair, the wrecks and the ending, take
 off, save and load. A script plays it on a software Vulkan driver, with the free camera for the trips between wrecks.

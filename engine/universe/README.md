@@ -25,7 +25,13 @@ a surface's sky (`sunDirection`) and how bright it is (`sunlight`).
   The game will want a faster clock for day and night; that is a gameplay choice, made where the time is chosen.
 - `orbit.cpp` has its own sine and cosine so that every compiler places bodies identically (`core/random.h`).
 
+## In the game
+
+`game/sky_view.*` runs the clock: a day takes 40 minutes of play (`game.day_minutes`) and the dead of night passes 8
+times faster (`game.night_speed`). The game starts in mid-morning. The sun moves and takes a little of the star's colour,
+the moon is drawn at its true place and size with craters and phases, and the other planets are points of light.
+
 ## Not done
 
-Nothing in the game uses this yet. Still needed: a moving sun and sky in the game, the other bodies drawn in the sky, a
-travel drive, and terrain for bodies that are not Earth-like.
+The clock is not saved. Nights are nearly black until the renderer has night light, and there are no stars. Still needed:
+a travel drive, and terrain for bodies that are not Earth-like.
