@@ -46,7 +46,9 @@ void evaluateAvx2(const EarthlikeFields& f, const dvec3 (&directions)[4], f64 mi
 namespace exo::planet {
 
 bool cpuHasAvx2() {
-#if defined(_MSC_VER) && !defined(__clang__)
+#ifdef EXO_T_PORTABLE
+    return false;
+#elif defined(_MSC_VER) && !defined(__clang__)
     static const bool has = [] {
         int info[4];
         __cpuid(info, 0);
