@@ -9,3 +9,5 @@ CMakeUserPresets.json
 /assets/external/source/
 __pycache__/
 /assets/textures/
+/assets/models/
+/assets/materials/model_*.material

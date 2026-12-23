@@ -127,4 +127,17 @@ void evaluate(const EarthlikeFields& f, const dvec3 (&directions)[4], f64 cut, C
     store(out.mountain, mountain.value);
     store(out.volcanic, volcanic.value);
     store(out.saltBasin, saltBasin.value);
+
+    if (cut < kNoWaterWavelength) {
+        const Warped meander = warp(f.meander, p, 0.0, cache);
+        const Jet4* axes[3] = {&meander.x, &meander.y, &meander.z};
+        const F4 position[3] = {p.x, p.y, p.z};
+        for (int i = 0; i < 3; ++i) {
+            store(out.shift[i], axes[i]->value - position[i]);
+            const Vec4& s = axes[i]->gradient;
+            store(out.shiftSlope[i][0], s.x - F4(i == 0 ? 1.0 : 0.0));
+            store(out.shiftSlope[i][1], s.y - F4(i == 1 ? 1.0 : 0.0));
+            store(out.shiftSlope[i][2], s.z - F4(i == 2 ? 1.0 : 0.0));
+        }
+    }
 }

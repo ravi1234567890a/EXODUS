@@ -1,0 +1,5 @@
+# Craft material (tools/assets/build_craft.py). Lit engine and screen surfaces; no texture.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.02 0.02 0.02
+emissive = 40 170 260

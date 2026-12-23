@@ -1,6 +1,6 @@
 # Asset licenses
 
-Every external asset the project uses is listed here. The texture table is generated from
+Every external asset the project uses is listed here. The tables are generated from manifests. The texture table comes from
 `assets/external/textures.json`, so edit that file and run
 `python tools/assets/fetch_textures.py --licenses`.
 
@@ -78,3 +78,35 @@ required. We plan to credit both sources in the game anyway.
 | [Metal063](https://ambientcg.com/view?id=Metal063) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Grey metal with light rust, landing gear and fittings | 2K | 2026-12-22 |
 | [Fabric030](https://ambientcg.com/view?id=Fabric030) | ambientCG | ambientCG | CC0-1.0 | spacecraft | Plain dark cockpit seat fabric | 2K | 2026-12-22 |
 <!-- END GENERATED TABLE -->
+
+## Models
+
+Generated from `assets/external/models.json` by `python tools/assets/fetch_models.py --licenses`.
+All are Poly Haven scans or models under CC0, downloaded as glTF with 2K textures.
+`assets/external/models.lock.json` records the exact files.
+
+<!-- BEGIN GENERATED TABLE: tools/assets/fetch_models.py --licenses -->
+| Asset | Source | Author | License | Biome | Intended use | Textures | Looked at |
+|---|---|---|---|---|---|---|---|
+| [namaqualand_boulder_02](https://polyhaven.com/a/namaqualand_boulder_02) | Poly Haven | Greg Zaal, Rico Cilliers | CC0-1.0 | desert | Large boulder | 2K | 2026-12-23 |
+| [namaqualand_boulder_03](https://polyhaven.com/a/namaqualand_boulder_03) | Poly Haven | Jenelle van Heerden, Dario Barresi | CC0-1.0 | desert | Large boulder | 2K | 2026-12-23 |
+| [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05) | Poly Haven | Jenelle van Heerden, Dario Barresi | CC0-1.0 | desert | Small boulder | 2K | 2026-12-23 |
+| [namaqualand_boulders_01](https://polyhaven.com/a/namaqualand_boulders_01) | Poly Haven | Greg Zaal, Jenelle van Heerden | CC0-1.0 | desert | Cluster of small rocks | 2K | 2026-12-23 |
+| [boulder_01](https://polyhaven.com/a/boulder_01) | Poly Haven | Rico Cilliers | CC0-1.0 | grassland | Rounded boulder | 2K | 2026-12-23 |
+| [rock_moss_set_01](https://polyhaven.com/a/rock_moss_set_01) | Poly Haven | Kless Gyzen | CC0-1.0 | forest | Mossy rock set | 2K | 2026-12-23 |
+| [rock_face_01](https://polyhaven.com/a/rock_face_01) | Poly Haven | Dario Barresi | CC0-1.0 | mountain | Cliff piece for steep slopes | 2K | 2026-12-23 |
+| [rock_face_02](https://polyhaven.com/a/rock_face_02) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | mountain | Cliff piece for steep slopes | 2K | 2026-12-23 |
+| [namaqualand_cliff_01](https://polyhaven.com/a/namaqualand_cliff_01) | Poly Haven | Jenelle van Heerden, Rico Cilliers | CC0-1.0 | desert | Cliff landmark | 2K | 2026-12-23 |
+| [fern_02](https://polyhaven.com/a/fern_02) | Poly Haven | Rob Tuytel, Rico Cilliers | CC0-1.0 | forest | Ground ferns | 2K | 2026-12-23 |
+| [shrub_02](https://polyhaven.com/a/shrub_02) | Poly Haven | Rico Cilliers | CC0-1.0 | grassland | Large shrub | 2K | 2026-12-23 |
+| [shrub_03](https://polyhaven.com/a/shrub_03) | Poly Haven | Rico Cilliers | CC0-1.0 | grassland | Low shrub | 2K | 2026-12-23 |
+| [shrub_04](https://polyhaven.com/a/shrub_04) | Poly Haven | Rico Cilliers | CC0-1.0 | forest | Leafy saplings | 2K | 2026-12-23 |
+| [wild_rooibos_bush](https://polyhaven.com/a/wild_rooibos_bush) | Poly Haven | James Ray Cock, Jenelle van Heerden | CC0-1.0 | desert | Dry bush | 2K | 2026-12-23 |
+| [flower_gazania](https://polyhaven.com/a/flower_gazania) | Poly Haven | James Ray Cock, Jenelle van Heerden | CC0-1.0 | grassland | Flowers to scan | 2K | 2026-12-23 |
+| [flower_ursinia](https://polyhaven.com/a/flower_ursinia) | Poly Haven | Jenelle van Heerden, Rico Cilliers | CC0-1.0 | grassland | Flowers to scan | 2K | 2026-12-23 |
+| [grass_medium_02](https://polyhaven.com/a/grass_medium_02) | Poly Haven | Rico Cilliers | CC0-1.0 | grassland | Grass clumps | 2K | 2026-12-23 |
+| [quiver_tree_02](https://polyhaven.com/a/quiver_tree_02) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | desert | Small tree and landmark | 2K | 2026-12-23 |
+| [dead_tree_trunk_02](https://polyhaven.com/a/dead_tree_trunk_02) | Poly Haven | Jenelle van Heerden, Rico Cilliers | CC0-1.0 | forest | Fallen trunk | 2K | 2026-12-23 |
+| [tree_stump_01](https://polyhaven.com/a/tree_stump_01) | Poly Haven | Rob Tuytel | CC0-1.0 | forest | Stump | 2K | 2026-12-23 |
+<!-- END GENERATED MODEL TABLE -->
+

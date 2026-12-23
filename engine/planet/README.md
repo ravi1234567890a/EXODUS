@@ -38,19 +38,38 @@ Use `sampleBatch` with neighbouring points next to each other. `sample()` evalua
 Planet-sized layers scale with the radius. Landforms keep real sizes in metres.
 
 Temperature comes from latitude, altitude (6.5 K per km) and noise. Moisture has a wet equator, dry subtropics, wet
-middle latitudes and dry poles, less inland. `biome.h` turns climate and terrain into smooth weights for 12 biomes.
+middle latitudes and dry poles, less inland. `biome.h` turns climate and terrain into smooth weights for 12 biomes. For
+coarse samples it averages each threshold over the heights within one vertex spacing (half of `minWavelength`), so narrow
+bands such as beaches fade from afar and keep about their true share of the ground.
+
+## Rivers and lakes
+
+`water.h`. Where water goes depends on the whole planet, so the constructor works it out once: it takes heights and
+moisture at 98,304 points about 18 km apart, floods inwards from the sea so that every point drains somewhere and every
+hollow fills to its way out, and adds up the rain that passes each point. That takes about 0.15 s and gives some 11,000
+stretches of valley, river and lake, which a sample looks up by cell.
+
+Near a stretch, ground is cut down to V-shaped valley walls, pressed into a flat floodplain and then cut again for the
+channel. Lakes get a bed, a shore and a rim. A noise displacement bends rivers and roughens shores.
+`SurfaceSample::waterElevation` is the water surface: under water where it is above `elevation`. It holds the river or
+lake level for at least 120 m beyond the water's edge and is at sea level far from any. `elevationsAndWater` returns
+both heights without the cost of climate and biomes. Rivers fade out of
+samples coarser than a few hundred metres, valleys from 3 km, lakes from 6 km.
 
 The coastline is placed at a measured quantile, so each planet gets the ocean share its recipe asks for.
 
 ## Rules
 
 - Only `+ - * /` and `sqrt` on doubles. Reference values in `tests/unit/noise_test.cpp` and `planet_test.cpp` pin the
-  exact bits. Changing one changes every generated world, so do it on purpose and say so.
+  exact bits, as does
+  `planet_water_test.cpp`. Changing one changes every generated world, so do it on purpose, say so and raise
+  `kEarthlikeGeneratorVersion`.
 - Anything that reshapes the ground later, such as landing sites, wraps a `PlanetSurface` in another one. A wrapper
   must keep `PlanetDesc::minElevation` and `maxElevation` true for the reshaped ground, because terrain culls and picks
   detail with them. It must also return the true slope of its own surface, and depend only on its inputs.
 
 ## Not done yet
 
-- No erosion, rivers, lakes, craters, caves or overhangs.
+- No craters, caves or overhangs. Valleys follow the drainage network only; there are no gullies between them.
+- No waterfalls, deltas or water flow for gameplay. Rivers cannot be seen from orbit: they fade out with the detail.
 - One recipe: Earth-like.

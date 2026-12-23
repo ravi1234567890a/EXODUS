@@ -27,6 +27,9 @@ struct SurfaceSample {
     f32 moisture = 0;     // 0..1
     u8 biomes[4] = {};    // strongest first; indices into the planet's biome table
     f32 weights[4] = {1}; // add up to 1
+    // Metres relative to radius: the surface of the sea, lake or river here. Under water where this is above
+    // `elevation`; below it, this is dry ground. The default is far below any ground: no water.
+    f64 waterElevation = -1e9;
 };
 
 // Thread-safe, allocation-free and deterministic: the same planet and arguments give the same bits everywhere.
@@ -43,6 +46,9 @@ public:
     [[nodiscard]] virtual SurfaceSample sample(const dvec3& direction, f64 minWavelength) const = 0;
     // Batch form of sample(), under the same rule.
     virtual void sampleBatch(std::span<const dvec3> directions, f64 minWavelength, std::span<SurfaceSample> out) const;
+    // Ground and water heights alone, for water meshes: the elevation and waterElevation of sample().
+    virtual void elevationsAndWater(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> ground,
+                                    std::span<f64> water) const;
 };
 
 // Unit terrain normal at `direction`, from a sample's elevation and slope.
