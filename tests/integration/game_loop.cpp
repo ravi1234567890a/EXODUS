@@ -3,7 +3,8 @@
 // wrecks, fit the engine core and fly to orbit. It uses the game's own planet, ship and play classes, wired as
 // game/main.cpp wires them. The long way between wrecks is made with the free camera (F2), and the one choice at the
 // end is made by a call, as there is no screen to click. Pictures of key moments are written beside the save; the test
-// does not judge them.
+// does not judge them. With --no-story it stops after save and load, for instrumented builds, which are too slow for
+// the rest.
 #include "app/application.h"
 #include "play_view.h"
 #include "story_sites.h"
@@ -24,7 +25,8 @@ constexpr f64 kRadiansPerCount = 0.0025;
 
 class Playthrough final : public Application {
 public:
-    explicit Playthrough(std::string out) : Application("EXODUS playthrough"), m_out(std::move(out)) {}
+    Playthrough(std::string out, bool story)
+        : Application("EXODUS playthrough"), m_out(std::move(out)), m_story(story) {}
 
     bool passed() const { return m_step == Step::Done && m_failures == 0; }
 
@@ -244,7 +246,7 @@ private:
             std::printf("      objectives completed:");
             for (const std::string& id : state().completed) std::printf(" %s", id.c_str());
             std::printf("\n");
-            next(Step::LandForStory);
+            next(m_story ? Step::LandForStory : Step::Done);
             break;
         case Step::LandForStory: {
             if (m_inStep == 0) {
@@ -435,6 +437,7 @@ private:
     };
 
     std::string m_out, m_picture;
+    bool m_story;
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::ShipMode> m_ship;
     std::unique_ptr<game::PlayView> m_play;
@@ -454,13 +457,14 @@ private:
 
 int main(int argc, char** argv) {
     const std::string out = argc > 1 ? argv[1] : ".";
+    const bool story = argc <= 2 || std::string(argv[2]) != "--no-story";
     std::filesystem::create_directories(out);
     std::string program = argv[0];
     std::vector<std::string> options = {"--headless", "--validation",  "--size",   "320x200",
                                         "--frames",   "1000000",       "--fixed-delta", "0.05"};
     std::vector<char*> arguments{program.data()};
     for (std::string& o : options) arguments.push_back(o.data());
-    Playthrough game(out);
+    Playthrough game(out, story);
     const int code = game.run(static_cast<int>(arguments.size()), arguments.data());
     return game.passed() && code == 0 ? 0 : 1;
 }
