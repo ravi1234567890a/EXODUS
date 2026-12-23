@@ -108,5 +108,10 @@ All are Poly Haven scans or models under CC0, downloaded as glTF with 2K texture
 | [quiver_tree_02](https://polyhaven.com/a/quiver_tree_02) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | desert | Small tree and landmark | 2K | 2026-12-23 |
 | [dead_tree_trunk_02](https://polyhaven.com/a/dead_tree_trunk_02) | Poly Haven | Jenelle van Heerden, Rico Cilliers | CC0-1.0 | forest | Fallen trunk | 2K | 2026-12-23 |
 | [tree_stump_01](https://polyhaven.com/a/tree_stump_01) | Poly Haven | Rob Tuytel | CC0-1.0 | forest | Stump | 2K | 2026-12-23 |
+| [island_tree_02](https://polyhaven.com/a/island_tree_02) | Poly Haven | Rob Tuytel, Rico Cilliers | CC0-1.0 | temperate forest | Broadleaf tree | 1K | 2026-12-23 |
+| [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | Poly Haven | Rob Tuytel, Rico Cilliers | CC0-1.0 | rainforest | Large broadleaf tree | 1K | 2026-12-23 |
+| [fir_sapling_medium](https://polyhaven.com/a/fir_sapling_medium) | Poly Haven | Rob Tuytel, Rico Cilliers | CC0-1.0 | boreal forest | Pine or fir tree | 1K | 2026-12-23 |
+| [namaqualand_stones_01](https://polyhaven.com/a/namaqualand_stones_01) | Poly Haven | Greg Zaal, Jenelle van Heerden | CC0-1.0 | desert | Pebbles | 1K | 2026-12-23 |
+| [stone_01](https://polyhaven.com/a/stone_01) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | rock | Pebble | 1K | 2026-12-23 |
 <!-- END GENERATED MODEL TABLE -->
 

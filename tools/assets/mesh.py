@@ -58,9 +58,14 @@ def components(positions, indices):
     while True:
         low = label[faces].min(axis=1)
         new = label.copy()
+        # Hooking the roots, not only the vertices, keeps long chains such as stems from taking thousands of passes.
         for corner in range(3):
-            np.minimum.at(new, faces[:, corner], low)
-        new = new[new]
+            np.minimum.at(new, label[faces[:, corner]], low)
+        while True:
+            jumped = new[new]
+            if np.array_equal(jumped, new):
+                break
+            new = jumped
         if np.array_equal(new, label):
             break
         label = new
@@ -104,13 +109,13 @@ def thin(vertices, indices, keep_every):
     return result, faces[keep[part]].reshape(-1).astype(np.uint32), leaf * (float(np.sqrt(keep_every)) - 1)
 
 
-def simplify_loosely(vertices, indices, target_triangles):
+def simplify_loosely(vertices, indices, target_triangles, target_error=0.1):
     """(indices, error in metres) ignoring how triangles are joined, for scans whose UV seams stop simplify()."""
     positions = np.ascontiguousarray(vertices["position"], np.float32)
     out = np.zeros_like(indices)
     error = np.zeros(1, np.float32)
     count = meshoptimizer.simplify_sloppy(out, indices, positions, target_index_count=target_triangles * 3,
-                                          target_error=0.1, result_error=error)
+                                          target_error=target_error, result_error=error)
     return out[:count].copy(), float(error[0]) * float(meshoptimizer.simplify_scale(positions))
 
 
