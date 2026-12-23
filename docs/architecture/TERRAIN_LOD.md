@@ -82,8 +82,8 @@ pixels of error on a view 1,600 pixels high. No GPU was involved, and these are 
 | 10 km | 1,158 | 732 | 1,542 | 1.0 ms |
 | 2 m | 1,722 | 1,257 | 2,294 | 1.6 ms |
 
-Building a patch takes 5 to 6 ms at the median on a core with AVX2, nearly all of it terrain noise. That is with
-batched sampling; the same machine needed 20 to 38 ms for one sample at a time. Loading a ground view from nothing is
+Building a patch takes 5 to 6 ms at the median on a core with AVX2, nearly all of it terrain noise. That is with the
+batched planet code of commit 51ba9d6, which is not on `main` yet; the same machine needed 20 to 38 ms for one sample at a time. Loading a ground view from nothing is
 therefore about 13 seconds of work for one core. 1,257 patches are 10 million triangles
 before frustum culling. At these settings the patch spacing rule, not the pixel error, sets the count.
 
