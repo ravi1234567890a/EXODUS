@@ -114,12 +114,25 @@ void Ship::placeAbove(const dvec3& direction, f64 clearance, f64 heading) {
     m_gearChosen = false;
     m_throttle = 0;
     m_restTime = 0;
+    m_climb = -1e30;
+    m_travel = 1;
     m_impactTime = 0;
     m_temperature = 0;
     measure();
     m_inAir = m_telemetry.altitude < m_surface.desc().atmosphereHeight;
     m_telemetry.onGround = m_landed;
     m_previous = m_current = m_body;
+}
+
+bool Ship::park(const dvec3& direction, f64 heading) {
+    const bool pilot = m_pilot;
+    m_pilot = false;
+    placeAbove(direction, 0.3, heading);
+    for (int i = 0; i < 600 && !m_landed; ++i) step({}, 1.0 / 60.0);
+    m_pilot = pilot;
+    m_events.clear();
+    m_previous = m_current;
+    return m_landed;
 }
 
 ShipState Ship::state() const {
@@ -215,6 +228,29 @@ void Ship::measure() {
                           m_telemetry.groundClearance < 1.0;
 }
 
+// Assisted flight does not fly into hills: it lifts off before moving and climbs for what is coming.
+void Ship::lookAhead(const ShipControls& c) {
+    m_climb = -1e30;
+    m_travel = 1.0;
+    const f64 commanded = std::hypot(m_throttle * m_telemetry.speedLimit, c.strafe * std::min(m_telemetry.speedLimit, 40.0));
+    // Slow manoeuvring needs no help, and pressing down at low speed means the pilot wants to land. At speed,
+    // pressing down only brings the ship closer to the ground.
+    const bool descending = c.lift < -0.05;
+    if (!m_assist || commanded < 3.0 || (descending && std::max(commanded, m_telemetry.speed) < 30.0) ||
+        m_telemetry.groundClearance > 400.0)
+        return;
+    const KinematicState s = surfaceState();
+    const f64 wanted = (descending ? 0.5 : 1.0) *
+                       std::min(30.0, 3.0 + 0.3 * std::max(m_telemetry.speed, std::min(commanded, 60.0)));
+    for (const f64 seconds : {0.0, 0.5, 1.0, 2.0, 3.5}) {
+        const dvec3 ahead = s.position + s.velocity * seconds;
+        const dvec3 up = glm::normalize(ahead);
+        const f64 target = physics::groundRadius(m_surface, up) + kGearHeight + wanted;
+        m_climb = std::max(m_climb, (target - glm::length(s.position)) / std::max(seconds, 1.0));
+    }
+    m_travel = std::clamp(m_telemetry.groundClearance / 3.0, 0.0, 1.0);
+}
+
 void Ship::chooseFrame() {
     const PlanetDesc& planet = m_surface.desc();
     const f64 altitude = glm::length(m_body.position) - planet.radius; // both frames share the planet's centre
@@ -246,6 +282,7 @@ void Ship::step(const ShipControls& input, f64 dt) {
     }
 
     chooseFrame();
+    lookAhead(c);
     // Ground contact needs short steps: the springs are stiff, and a fast ship moves metres per step.
     const bool nearGround = m_telemetry.groundClearance < 30.0 + m_telemetry.speed * 0.5;
     const int substeps = nearGround ? 8 : 1;
@@ -274,7 +311,7 @@ void Ship::step(const ShipControls& input, f64 dt) {
     // Gear follows the flight unless the pilot has moved it.
     if (m_assist && !m_gearChosen) {
         if (!m_gearDown && m_telemetry.groundClearance < 60.0 && m_telemetry.speed < 60.0) m_gearDown = true;
-        else if (m_gearDown && m_telemetry.groundClearance > 90.0) m_gearDown = false;
+        else if (m_gearDown && (m_telemetry.groundClearance > 90.0 || m_telemetry.speed > 75.0)) m_gearDown = false;
     }
 
     // Waking the engines is not taking off: the ship has to leave the ground.
@@ -364,6 +401,8 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         const f64 slow = std::min(limit, 40.0); // strafing and lift
         dvec3 wanted = m_body.orientation * dvec3(c.strafe * slow, 0.0, -m_throttle * limit * (c.boost ? 1.3 : 1.0));
         wanted += up * (c.lift * std::clamp(clearance * 0.2, 6.0, 300.0));
+        const f64 planned = glm::dot(wanted, up);
+        wanted = (wanted - up * planned) * m_travel + up * std::max(planned, m_climb);
         // Never come down faster than the ground allows.
         const f64 sink = std::max(2.0, std::max(0.0, clearance) * 0.2);
         const f64 vertical = glm::dot(wanted, up);

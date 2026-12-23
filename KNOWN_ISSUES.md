@@ -9,6 +9,10 @@
   the default 512 MB budget refuses some of them, which costs detail.
 - A GPU patch store smaller than the streaming budget fills up with cached patches and stalls new detail for up to
   600 updates. Give the scheduler a budget no larger than the store.
+- While the camera moves, a single pixel of sky now and then shows through the terrain, probably between two patches.
+  The descent test saw it in about 1 picture in 200 at 192 x 120.
+- If terrain streams far slower than the camera flies down, the camera can end up under the coarse ground that is
+  drawn, and the screen goes black until finer terrain arrives. Seen at 8 m in an instrumented (very slow) build.
 - Textures are not in Git. Without them (`tools/assets/fetch_textures.py`, then `build_textures.py`) the planet is
   drawn in plain colours and looks pale grey.
 - After a jump to another place, terrain takes seconds to reach full detail: 10 to 15 s with the 3 workers of the build

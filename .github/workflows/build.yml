@@ -82,8 +82,8 @@ jobs:
       - run: cmake --preset windows "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
       - run: cmake --build --preset windows-release --parallel
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
-      # program works but says nothing about speed.
-      - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_|planet_smoke|gpu_compute|window_scenarios|laptop_test"
+      # program works but says nothing about speed. planet_descent takes too long there and runs on Linux only.
+      - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_|planet_smoke|planet_descent|gpu_compute|window_scenarios|laptop_test"
       - name: Install a software Vulkan driver (Mesa lavapipe)
         id: mesa
         continue-on-error: true

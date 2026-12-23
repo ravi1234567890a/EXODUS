@@ -40,4 +40,37 @@ CameraPose FlightCamera::update(const KinematicState& ship, const PlanetSurface&
     return pose;
 }
 
+dvec3 parkingSpot(const PlanetSurface& surface, const dvec3& near, f64 radius) {
+    const PlanetDesc& planet = surface.desc();
+    const dvec3 up = glm::normalize(near);
+    const TangentFrame t = tangentFrame(up);
+    dvec3 best = up;
+    f64 flattest = 1e9;
+    constexpr int kSteps = 10;
+    for (int j = -kSteps; j <= kSteps; ++j)
+        for (int i = -kSteps; i <= kSteps; ++i) {
+            const dvec3 d = glm::normalize(up + (t.east * static_cast<f64>(i) + t.north * static_cast<f64>(j)) *
+                                                    (radius / kSteps / planet.radius));
+            // Judge the ground under the whole ship, not just its middle.
+            f64 low = 1e30, high = -1e30;
+            for (const auto& [x, z] : {std::pair{0.0, 0.0}, {7.0, 0.0}, {-7.0, 0.0}, {0.0, 7.0}, {0.0, -7.0}}) {
+                const TangentFrame here = tangentFrame(d);
+                const f64 height = surface.elevation(glm::normalize(d + (here.east * x + here.north * z) / planet.radius), 1.0);
+                low = std::min(low, height);
+                high = std::max(high, height);
+            }
+            if (planet.hasOcean && low < planet.seaLevel + 2.0) continue;
+            // Prefer the nearer of two equally flat places.
+            const f64 score = high - low + 0.001 * static_cast<f64>(i * i + j * j);
+            if (score < flattest) flattest = score, best = d;
+        }
+    return best;
+}
+
+void parkNear(Ship& ship, const PlanetSurface& surface, const dvec3& near) {
+    for (const f64 radius : {400.0, 4000.0, 40000.0})
+        if (ship.park(parkingSpot(surface, near, radius))) return;
+    ship.placeAbove(glm::normalize(near), 30.0);
+}
+
 } // namespace exo::flight
