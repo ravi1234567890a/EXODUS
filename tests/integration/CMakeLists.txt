@@ -64,9 +64,10 @@ endif()
 if(EXODUS_SANITIZER)
     return()
 endif()
-add_executable(exodus_descent_test planet_descent.cpp ${CMAKE_SOURCE_DIR}/game/planet_view.cpp)
+add_executable(exodus_descent_test planet_descent.cpp ${CMAKE_SOURCE_DIR}/game/planet_view.cpp
+    ${CMAKE_SOURCE_DIR}/game/creature_view.cpp)
 target_include_directories(exodus_descent_test PRIVATE ${CMAKE_SOURCE_DIR}/game)
-target_link_libraries(exodus_descent_test PRIVATE exo_app exo_landscape exo_planet SDL3::SDL3-static)
+target_link_libraries(exodus_descent_test PRIVATE exo_app exo_landscape exo_planet exo_ecosystem SDL3::SDL3-static)
 target_compile_definitions(exodus_descent_test PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
 add_dependencies(exodus_descent_test shaders)
 # Its shaders are the ones beside the game.

@@ -7,7 +7,7 @@ ctest --test-dir build/windows -C Release --output-on-failure         # Windows
 
 | Test | Covers | Needs |
 |---|---|---|
-| `unit` | Seeds (pinned values), random streams, reference frames, cube-sphere edges, patches, jobs, asset cache, config, files, ECS | Nothing |
+| `unit_*`, one per file in `tests/unit` | Seeds (pinned values), random streams, reference frames, cube-sphere edges, patches, jobs, asset cache, config, files, ECS | Nothing |
 | `engine` | Render graph planning, camera and frustum, mesh packing, input, command line | Nothing |
 | `gpu_compute` | Compute shaders against CPU results, through `tests/gpu/compute_fixture.h` | A Vulkan 1.3 driver |
 | `render_smoke` | The real program without a window: 8 frames, screenshot, benchmark file | A Vulkan 1.3 driver |
