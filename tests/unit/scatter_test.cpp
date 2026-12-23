@@ -143,6 +143,12 @@ TEST_CASE("scatter: biome, height and slope limits hold") {
     sea.height = -50.0;
     const Placer placer(sea, shipped());
     CHECK(placer.build(middle(11), Range::Far, true, 1.0f, {})->instances.empty()); // no trees under water
+    Plain reef(planet::Biome::Rock); // where pebbles, rocks and boulders grow on land
+    reef.height = -5.0;
+    const Placer stones(reef, shipped());
+    CHECK(stones.build(middle(15), Range::Near, false, 1.0f, {})->instances.empty());
+    CHECK(stones.build(middle(13), Range::Middle, true, 1.0f, {})->instances.empty());
+    CHECK(stones.build(middle(11), Range::Far, true, 1.0f, {})->instances.empty());
     const Plain ocean(planet::Biome::OceanFloor);
     CHECK(Placer(ocean, shipped()).build(middle(15), Range::Near, false, 1.0f, {})->instances.empty());
 }
