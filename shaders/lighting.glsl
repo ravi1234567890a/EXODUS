@@ -61,17 +61,20 @@ float sunOverHorizon(FrameData frame, vec3 position) {
     return smoothstep(-frame.sunAngularRadius, frame.sunAngularRadius, sunAboveHorizon(frame, position));
 }
 
-// Luminance towards the camera, which is the origin of `position`.
-vec3 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position) {
+// Luminance towards the camera, which is the origin of `position`, and in alpha the share of it that came from the
+// surroundings (sky or ambient light), which ambient occlusion takes away from later.
+vec4 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position) {
     // Debug views are divided by exposure so that tone mapping leaves them readable.
     float unexposed = 1.0 / frame.exposure;
     switch (frame.debugView) {
-        case 1: return s.baseColor * unexposed;
-        case 2: return (s.normal * 0.5 + 0.5) * unexposed;
-        case 3: return vec3(s.roughness) * unexposed;
-        case 4: return vec3(s.metallic) * unexposed;
-        case 5: return vec3(s.occlusion) * unexposed;
-        case 6: return vec3(sunOverHorizon(frame, position) * sunShadow(frame, position, geometricNormal)) * unexposed;
+        case 1: return vec4(s.baseColor * unexposed, 0.0);
+        case 2: return vec4((s.normal * 0.5 + 0.5) * unexposed, 0.0);
+        case 3: return vec4(vec3(s.roughness) * unexposed, 0.0);
+        case 4: return vec4(vec3(s.metallic) * unexposed, 0.0);
+        case 5: return vec4(vec3(s.occlusion) * unexposed, 0.0);
+        case 6:
+            return vec4(vec3(sunOverHorizon(frame, position) * sunShadow(frame, position, geometricNormal)) * unexposed,
+                        0.0);
         default: break;
     }
     vec3 v = normalize(-position);
@@ -96,7 +99,10 @@ vec3 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
         // Without air, the stand-in for sky light fades through twilight (the sun 12 degrees below the horizon).
         ambient *= smoothstep(-0.21, 0.1, sunAboveHorizon(frame, position));
     }
-    return shadeDirect(s, v, frame.sunDirection, sunlight * sun) + shadeAmbient(s, v, ambient) + s.emissive;
+    vec3 around = shadeAmbient(s, v, ambient);
+    vec3 total = shadeDirect(s, v, frame.sunDirection, sunlight * sun) + around + s.emissive;
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    return vec4(total, clamp(dot(around, luma) / max(dot(total, luma), 1e-6), 0.0, 1.0));
 }
 
 #endif

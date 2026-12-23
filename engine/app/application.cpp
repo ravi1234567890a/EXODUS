@@ -294,6 +294,7 @@ void Application::drawOverlay() {
             ImGui::Checkbox("wireframe", &renderer->settings.wireframe);
             ImGui::Checkbox("anti-aliasing", &renderer->settings.antiAliasing);
             ImGui::Checkbox("clouds", &renderer->settings.clouds);
+            ImGui::Checkbox("ambient occlusion", &renderer->settings.ambientOcclusion);
         }
     }
     ImGui::End();

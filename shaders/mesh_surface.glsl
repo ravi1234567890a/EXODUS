@@ -55,5 +55,5 @@ void main() {
     // After all sampling, so that neighbouring pixels still have their derivatives.
     if (alpha < m.alphaCutoff || (side < 0.0 && m.twoSided == 0u)) discard;
 #endif
-    outColor = vec4(shadeScene(pc.frame.v, s, geometric, inPosition), 1.0);
+    outColor = shadeScene(pc.frame.v, s, geometric, inPosition);
 }
