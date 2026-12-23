@@ -45,7 +45,7 @@ struct TerrainScene {
 // repeats a whole number of times within it, also after enlargement.
 inline constexpr f64 kTextureWrap = 4096.0;
 inline constexpr u32 kLargestTextureScale = 64;
-inline constexpr f32 kTerrainFirstScaleTiles = 12;        // enlarged beyond this many repeats; as in terrain.frag
+inline constexpr f32 kTerrainFirstScaleTiles = 4;        // enlarged beyond this many repeats; as in terrain.frag
 [[nodiscard]] f32 terrainRepeatsPerMetre(f32 tileMetres); // the nearest that fits kTextureWrap
 
 struct PackedTerrainPatch {

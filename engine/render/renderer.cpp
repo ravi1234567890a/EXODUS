@@ -163,7 +163,7 @@ void Renderer::streamTextures(const RenderScene& scene, const TerrainRenderer::P
         u32 size = wantedTextureSize(m.def.tileMetres, distance, pixelsPerRadian);
         // Terrain enlarges its textures with distance, so they never shrink below this on screen.
         if (terrain.count > 0)
-            size = std::max(size, wantedTextureSize(1.0f, kTerrainFirstScaleTiles / 4, pixelsPerRadian));
+            size = std::max(size, wantedTextureSize(1.0f, kTerrainFirstScaleTiles / 2, pixelsPerRadian));
         for (const StreamedTextureId id : m.streamed) m_textures->want(id, size, 1.0f / distance);
     });
     const auto& changed = m_textures->update();
