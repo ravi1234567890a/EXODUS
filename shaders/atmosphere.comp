@@ -1,0 +1,58 @@
+#version 460
+// Puts the air over the lit picture: the sky and the sun where nothing was drawn, and haze in front of surfaces.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+#include "common.glsl"
+#include "atmosphere.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant, scalar) uniform Push { AtmospherePush pc; };
+
+const float kBrightest = 64000.0; // the picture holds 16-bit floats
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    FrameData frame = pc.frame.v;
+    if (any(greaterThanEqual(pixel, ivec2(frame.renderSize)))) return;
+    vec3 color = texelFetch(sampler2D(gTextures[pc.scene], gSamplers[SAMPLER_NEAREST_CLAMP]), pixel, 0).rgb;
+    float depth = texelFetch(sampler2D(gTextures[pc.depth], gSamplers[SAMPLER_NEAREST_CLAMP]), pixel, 0).r;
+
+    vec2 ndc = (vec2(pixel) + 0.5) / frame.renderSize * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+    vec4 near = frame.inverseViewProjection * vec4(ndc, 1.0, 1.0);
+    vec3 direction = normalize(near.xyz / near.w);
+    float surface = 1e30; // metres to what was drawn
+    if (depth > 0.0) {
+        vec4 p = frame.inverseViewProjection * vec4(ndc, depth, 1.0);
+        surface = length(p.xyz / p.w);
+    }
+
+    Atmosphere a = frame.atmosphere;
+    vec3 origin = -a.center; // the camera, from the planet's centre
+    float tMin, tMax;
+    bool ground;
+    Scattering air = Scattering(vec3(0.0), vec3(1.0));
+    if (atmosphereSegment(a, origin, direction, tMin, tMax, ground)) {
+        // A drawn surface ends the ray where it is, also below the ground sphere, in the sea's bed or a valley.
+        if (depth > 0.0) tMax = ground && surface > tMin ? surface : min(tMax, surface);
+        if (tMax > tMin) {
+            // From inside the air, short steps near the camera; from space, even ones.
+            bool inside = tMin <= 0.0;
+            int steps = depth > 0.0 ? int(clamp(8.0 + (tMax - tMin) / 4000.0, 8.0, 40.0)) : 40;
+            air = marchAtmosphere(frame, a, origin, direction, tMin, tMax, steps, inside ? 2.0 : 1.0);
+        }
+    }
+    vec3 light = color * air.transmittance + air.light * frame.sunIlluminance;
+
+    if (depth == 0.0 && !ground) {
+        float cosine = dot(direction, frame.sunDirection);
+        // The sun's disc, with the limb darker than the middle. 1 - cos keeps no precision here, so compare angles.
+        float angle = length(cross(direction, frame.sunDirection));
+        if (cosine > 0.0 && angle < frame.sunAngularRadius) {
+            float x = angle / frame.sunAngularRadius;
+            float limb = 1.0 - 0.6 * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+            float solidAngle = PI * frame.sunAngularRadius * frame.sunAngularRadius;
+            light += frame.sunIlluminance / (solidAngle * 0.8) * limb * air.transmittance;
+        }
+    }
+    imageStore(gImages[pc.result], pixel, vec4(min(light, vec3(kBrightest)), 1.0));
+}

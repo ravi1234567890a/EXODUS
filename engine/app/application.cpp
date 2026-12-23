@@ -130,7 +130,7 @@ Status Application::start(int argc, char** argv) {
     auto d = gpu::Device::create(gd);
     if (!d) return Error{d.error()};
     device = std::move(*d);
-    auto r = render::Renderer::create(*device);
+    auto r = render::Renderer::create(*device, jobs.get());
     if (!r) return Error{r.error()};
     renderer = std::move(*r);
     if (window) {
@@ -280,7 +280,7 @@ void Application::drawOverlay() {
             ImGui::Text("instances %u, drawn %u, %.2f M triangles submitted", r.instances, r.drawnInstances,
                         static_cast<f64>(r.submittedTriangles) * 1e-6);
             int view = static_cast<int>(renderer->settings.debugView);
-            if (ImGui::Combo("view", &view, "lit\0base colour\0normal\0roughness\0metallic\0occlusion\0"))
+            if (ImGui::Combo("view", &view, "lit\0base colour\0normal\0roughness\0metallic\0occlusion\0sun visibility\0"))
                 renderer->settings.debugView = static_cast<render::DebugView>(view);
             ImGui::Checkbox("GPU culling", &renderer->settings.gpuCulling);
             ImGui::SameLine();

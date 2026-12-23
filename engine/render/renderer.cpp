@@ -3,10 +3,13 @@
 #include "platform/image_io.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <glm/gtc/packing.hpp>
+#include <utility>
 
 namespace exo::render {
 namespace {
@@ -14,11 +17,18 @@ constexpr u32 kMaxMaterials = 4096;
 constexpr u32 kMaxVertices = 6u << 20; // 192 MiB
 constexpr u32 kMaxIndices = 24u << 20; // 96 MiB
 constexpr u32 kMaxMeshes = 65536;
+constexpr u32 kViews = 1 + shader::SHADOW_CASCADES; // the camera, then the cascades
+constexpr u32 kCounters = 2 * kViews;               // per view: meshes, terrain patches
+constexpr f32 kMissingTextureTint = 0.35f;
 } // namespace
 
-Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device) {
+Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSystem* jobs) {
     std::unique_ptr<Renderer> r(new Renderer(device));
     r->m_meshes = std::make_unique<MeshPool>(device, kMaxVertices, kMaxIndices, kMaxMeshes);
+    r->m_terrain = std::make_unique<TerrainRenderer>(device);
+    r->m_textures = std::make_unique<TextureStreamer>(device, jobs);
+    if (device.caps().deviceLocalBytes > 0) // leave room for render targets and geometry on small cards
+        r->m_textures->setBudget(std::min<u64>(u64{2048} << 20, device.caps().deviceLocalBytes / 4));
     r->m_materialBuffer =
         device.createBuffer({kMaxMaterials * sizeof(shader::Material), gpu::MemoryKind::Gpu, "materials"});
 
@@ -30,6 +40,17 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device) {
     };
     r->m_cull = take(device.createComputePipeline("cull.comp"));
     r->m_tonemap = take(device.createComputePipeline("tonemap.comp"));
+    r->m_atmosphere = take(device.createComputePipeline("atmosphere.comp"));
+    r->m_transmittance = take(device.createComputePipeline("atmosphere_transmittance.comp"));
+    r->m_multiScattering = take(device.createComputePipeline("atmosphere_multiscatter.comp"));
+    r->m_skyLight = take(device.createComputePipeline("atmosphere_skylight.comp"));
+    constexpr uvec2 kTableSizes[3] = {{256, 64}, {32, 32}, {64, 32}}; // as in atmosphere.glsl
+    for (u32 i = 0; i < 3; ++i)
+        r->m_airTables[i] = device.createTexture({.width = kTableSizes[i].x,
+                                                  .height = kTableSizes[i].y,
+                                                  .format = kHdrFormat,
+                                                  .usage = gpu::TextureUsage::Sampled | gpu::TextureUsage::Storage,
+                                                  .name = "atmosphere table"});
     gpu::GraphicsPipelineDesc mesh;
     mesh.name = "mesh";
     mesh.vertexShader = "mesh.vert";
@@ -40,6 +61,27 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device) {
     mesh.name = "mesh wireframe";
     mesh.wireframe = true;
     r->m_meshWire = take(device.createGraphicsPipeline(mesh));
+    gpu::GraphicsPipelineDesc terrain = mesh;
+    terrain.name = "terrain";
+    terrain.vertexShader = "terrain.vert";
+    terrain.fragmentShader = "terrain.frag";
+    terrain.wireframe = false;
+    r->m_terrainPipeline = take(device.createGraphicsPipeline(terrain));
+    terrain.name = "terrain wireframe";
+    terrain.wireframe = true;
+    r->m_terrainWire = take(device.createGraphicsPipeline(terrain));
+
+    gpu::GraphicsPipelineDesc shadow;
+    shadow.name = "mesh shadow";
+    shadow.vertexShader = "mesh_shadow.vert";
+    shadow.depthFormat = kDepthFormat;
+    shadow.depthClamp = true;
+    shadow.depthBiasSlope = -1.5f;
+    r->m_meshShadow = take(device.createGraphicsPipeline(shadow));
+    shadow.name = "terrain shadow";
+    shadow.vertexShader = "terrain_shadow.vert";
+    r->m_terrainShadow = take(device.createGraphicsPipeline(shadow));
+
     gpu::GraphicsPipelineDesc line;
     line.name = "debug lines";
     line.vertexShader = "line.vert";
@@ -57,47 +99,91 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device) {
 
 Renderer::~Renderer() {
     finishScreenshots(true);
-    for (FrameBuffer* b : {&m_frameData, &m_instances, &m_lines, &m_countReadback})
-        for (auto h : b->handle) m_device.destroy(h);
+    for (auto h : m_countReadback) m_device.destroy(h);
     m_device.destroy(m_materialBuffer);
-}
-
-void* Renderer::writable(FrameBuffer& b, u64 bytes, const char* name, u64* address) {
-    gpu::BufferHandle& h = b.handle[m_device.frameSlot()];
-    if (!h || m_device.get(h).desc.size < bytes) {
-        m_device.destroy(h);
-        h = m_device.createBuffer({std::max<u64>(bytes + bytes / 2, 4096), gpu::MemoryKind::Upload, name});
-    }
-    *address = m_device.get(h).address;
-    return m_device.get(h).mapped;
+    for (auto h : m_airTables) m_device.destroy(h);
 }
 
 // ---------------------------------------------------------------- materials
 
 MaterialHandle Renderer::addMaterial(const MaterialDef& def, const MaterialTextures& textures) {
     EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
-    const MaterialHandle h = m_materials.insert({});
-    uploadMaterial(h, def, textures);
-    return h;
+    return m_materials.insert({def, textures});
+}
+MaterialHandle Renderer::addStreamedMaterial(const MaterialDef& def) {
+    EXO_ASSERT(m_materials.size() < kMaxMaterials, "too many materials");
+    MaterialRecord record{def, {}, true};
+    const std::string* paths[] = {&def.baseColorTexture, &def.normalTexture, &def.ormTexture, &def.heightTexture};
+    for (int i = 0; i < 4; ++i)
+        if (!paths[i]->empty()) record.streamed[i] = m_textures->acquire(*paths[i]);
+    return m_materials.insert(std::move(record));
 }
 void Renderer::updateMaterial(MaterialHandle h, const MaterialDef& def, const MaterialTextures& textures) {
-    EXO_ASSERT(m_materials.get(h), "stale material handle");
-    uploadMaterial(h, def, textures);
+    MaterialRecord* m = m_materials.get(h);
+    EXO_ASSERT(m && !m->isStreamed, "stale or streamed material handle");
+    m->def = def;
+    m->textures = textures;
+    m->dirty = true;
 }
-void Renderer::removeMaterial(MaterialHandle h) { m_materials.remove(h); }
+void Renderer::removeMaterial(MaterialHandle h) {
+    const MaterialRecord m = m_materials.remove(h);
+    for (const StreamedTextureId id : m.streamed) m_textures->release(id);
+}
 
-void Renderer::uploadMaterial(MaterialHandle h, const MaterialDef& def, const MaterialTextures& textures) {
-    const auto index = [&](gpu::TextureHandle t) { return t ? m_device.get(t).sampledIndex : gpu::kNoTexture; };
-    shader::Material m{};
-    m.baseColor = def.baseColor;
-    m.roughness = def.roughness;
-    m.metallic = def.metallic;
-    m.emissive = def.emissive;
-    m.baseColorTexture = index(textures.baseColor);
-    m.normalTexture = index(textures.normal);
-    m.ormTexture = index(textures.orm);
-    m.uvScale = 1.0f / def.tileMetres;
-    m_device.upload<shader::Material>(m_materialBuffer, u64{h.index} * sizeof(m), std::span(&m, 1));
+void Renderer::uploadMaterials() {
+    m_materials.forEach([&](MaterialHandle h, MaterialRecord& r) {
+        if (!std::exchange(r.dirty, false)) return;
+        const gpu::TextureHandle fixed[] = {r.textures.baseColor, r.textures.normal, r.textures.orm, r.textures.height};
+        const auto index = [&](int i) {
+            if (r.isStreamed) return m_textures->sampledIndex(r.streamed[i]);
+            return fixed[i] ? m_device.get(fixed[i]).sampledIndex : gpu::kNoTexture;
+        };
+        shader::Material m{};
+        m.baseColor = r.def.baseColor;
+        m.roughness = r.def.roughness;
+        m.metallic = r.def.metallic;
+        m.emissive = r.def.emissive;
+        m.baseColorTexture = index(0);
+        m.normalTexture = index(1);
+        m.ormTexture = index(2);
+        m.heightTexture = index(3);
+        if (r.streamed[0] && m.baseColorTexture == gpu::kNoTexture) m.baseColor *= kMissingTextureTint;
+        m.uvScale = 1.0f / r.def.tileMetres;
+        m.terrainScale = terrainRepeatsPerMetre(r.def.tileMetres);
+        m.heightMetres = r.def.heightMetres;
+        m_device.upload<shader::Material>(m_materialBuffer, u64{h.index} * sizeof(m), std::span(&m, 1));
+    });
+}
+
+void Renderer::streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian) {
+    constexpr f32 kUnused = 1e30f;
+    m_materials.forEach([](MaterialHandle, MaterialRecord& m) { m.nearest = kUnused; });
+    const auto use = [&](MaterialHandle h, f32 distance) {
+        if (MaterialRecord* m = m_materials.get(h)) m->nearest = std::min(m->nearest, distance);
+    };
+    for (const MeshInstance& i : scene.instances) {
+        if (!m_meshes->alive(i.mesh)) continue;
+        const f32 scale = std::max({std::abs(i.scale.x), std::abs(i.scale.y), std::abs(i.scale.z)});
+        const vec4 sphere = m_meshes->boundingSphere(i.mesh);
+        const dvec3 center = i.position + dquat(i.orientation) * dvec3(vec3(sphere) * i.scale);
+        use(i.material, static_cast<f32>(glm::length(center - scene.camera.position)) - sphere.w * scale);
+    }
+    if (terrain.count > 0) m_terrain->forEachMaterialDistance(use);
+    m_materials.forEach([&](MaterialHandle, MaterialRecord& m) {
+        if (!m.isStreamed || m.nearest >= kUnused) return;
+        const f32 distance = std::max(m.nearest, 0.5f);
+        u32 size = wantedTextureSize(m.def.tileMetres, distance, pixelsPerRadian);
+        // Terrain enlarges its textures with distance, so they never shrink below this on screen.
+        if (terrain.count > 0)
+            size = std::max(size, wantedTextureSize(1.0f, kTerrainFirstScaleTiles / 2, pixelsPerRadian));
+        for (const StreamedTextureId id : m.streamed) m_textures->want(id, size, 1.0f / distance);
+    });
+    const auto& changed = m_textures->update();
+    if (changed.empty()) return;
+    m_materials.forEach([&](MaterialHandle, MaterialRecord& m) {
+        for (const StreamedTextureId id : m.streamed)
+            if (id && std::find(changed.begin(), changed.end(), id) != changed.end()) m.dirty = true;
+    });
 }
 
 // ---------------------------------------------------------------- frame
@@ -105,34 +191,28 @@ void Renderer::uploadMaterial(MaterialHandle h, const MaterialDef& def, const Ma
 void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 size) {
     m_meshes->beginFrame();
 
-    // The culling result written two frames ago by this slot has reached the CPU by now.
-    if (const auto h = m_countReadback.handle[m_device.frameSlot()]; h)
-        m_stats.drawnInstances = *static_cast<const u32*>(m_device.get(h).mapped);
+    m_terrain->beginFrame();
 
-    // --- frame constants ---
-    u64 frameAddress = 0;
-    auto* frame = static_cast<shader::FrameData*>(
-        writable(m_frameData, sizeof(shader::FrameData), "frame data", &frameAddress));
-    shader::FrameData f{};
-    const f32 aspect = static_cast<f32>(size.x) / static_cast<f32>(size.y);
-    f.viewProjection = infiniteReversedProjection(scene.camera.verticalFov, aspect, scene.camera.nearPlane) *
-                       cameraRelativeView(scene.camera.orientation);
-    f.inverseViewProjection = glm::inverse(f.viewProjection);
-    frustumPlanes(f.viewProjection, f.frustum);
-    f.sunDirection = glm::normalize(scene.sunDirection);
-    f.sunIlluminance = scene.sunIlluminance;
-    f.ambientLuminance = scene.ambientLuminance;
-    f.exposure = 1.0f / (1.2f * std::exp2(scene.exposureEv100)); // saturation-based sensitivity
-    f.time = static_cast<f32>(std::fmod(scene.time, 3600.0));
-    f.frameIndex = static_cast<u32>(m_device.frameNumber());
-    f.renderSize = vec2(size);
-    f.debugView = static_cast<u32>(settings.debugView);
-    std::memcpy(frame, &f, sizeof(f));
+    // The culling result written two frames ago by this slot has reached the CPU by now.
+    if (const auto h = m_countReadback[m_device.frameSlot()]; h) {
+        const u32* counts = static_cast<const u32*>(m_device.get(h).mapped);
+        m_stats.drawnInstances = counts[0];
+        m_stats.drawnTerrainPatches = counts[1];
+        m_stats.drawnTerrainTriangles = u64{counts[1]} * m_terrain->trianglesPerPatch();
+        m_stats.shadowDraws = 0;
+        for (u32 i = 2; i < kCounters; ++i) m_stats.shadowDraws += counts[i];
+    }
+
+    const u64 materials = m_device.get(m_materialBuffer).address;
+    const TerrainRenderer::Prepared terrain = m_terrain->prepare(scene.terrain, scene.camera.position, materials);
+    m_stats.terrainPatches = terrain.visible;
+    streamTextures(scene, terrain, static_cast<f32>(size.y) / (2.0f * std::tan(scene.camera.verticalFov * 0.5f)));
+
+    uploadMaterials();
 
     // --- instances: doubles become camera-relative floats here, and only here ---
-    u64 instanceAddress = 0;
-    auto* gpuInstances = static_cast<shader::Instance*>(writable(
-        m_instances, std::max<u64>(scene.instances.size(), 1) * sizeof(shader::Instance), "instances", &instanceAddress));
+    auto* gpuInstances = m_instances.write<shader::Instance>(scene.instances.size());
+    const u64 instanceAddress = m_instances.address();
     u32 count = 0;
     m_stats.submittedTriangles = 0;
     for (const MeshInstance& i : scene.instances) {
@@ -153,7 +233,72 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     }
     m_stats.instances = count;
 
+    // --- frame constants ---
+    auto* frame = m_frameData.write<shader::FrameData>(1);
+    const u64 frameAddress = m_frameData.address();
+    shader::FrameData f{};
+    const f32 aspect = static_cast<f32>(size.x) / static_cast<f32>(size.y);
+    f.viewProjection = infiniteReversedProjection(scene.camera.verticalFov, aspect, scene.camera.nearPlane) *
+                       cameraRelativeView(scene.camera.orientation);
+    f.inverseViewProjection = glm::inverse(f.viewProjection);
+    frustumPlanes(f.viewProjection, f.frustum);
+    f.sunDirection = glm::normalize(scene.sunDirection);
+    f.sunIlluminance = scene.sunIlluminance;
+    f.ambientLuminance = scene.ambientLuminance;
+    f.exposure = 1.0f / (1.2f * std::exp2(scene.exposureEv100)); // saturation-based sensitivity
+    f.time = static_cast<f32>(std::fmod(scene.time, 3600.0));
+    f.frameIndex = static_cast<u32>(m_device.frameNumber());
+    f.renderSize = vec2(size);
+    f.debugView = static_cast<u32>(settings.debugView);
+    f.sunAngularRadius = scene.sunAngularRadius;
+    f32 shadowDistance = settings.shadows.distance;
+    if (terrain.count > 0) {
+        const auto& morph = scene.terrain.morph;
+        f.planetCenter = vec3(scene.terrain.center - scene.camera.position);
+        f.planetRadius = static_cast<f32>(morph.lodRadius); // the lowest ground, so that no valley loses the sun early
+        shadowDistance = shadowDistanceAt(shadowDistance, morph.cameraRadius - morph.lodRadius);
+    }
+    const bool shadows = settings.shadows.enabled && count + terrain.count > 0;
+    const u32 cascadeTexels = settings.shadows.atlasSize / 2;
+    f.shadowAtlas = gpu::kNoTexture;
+    computeCascades(scene.camera, aspect, f.sunDirection, shadowDistance, cascadeTexels, f.cascades);
+
+    // --- atmosphere ---
+    const AtmosphereDesc& desc = scene.atmosphere;
+    f64 groundRadius = desc.groundRadius;
+    dvec3 airCenter = desc.center;
+    if (groundRadius <= 0.0 && terrain.count > 0) {
+        groundRadius = scene.terrain.morph.planetRadius;
+        airCenter = scene.terrain.center;
+    }
+    const bool air = desc.enabled && groundRadius > 0.0;
+    bool makeTables = false;
+    if (air) {
+        shader::Atmosphere a{};
+        a.bottomRadius = static_cast<f32>(groundRadius);
+        a.topRadius = static_cast<f32>(groundRadius + desc.height);
+        a.rayleighScattering = desc.rayleighScattering;
+        a.rayleighScaleHeight = desc.rayleighScaleHeight;
+        a.mieScattering = desc.mieScattering;
+        a.mieAbsorption = desc.mieAbsorption;
+        a.mieScaleHeight = desc.mieScaleHeight;
+        a.miePhaseG = desc.miePhaseG;
+        a.ozoneAbsorption = desc.ozoneAbsorption;
+        a.ozoneHeight = desc.ozoneHeight;
+        a.ozoneHalfWidth = desc.ozoneHalfWidth;
+        a.groundAlbedo = desc.groundAlbedo;
+        // The tables depend on everything but where the planet is; a.center is still zero here.
+        makeTables = !m_airReady || std::memcmp(&a, &m_air, sizeof(a)) != 0;
+        m_air = a;
+        a.center = vec3(airCenter - scene.camera.position);
+        f.atmosphere = a;
+        f.transmittanceLut = m_device.get(m_airTables[0]).sampledIndex;
+        f.multiScatteringLut = m_device.get(m_airTables[1]).sampledIndex;
+        f.skyLightLut = m_device.get(m_airTables[2]).sampledIndex;
+    }
+
     // --- passes ---
+    std::memcpy(frame, &f, sizeof(f));
     m_graph.begin();
     const auto hdr = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "hdr"});
     const auto depth =
@@ -162,65 +307,177 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         m_graph.createTexture({.width = size.x, .height = size.y, .format = kOutputFormat, .name = "output"});
     const auto vertices = m_graph.importBuffer("vertices", m_meshes->vertexBuffer());
     const auto indices = m_graph.importBuffer("indices", m_meshes->indexBuffer());
+    const auto shadowAtlas = m_graph.createTexture({.width = settings.shadows.atlasSize,
+                                                    .height = settings.shadows.atlasSize,
+                                                    .format = kDepthFormat,
+                                                    .name = "shadow atlas"});
+    // One buffer of draw commands: for every view first the meshes, then the terrain patches.
     const u32 capacity = std::max(1024u, std::bit_ceil(count));
+    const u32 terrainCapacity = std::max(256u, std::bit_ceil(terrain.count));
+    const u32 perView = capacity + terrainCapacity;
     const auto draws = m_graph.createBuffer(
-        {capacity * sizeof(shader::DrawCommand), gpu::MemoryKind::Gpu, "draw commands"});
-    const auto drawCount = m_graph.createBuffer({sizeof(u32), gpu::MemoryKind::Gpu, "draw count"});
+        {u64{kViews} * perView * sizeof(shader::DrawCommand), gpu::MemoryKind::Gpu, "draw commands"});
+    const auto drawCounts = m_graph.createBuffer({kCounters * sizeof(u32), gpu::MemoryKind::Gpu, "draw counts"});
     const u64 meshTable = m_device.get(m_meshes->meshBuffer()).address;
+    const u32 views = shadows ? kViews : 1;
+    const std::array<f32, shader::SHADOW_CASCADES> cascadeTexel = {
+        f.cascades[0].texelMetres, f.cascades[1].texelMetres, f.cascades[2].texelMetres, f.cascades[3].texelMetres};
+
+    // Draws what culling left of one view.
+    const auto drawMeshes = [=, this](PassContext& c, u32 view, gpu::PipelineHandle pipeline) {
+        if (count == 0) return;
+        c.cmd.bind(pipeline);
+        c.cmd.push(shader::ScenePush{frameAddress, m_device.get(m_meshes->vertexBuffer()).address, meshTable, materials,
+                                     instanceAddress, view - 1});
+        c.cmd.bindIndexBuffer(m_meshes->indexBuffer());
+        c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCounts), count,
+                                       u64{view} * perView * sizeof(shader::DrawCommand), 2 * view * sizeof(u32));
+        ++m_stats.drawCalls;
+    };
+    const auto drawTerrain = [=, this](PassContext& c, u32 view, gpu::PipelineHandle pipeline) {
+        if (terrain.count == 0) return;
+        c.cmd.bind(pipeline);
+        c.cmd.push(shader::TerrainPush{frameAddress, terrain.view, view - 1});
+        c.cmd.bindIndexBuffer(terrain.indices);
+        c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCounts), terrain.count,
+                                       (u64{view} * perView + capacity) * sizeof(shader::DrawCommand),
+                                       (2 * view + 1) * sizeof(u32));
+        ++m_stats.drawCalls;
+    };
+    m_stats.drawCalls = 0;
 
     m_graph.addPass(
-        "cull reset", PassKind::Transfer, [&](PassBuilder& p) { p.use(drawCount, Access::TransferWrite); },
-        [=](PassContext& c) { c.cmd.fill(c.buffer(drawCount), 0); });
+        "cull reset", PassKind::Transfer, [&](PassBuilder& p) { p.use(drawCounts, Access::TransferWrite); },
+        [=](PassContext& c) { c.cmd.fill(c.buffer(drawCounts), 0); });
     m_graph.addPass(
         "cull", PassKind::Compute,
         [&](PassBuilder& p) {
-            p.use(drawCount, Access::StorageReadWrite);
+            p.use(drawCounts, Access::StorageReadWrite);
             p.use(draws, Access::StorageWrite);
         },
         [=, this](PassContext& c) {
             c.cmd.bind(m_cull);
-            c.cmd.push(shader::CullPush{frameAddress, meshTable, instanceAddress, c.address(draws),
-                                        c.address(drawCount), count, settings.gpuCulling ? 1u : 0u});
-            c.cmd.dispatch((count + 63) / 64);
+            for (u32 view = 0; view < views; ++view) {
+                const u64 planes = frameAddress + (view == 0 ? offsetof(shader::FrameData, frustum)
+                                                             : offsetof(shader::FrameData, cascades) +
+                                                                   (view - 1) * sizeof(shader::ShadowCascade) +
+                                                                   offsetof(shader::ShadowCascade, planes));
+                const u32 enabled = settings.gpuCulling ? 1u : 0u;
+                const f32 smallest = view == 0 ? 0.0f : cascadeTexel[view - 1]; // thinner than its shadow's texels
+                const u64 commands = c.address(draws) + u64{view} * perView * sizeof(shader::DrawCommand);
+                const u64 counts = c.address(drawCounts) + 2 * view * sizeof(u32);
+                const u32 patches = view == 0 ? terrain.visible : terrain.count;
+                c.cmd.push(
+                    shader::CullPush{planes, meshTable, instanceAddress, commands, counts, count, enabled, smallest});
+                c.cmd.dispatch((count + 63) / 64);
+                c.cmd.push(shader::CullPush{planes, terrain.meshes, terrain.instances,
+                                            commands + capacity * sizeof(shader::DrawCommand), counts + sizeof(u32),
+                                            patches, enabled, smallest});
+                c.cmd.dispatch((patches + 63) / 64);
+            }
         });
+    if (shadows)
+        m_graph.addPass(
+            "sun shadows", PassKind::Graphics,
+            [&](PassBuilder& p) {
+                p.depth(shadowAtlas, LoadOp::Clear);
+                p.use(draws, Access::IndirectRead);
+                p.use(drawCounts, Access::IndirectRead);
+                p.use(vertices, Access::ShaderReadGraphics);
+                p.use(indices, Access::IndexRead);
+            },
+            [=, this](PassContext& c) {
+                for (u32 i = 0; i < shader::SHADOW_CASCADES; ++i) {
+                    c.cmd.setViewport(ivec2(i & 1, i >> 1) * static_cast<i32>(cascadeTexels), uvec2(cascadeTexels));
+                    drawMeshes(c, i + 1, m_meshShadow);
+                    drawTerrain(c, i + 1, m_terrainShadow);
+                }
+            });
+    // The tables are made again only when the air changes.
+    TextureRef tables[3];
+    if (air) {
+        const Access before = m_airReady ? Access::SampledGraphics : Access::None;
+        const char* const names[3] = {"transmittance", "multiple scattering", "sky light"};
+        const gpu::PipelineHandle pipelines[3] = {m_transmittance, m_multiScattering, m_skyLight};
+        const uvec2 sizes[3] = {{256, 64}, {32, 32}, {64, 32}};
+        for (u32 i = 0; i < 3; ++i)
+            tables[i] = m_graph.importTexture(names[i], m_airTables[i], before, Access::SampledGraphics);
+        if (makeTables) {
+            for (u32 i = 0; i < 3; ++i)
+                m_graph.addPass(
+                    names[i], PassKind::Compute,
+                    [&](PassBuilder& p) {
+                        for (u32 earlier = 0; earlier < i; ++earlier) p.use(tables[earlier], Access::SampledCompute);
+                        p.use(tables[i], Access::StorageWrite);
+                    },
+                    [=, this, table = tables[i], pipeline = pipelines[i], extent = sizes[i]](PassContext& c) {
+                        c.cmd.bind(pipeline);
+                        c.cmd.push(shader::AtmosphereLutPush{frameAddress, c.storage(table)});
+                        c.cmd.dispatchPixels(extent.x, extent.y);
+                    });
+            m_airReady = true;
+        }
+    }
     m_graph.addPass(
         "opaque", PassKind::Graphics,
         [&](PassBuilder& p) {
             p.color(hdr, LoadOp::Clear);
             p.depth(depth, LoadOp::Clear);
             p.use(draws, Access::IndirectRead);
-            p.use(drawCount, Access::IndirectRead);
+            p.use(drawCounts, Access::IndirectRead);
             p.use(vertices, Access::ShaderReadGraphics);
             p.use(indices, Access::IndexRead);
+            if (shadows) p.use(shadowAtlas, Access::SampledGraphics);
+            if (air)
+                for (const TextureRef t : tables) p.use(t, Access::SampledGraphics);
         },
         [=, this](PassContext& c) {
-            if (count == 0) return;
-            c.cmd.bind(settings.wireframe ? m_meshWire : m_mesh);
-            c.cmd.push(shader::ScenePush{frameAddress, c.address(vertices), meshTable,
-                                         m_device.get(m_materialBuffer).address, instanceAddress});
-            c.cmd.bindIndexBuffer(c.buffer(indices));
-            c.cmd.drawIndexedIndirectCount(c.buffer(draws), c.buffer(drawCount), count);
+            // The atlas is a graph resource, so its index is known only now; nothing on the GPU has read this yet.
+            if (shadows) frame->shadowAtlas = c.sampled(shadowAtlas);
+            drawMeshes(c, 0, settings.wireframe ? m_meshWire : m_mesh);
+            drawTerrain(c, 0, settings.wireframe ? m_terrainWire : m_terrainPipeline);
         });
 
     // Statistics for the overlay.
-    gpu::BufferHandle& readback = m_countReadback.handle[m_device.frameSlot()];
-    if (!readback) readback = m_device.createBuffer({sizeof(u32), gpu::MemoryKind::Readback, "draw count readback"});
+    gpu::BufferHandle& readback = m_countReadback[m_device.frameSlot()];
+    if (!readback) {
+        readback = m_device.createBuffer({kCounters * sizeof(u32), gpu::MemoryKind::Readback, "draw count readback"});
+        std::memset(m_device.get(readback).mapped, 0, kCounters * sizeof(u32));
+    }
     const auto countOut = m_graph.importBuffer("draw count readback", readback);
     m_graph.addPass(
-        "read back draw count", PassKind::Transfer,
+        "read back draw counts", PassKind::Transfer,
         [&](PassBuilder& p) {
-            p.use(drawCount, Access::TransferRead);
+            p.use(drawCounts, Access::TransferRead);
             p.use(countOut, Access::TransferWrite);
         },
-        [=](PassContext& c) { c.cmd.copy(c.buffer(drawCount), c.buffer(countOut), 0, 0, sizeof(u32)); });
+        [=](PassContext& c) { c.cmd.copy(c.buffer(drawCounts), c.buffer(countOut), 0, 0, kCounters * sizeof(u32)); });
 
-    const SceneTargets targets{hdr, depth, frameAddress, size};
+    // The air goes over the finished surfaces; what follows draws over the result.
+    TextureRef lit = hdr;
+    if (air && settings.debugView == DebugView::Off) {
+        lit = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "lit"});
+        m_graph.addPass(
+            "atmosphere", PassKind::Compute,
+            [&](PassBuilder& p) {
+                p.use(hdr, Access::SampledCompute);
+                p.use(depth, Access::SampledCompute);
+                for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                p.use(lit, Access::StorageWrite);
+            },
+            [=, this](PassContext& c) {
+                c.cmd.bind(m_atmosphere);
+                c.cmd.push(shader::AtmospherePush{frameAddress, c.sampled(hdr), c.sampled(depth), c.storage(lit)});
+                c.cmd.dispatchPixels(size.x, size.y);
+            });
+    }
+
+    const SceneTargets targets{lit, depth, frameAddress, size};
     for (const auto& hook : m_hooks) hook(m_graph, targets);
 
     if (!scene.debugLines.empty()) {
-        u64 lineAddress = 0;
-        auto* lines = static_cast<shader::LineVertex*>(
-            writable(m_lines, scene.debugLines.size() * 2 * sizeof(shader::LineVertex), "debug lines", &lineAddress));
+        auto* lines = m_lines.write<shader::LineVertex>(scene.debugLines.size() * 2);
+        const u64 lineAddress = m_lines.address();
         u32 n = 0;
         for (const auto& l : scene.debugLines)
             for (const dvec3& end : {l.from, l.to})
@@ -228,7 +485,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         m_graph.addPass(
             "debug lines", PassKind::Graphics,
             [&](PassBuilder& p) {
-                p.color(hdr, LoadOp::Load);
+                p.color(lit, LoadOp::Load);
                 p.depthTestOnly(depth);
             },
             [=, this](PassContext& c) {
@@ -241,23 +498,22 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     m_graph.addPass(
         "tonemap", PassKind::Compute,
         [&](PassBuilder& p) {
-            p.use(hdr, Access::SampledCompute);
+            p.use(lit, Access::SampledCompute);
             p.use(output, Access::StorageWrite);
         },
         [=, this](PassContext& c) {
             c.cmd.bind(m_tonemap);
-            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(hdr), c.storage(output)});
+            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(lit), c.storage(output)});
             c.cmd.dispatchPixels(size.x, size.y);
         });
     if (m_overlay)
         m_graph.addPass(
             "overlay", PassKind::Graphics, [&](PassBuilder& p) { p.color(output, LoadOp::Load); }, m_overlay);
 
-    if (!m_screenshotPath.empty()) {
-        const auto buffer =
-            m_device.createBuffer({u64{size.x} * size.y * 4, gpu::MemoryKind::Readback, "screenshot"});
-        m_screenshots.push_back({std::move(m_screenshotPath), buffer, size, m_device.frameNumber()});
-        m_screenshotPath.clear();
+    if (m_captureRequest) {
+        const auto buffer = m_device.createBuffer({u64{size.x} * size.y * 4, gpu::MemoryKind::Readback, "screenshot"});
+        m_screenshots.push_back({std::move(m_captureRequest), buffer, size, m_device.frameNumber()});
+        m_captureRequest = nullptr;
         const auto shot = m_graph.importBuffer("screenshot", buffer);
         m_graph.addPass(
             "screenshot", PassKind::Transfer,
@@ -284,15 +540,23 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     m_graph.execute(cmd);
 }
 
+void Renderer::requestScreenshot(std::string path) {
+    requestCapture([path = std::move(path)](uvec2 size, std::span<const u8> pixels) {
+        const Status saved = savePng(path, size, pixels);
+        if (saved.ok())
+            LOG_INFO("render", "saved {}", path);
+        else
+            LOG_ERROR("render", "{}", saved.error());
+    });
+}
+
 void Renderer::finishScreenshots(bool wait) {
     if (m_screenshots.empty()) return;
     if (wait) m_device.waitIdle();
     std::erase_if(m_screenshots, [&](const Screenshot& s) {
         if (!wait && m_device.frameNumber() < s.frame + gpu::kFramesInFlight) return false;
         const auto* pixels = static_cast<const u8*>(m_device.get(s.buffer).mapped);
-        const Status saved = savePng(s.path, s.size, std::span(pixels, size_t{s.size.x} * s.size.y * 4));
-        if (saved.ok()) LOG_INFO("render", "saved {}", s.path);
-        else LOG_ERROR("render", "{}", saved.error());
+        s.done(s.size, std::span(pixels, size_t{s.size.x} * s.size.y * 4));
         m_device.destroy(s.buffer);
         return true;
     });
