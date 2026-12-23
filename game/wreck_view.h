@@ -1,5 +1,6 @@
 #pragma once
 // What the story puts on the planet: draws the model at each site and says where on it things are scanned and used.
+#include "flight/walker.h"
 #include "gameplay/session.h"
 #include "planet/sites.h"
 #include "render/renderer.h"
@@ -22,6 +23,8 @@ public:
     // Where the guards stand, and the hulls that hide the player from them.
     [[nodiscard]] const std::vector<dvec3>& guardPosts() const { return m_posts; }
     [[nodiscard]] const std::vector<gameplay::Occluder>& occluders() const { return m_occluders; }
+    // What a walker can bump into and stand on. Valid as long as this view.
+    [[nodiscard]] std::vector<flight::Hull> hulls() const;
     // `scene.camera` must already be set; positions are in the planet surface frame.
     void render(render::RenderScene& scene, u32 viewportHeight) const;
 
@@ -38,6 +41,7 @@ private:
         dvec3 position{0.0};
         dquat orientation{1.0, 0.0, 0.0, 0.0};
         std::vector<Level> levels; // finest first
+        physics::Collider collider; // empty if there is no collision file
     };
     WreckView() = default;
 

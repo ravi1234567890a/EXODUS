@@ -21,6 +21,33 @@ void Walker::ground(const dvec3& direction, f64& floor, f64& water) const {
     water = std::max(floor, planet.radius + surface);
 }
 
+void Walker::collide(std::span<const Hull> hulls, dvec3& feet, dvec3& along, f64& vertical) {
+    const dvec3 up = glm::normalize(feet);
+    for (const Hull& hull : hulls) {
+        const dquat toModel = glm::conjugate(hull.orientation);
+        // Two spheres, from a step above the feet to the top of the head. Each push frees the deepest box only.
+        for (int pass = 0; pass < 4; ++pass)
+            for (const f64 height : {kStepHeight + kRadius, kEyeHeight - kRadius + 0.1}) {
+                const auto push =
+                    physics::pushSphere(*hull.collider, toModel * (feet + up * height - hull.position), kRadius);
+                if (!push) continue;
+                const dvec3 normal = hull.orientation * push->normal;
+                const dvec3 sideways = level(normal, up);
+                const f64 flat = glm::length(sideways);
+                if (flat > 0.5) { // a wall: slide along it
+                    const dvec3 out = sideways / flat;
+                    feet += out * (push->depth / flat);
+                    along -= out * std::min(0.0, glm::dot(along, out));
+                } else if (glm::dot(normal, up) < 0.0) { // a ceiling
+                    feet -= up * push->depth;
+                    vertical = std::min(vertical, 0.0);
+                } else {
+                    feet += up * push->depth;
+                }
+            }
+    }
+}
+
 void Walker::place(const dvec3& position, const dvec3& facing, f64 pitch) {
     const dvec3 up = glm::normalize(position);
     f64 floor = 0, water = 0;
@@ -40,7 +67,8 @@ void Walker::turn(glm::dvec2 by) {
     m_pitch = glm::clamp(m_pitch + by.y, -1.5, 1.5);
 }
 
-void Walker::step(const WalkInput& input, std::span<const Obstacle> obstacles, f64 dt) {
+void Walker::step(const WalkInput& input, std::span<const Obstacle> obstacles, f64 dt,
+                  std::span<const Hull> hulls) {
     m_previous = m_feet;
     const dvec3 up = glm::normalize(m_feet);
     const dvec3 right = glm::cross(m_heading, up);
@@ -75,6 +103,18 @@ void Walker::step(const WalkInput& input, std::span<const Obstacle> obstacles, f
             next += out * (o.radius + kRadius - distance);
             along -= out * std::min(0.0, glm::dot(along, out));
         }
+    }
+
+    collide(hulls, next, along, vertical);
+    // Decks and ledges: the highest one under the body that is no more than a step above where the feet were, so
+    // that a fall does not pass through a floor.
+    const f64 from = std::max(glm::length(m_feet), glm::length(next)) + kStepHeight;
+    for (const Hull& hull : hulls) {
+        const dvec3 top = glm::normalize(next) * from;
+        const dquat toModel = glm::conjugate(hull.orientation);
+        const auto hit = physics::raycast(*hull.collider, toModel * (top - hull.position),
+                                          toModel * -glm::normalize(next), from - glm::length(next) + kStepHeight);
+        if (hit) support = std::max(support, from - hit->distance);
     }
 
     f64 floor = 0, water = 0, before = 0, waterBefore = 0;

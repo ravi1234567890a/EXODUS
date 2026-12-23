@@ -30,6 +30,8 @@ public:
 
     [[nodiscard]] bool flying() const { return !m_free && !m_onFoot; } // at the ship's controls
     [[nodiscard]] bool onFoot() const { return m_onFoot; }
+    // The wrecks, for the walker. What they point at must live as long as this is updated.
+    void setHulls(std::vector<flight::Hull> hulls) { m_hulls = std::move(hulls); }
     [[nodiscard]] bool freeCamera() const { return m_free; }
     // The missions fit the engine core. `game.engine_core = 1` fits it from the start.
     void setEngineCore(bool fitted) { m_ship.upgrades.engineCore = fitted || m_coreFromStart; }
@@ -65,6 +67,7 @@ private:
     flight::WalkInput m_walk;
     std::vector<scatter::Solid> m_solids;    // reused every step
     std::vector<flight::Obstacle> m_obstacles;
+    std::vector<flight::Hull> m_hulls;
     std::vector<gameplay::ShipEvent> m_boarding; // events the flight model does not know of
     f64 m_time = 0.0;
     bool m_coreFromStart = false;
