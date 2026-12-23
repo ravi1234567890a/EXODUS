@@ -633,6 +633,12 @@ TEST_CASE("clouds: white against the sky, seen from below and from space, hidden
     CHECK(cloudy.z < 1.4f * cloudy.x);         // grey to white cloud
     CHECK(cloudy.x > 2.0f * clear.x);
 
+    // Inside the layer, in the thick of it: cloud all around, not sky.
+    f.scene.camera.position = {0.0, 2500.0, 0.0};
+    f.scene.camera.orientation = dquat(1.0, 0.0, 0.0, 0.0);
+    const vec3 inside = colour(f.render(size, 4));
+    CHECK(inside.z < 1.5f * inside.x);
+
     // From 400 km up, looking down on black ground: only air and cloud.
     f.scene.camera.position = {0.0, 4.0e5, 0.0};
     f.scene.camera.orientation = glm::angleAxis(-glm::half_pi<f64>(), dvec3(1.0, 0.0, 0.0));

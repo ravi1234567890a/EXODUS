@@ -11,7 +11,7 @@ What the renderer does today, and what it does not do yet. Interfaces are docume
 2. **sun shadows**: draws the survivors into the four quarters of one 4096x4096 depth atlas.
 3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
 4. **water**: draws the sea over the land and its bed.
-5. **atmosphere** (compute): puts the sky and haze over the picture.
+5. **clouds** (compute, half size), then **atmosphere** (compute): puts the sky, haze and clouds over the picture.
 6. Scene hooks.
 7. **anti-aliasing** (compute): blends the picture with the frames before it.
 8. Debug lines, which are not shifted or blended.
@@ -97,9 +97,24 @@ colours now around the pixel, which removes what has newly appeared.
   colours around them instead, so they can look softer or faintly smeared while they move. They need their own motion
   vectors, which are not written yet.
 
+## Clouds (`shaders/clouds.comp`)
+
+A layer around the planet, 1.5 to 4.5 km up by default (`RenderScene::clouds`, `CloudDesc`), in scenes that have air.
+Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, cloud
+shapes over kilometres and eroded edges nearby. No textures are used, made or shipped; the shapes are computed like the
+terrain's. Each ray takes up to 80 steps, with 5 more towards the sun from each step inside a cloud. Light scattered
+many times is a stand-in (an even glow that fades with depth as diffusion does), and the sky light comes from the
+atmosphere's table. The air between camera and cloud hazes it. Octaves finer than a pixel are averaged out.
+
+- `RenderSettings::clouds` turns them off; the debug overlay has the checkbox. They are off in debug views.
+- Traced at half the width and height into one HDR image (8 MiB at 2560x1600), enlarged with the depth buffer in mind.
+  The step offsets change every frame and anti-aliasing averages them; without it they stay fixed and show as grain.
+- The time on a real GPU has not been measured. The pass is probably the most expensive one added so far.
+- Not yet: cloud shadows on the ground, weather that follows biomes.
+
 ## Not implemented
 
-- Clouds, stars, and volumetric shadows in the air.
+- Stars, cloud shadows, and volumetric shadows in the air.
 
 - Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, upscaling.
 - Motion vectors of moving objects (see Anti-aliasing).
