@@ -23,6 +23,7 @@ struct LaunchOptions {
     f64 fixedDelta = 0.0;   // seconds per frame; 0 uses real time. Set for reproducible captures.
     std::string screenshot; // of the last frame; needs `frames`
     std::string benchmark;  // write frame times as CSV; needs `frames`
+    std::string scene;      // which scene the game shows; empty is the game itself
 
     static Result<LaunchOptions> parse(int argc, char** argv);
     static const char* usage();
@@ -48,6 +49,7 @@ protected:
     virtual void onStop() {} // the GPU is idle, and everything still exists
 
     void requestExit() { m_exit = true; }
+    [[nodiscard]] uvec2 viewportSize() const { return m_size; }
 
     LaunchOptions options;
     Config settings; // settings.ini in the user data directory

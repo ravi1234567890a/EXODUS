@@ -21,6 +21,7 @@ const char* LaunchOptions::usage() {
            "  --fixed-delta S       advance S seconds per frame instead of real time\n"
            "  --screenshot FILE     save the last frame as PNG\n"
            "  --benchmark FILE      write frame times as CSV\n"
+           "  --scene NAME          \"materials\" shows the renderer's material test scene\n"
            "  --no-vsync            present as fast as possible\n"
            "  --validation          Vulkan validation layers; validation errors fail the run\n";
 }
@@ -38,7 +39,7 @@ Result<LaunchOptions> LaunchOptions::parse(int argc, char** argv) {
         else if (arg == "--no-vsync") o.noVsync = true;
         else {
             if (arg != "--size" && arg != "--frames" && arg != "--fixed-delta" && arg != "--screenshot" &&
-                arg != "--benchmark")
+                arg != "--benchmark" && arg != "--scene")
                 return Error{"unknown option " + arg};
             if (++i >= argc) return Error{arg + " needs a value"};
             const std::string value = argv[i];
@@ -56,6 +57,8 @@ Result<LaunchOptions> LaunchOptions::parse(int argc, char** argv) {
                 ok = o.fixedDelta > 0.0;
             } else if (arg == "--screenshot") {
                 o.screenshot = value;
+            } else if (arg == "--scene") {
+                o.scene = value;
             } else {
                 o.benchmark = value;
             }

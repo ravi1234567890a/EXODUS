@@ -9,6 +9,8 @@
   the default 512 MB budget refuses some of them, which costs detail.
 - A GPU patch store smaller than the streaming budget fills up with cached patches and stalls new detail for up to
   600 updates. Give the scheduler a budget no larger than the store.
+- Textures are not in Git. Without them (`tools/assets/fetch_textures.py`, then `build_textures.py`) the planet is
+  drawn in plain colours and looks pale grey.
 - After a jump to another place, terrain takes seconds to reach full detail: 10 to 15 s with the 3 workers of the build
   machine. It has not been measured on the target laptop.
 - Storage textures can have only one mip level.

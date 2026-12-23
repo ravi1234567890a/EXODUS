@@ -20,7 +20,7 @@ add_test(NAME engine COMMAND exodus_engine_tests)
 option(EXODUS_GPU_TESTS "Run tests that need a Vulkan driver" ON)
 if(EXODUS_GPU_TESTS)
     add_test(NAME render_smoke COMMAND exodus --headless --size 640x400 --frames 8 --fixed-delta 0.016
-             --validation --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
+             --validation --scene materials --screenshot ${CMAKE_BINARY_DIR}/captures/smoke.png
              --benchmark ${CMAKE_BINARY_DIR}/captures/smoke.csv)
     set_tests_properties(render_smoke PROPERTIES TIMEOUT 120)
     # Compute shaders checked against CPU code. Put test shaders in shaders/tests/ and use compute_fixture.h.
@@ -35,7 +35,11 @@ if(EXODUS_GPU_TESTS)
     add_dependencies(exodus_gpu_tests shaders)
     add_test(NAME gpu_compute COMMAND exodus_gpu_tests)
 
-    set(gpu_tests render_smoke gpu_compute)
+    # The game itself: the planet streams in while it renders, under validation.
+    add_test(NAME planet_smoke COMMAND exodus --headless --size 320x200 --frames 30 --fixed-delta 0.016
+             --validation --screenshot ${CMAKE_BINARY_DIR}/captures/planet.png)
+    set_tests_properties(planet_smoke PROPERTIES TIMEOUT 600)
+    set(gpu_tests render_smoke gpu_compute planet_smoke)
     # The same with a real window, swapchain and debug UI, on a virtual display.
     find_program(XVFB_RUN xvfb-run)
     if(XVFB_RUN)
