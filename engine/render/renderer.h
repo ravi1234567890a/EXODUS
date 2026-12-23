@@ -7,6 +7,7 @@
 #include "render/render_graph.h"
 #include "render/shadows.h"
 #include "render/terrain_renderer.h"
+#include "render/water_renderer.h"
 #include "render/texture_streamer.h"
 
 #include <functional>
@@ -62,6 +63,7 @@ struct RenderScene {
     f64 time = 0.0;
     std::vector<MeshInstance> instances;
     TerrainScene terrain;
+    WaterScene water;
 
     struct Line {
         dvec3 from, to;
@@ -72,6 +74,7 @@ struct RenderScene {
     void clear() {
         instances.clear();
         terrain.items.clear();
+        water.items.clear();
         debugLines.clear();
     }
 };
@@ -95,6 +98,7 @@ struct RenderStats {
     u32 drawnInstances = 0; // after culling; a few frames old, like every "drawn" number
     u64 submittedTriangles = 0;
     u32 terrainPatches = 0, drawnTerrainPatches = 0;
+    u32 waterPatches = 0; // drawn
     u64 drawnTerrainTriangles = 0;
     u32 shadowDraws = 0; // meshes and patches, all cascades together
     u32 drawCalls = 0;   // indirect draw commands issued by the CPU
@@ -107,6 +111,7 @@ public:
 
     [[nodiscard]] MeshPool& meshes() { return *m_meshes; }
     [[nodiscard]] TerrainRenderer& terrain() { return *m_terrain; }
+    [[nodiscard]] WaterRenderer& water() { return *m_water; }
     [[nodiscard]] TextureStreamer& textures() { return *m_textures; }
     MaterialHandle addMaterial(const MaterialDef& def, const MaterialTextures& textures = {});
     // Loads the textures that `def` names, at the detail the view needs. Until they arrive, and if a file is missing,
@@ -165,6 +170,7 @@ private:
     RenderGraph m_graph;
     std::unique_ptr<MeshPool> m_meshes;
     std::unique_ptr<TerrainRenderer> m_terrain;
+    std::unique_ptr<WaterRenderer> m_water;
     std::unique_ptr<TextureStreamer> m_textures;
     HandlePool<MaterialRecord, MaterialTag> m_materials;
     gpu::BufferHandle m_materialBuffer;
@@ -175,7 +181,7 @@ private:
     gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
     shader::Atmosphere m_air{};        // what the tables were made for
     bool m_airReady = false;
-    gpu::PipelineHandle m_terrainPipeline, m_terrainWire, m_terrainShadow;
+    gpu::PipelineHandle m_terrainPipeline, m_terrainWire, m_terrainShadow, m_waterPipeline;
     std::vector<SceneHook> m_hooks;
     OverlayHook m_overlay;
     CaptureCallback m_captureRequest;

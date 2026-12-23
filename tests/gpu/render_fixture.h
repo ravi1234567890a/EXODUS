@@ -6,6 +6,7 @@
 #include "render/renderer.h"
 #include "terrain/lod.h"
 #include "terrain/patch_mesher.h"
+#include "terrain/water.h"
 
 #include <doctest.h>
 
@@ -148,6 +149,51 @@ private:
     JobSystem m_jobs{3};
     std::map<u64, Entry> m_resident;
     size_t m_lastDrawn = 0;
+};
+
+// The same for the sea.
+class WaterStand final : public terrain::ResidentPatches {
+public:
+    WaterStand(RenderFixture& f, const PlanetSurface& surface, u32 cells = 32)
+        : m_fixture(f), m_sea(static_cast<f32>(surface.desc().seaLevel)), m_mesher(surface, {cells}),
+          m_lod(terrain::waterPlanet(surface.desc()),
+                terrain::waterLevelErrors(surface.desc(), cells, terrain::waterMaxLevel(surface.desc(), cells)),
+                {.maxLevel = terrain::waterMaxLevel(surface.desc(), cells), .fadeSeconds = 0.0}) {
+        f.frame([&] { f.renderer->water().setTopology(cells); });
+    }
+    std::optional<Elevations> find(const PatchId& id) const override {
+        return m_resident.contains(id.key()) ? std::optional(Elevations{m_sea, m_sea}) : std::nullopt;
+    }
+    void settle(const dvec3& position, f64 pixelsPerRadian) {
+        size_t lastDrawn = 0;
+        for (int round = 0; round < 64; ++round) {
+            const auto& f = m_lod.update({position, pixelsPerRadian}, *this, 1.0);
+            std::vector<PatchId> missing;
+            for (const auto& r : f.requests)
+                if (!m_resident.contains(r.id.key())) missing.push_back(r.id);
+            if (missing.empty() && f.drawn.size() == lastDrawn) break;
+            lastDrawn = f.drawn.size();
+            if (missing.empty()) continue;
+            m_fixture.scene.water.items.clear();
+            m_fixture.frame([&] {
+                for (const PatchId& id : missing)
+                    m_resident[id.key()] = m_fixture.renderer->water().upload(*m_mesher.build(id, 1, {}));
+            });
+        }
+        const auto& f = m_lod.update({position, pixelsPerRadian}, *this, 1.0);
+        auto& w = m_fixture.scene.water;
+        w.morph = f.morph;
+        w.seaLevel = m_sea;
+        w.items.clear();
+        for (const auto& d : f.drawn) w.items.push_back({m_resident.at(d.id.key()), d});
+    }
+
+private:
+    RenderFixture& m_fixture;
+    f32 m_sea;
+    terrain::WaterMesher m_mesher;
+    terrain::LodSelector m_lod;
+    std::map<u64, render::WaterPatchHandle> m_resident;
 };
 
 } // namespace exo::test

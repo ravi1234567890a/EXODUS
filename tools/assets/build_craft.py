@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""Build the player ship, the three wrecks of the Meridian and the hover bike.
+
+    python tools/assets/build_craft.py      # writes assets/models/*.emodel
+
+No free source offers these, so their shapes are made here; their surfaces are the scanned metal and fabric
+sets (assets/materials/craft_*.material). The result depends only on this file. Positions that the game needs
+(doors, things to use) are in assets/models_anchors.ini, which this script also writes.
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+import build_textures as bt
+import shapes as sh
+
+# Metres covered by one repeat of each material's texture.
+TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 1.0, "craft_accent": 1.5,
+         "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0}
+HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW = TILES
+
+
+def mix(a, b, t):
+    return np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
+
+
+def panels(rng, quad, outward, worn=0.12, raise_by=0.025, detail=0, columns=1, rows=1):
+    """Armour plates over one flat or nearly flat face, with gaps between them and a few replaced ones."""
+    a, b, c, d = (np.asarray(p, float) for p in quad)
+    parts = []
+    for i in range(columns):
+        for j in range(rows):
+            def at(s, t):
+                return mix(mix(a, b, s), mix(d, c, s), t)
+            gap = 0.06
+            s0, s1 = (i + gap) / columns, (i + 1 - gap) / columns
+            t0, t1 = (j + gap) / rows, (j + 1 - gap) / rows
+            corners = [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)]
+            normal = np.cross(corners[2] - corners[0], corners[3] - corners[1])
+            if np.linalg.norm(normal) < 1e-3:
+                continue
+            if normal @ outward < 0:
+                normal = -normal
+            material = WORN if rng.random() < worn else HULL
+            parts.append(sh.slab(material, corners, normal, raise_by * (0.6 + rng.random()), 0.03, detail))
+    return parts
+
+
+def greebles(rng, count, low, high, size=(0.15, 0.6), detail=0):
+    """Small boxes and vents scattered on a flat area."""
+    parts = []
+    for _ in range(count):
+        centre = [rng.uniform(a, b) for a, b in zip(low, high)]
+        s = (rng.uniform(*size), rng.uniform(0.06, 0.18), rng.uniform(*size))
+        parts.append(sh.box((BARE, DARK, HULL)[rng.integers(3)], centre, s, 0.02, detail=detail))
+        if rng.random() < 0.3:
+            for k in range(3):
+                parts.append(sh.box(DARK, (centre[0], centre[1] + s[1] / 2, centre[2] + (k - 1) * s[2] * 0.25),
+                                    (s[0] * 0.7, 0.03, s[2] * 0.1), detail=0))
+    return parts
+
+
+# --- Player ship -------------------------------------------------------------------------------------------------
+# Fitted to game/flight/ship.cpp: its hull and foot contact points, hatch and cockpit eye.
+SHIP_EYE = (0.0, 0.9, -3.5)
+# z, half width, deck height, shoulder height, chine height, belly height
+SHIP_STATIONS = [(-7.0, 0.22, -0.55, -0.68, -0.9, -1.0), (-6.2, 0.6, -0.22, -0.45, -0.85, -1.05),
+                 (-5.0, 1.15, 0.28, -0.02, -0.75, -1.15), (-2.2, 1.55, 0.55, 0.2, -0.7, -1.2),
+                 (-0.6, 1.62, 1.55, 0.6, -0.7, -1.2), (1.5, 1.7, 1.25, 0.65, -0.7, -1.2),
+                 (4.2, 1.35, 0.85, 0.45, -0.6, -1.12), (6.5, 0.8, 0.45, 0.2, -0.45, -0.95)]
+COCKPIT = 2  # the section between stations 2 and 3 is open on top
+
+
+def ship_ring(station):
+    z, w, deck, shoulder, chine, belly = station
+    xy = [(-w * 0.45, deck), (w * 0.45, deck), (w * 0.85, shoulder), (w, chine + (shoulder - chine) * 0.45),
+          (w * 0.95, chine), (w * 0.55, belly), (-w * 0.55, belly), (-w * 0.95, chine),
+          (-w, chine + (shoulder - chine) * 0.45), (-w * 0.85, shoulder)]
+    return np.array([(x, y, z) for x, y in xy])
+
+
+def ship_hull(rng):
+    rings = [ship_ring(s) for s in SHIP_STATIONS]
+    parts = []
+    for i, j, q in sh.skin(rings):
+        if i == COCKPIT and j in (9, 0, 1):
+            continue  # the cockpit opening
+        centre = np.mean(q, axis=0)
+        outward = centre - np.array([0, -0.2, centre[2]])
+        # The shell is a slab hanging inward from the outline, so there is a surface on both sides.
+        inward = -sh.mesh.normalized(np.cross(q[2] - q[0], q[3] - q[1]))
+        if inward @ outward > 0:
+            inward = -inward
+        parts.append(sh.slab(HULL if j not in (4, 5, 6) else DARK, list(q), inward, 0.07))
+        length = abs(q[0][2] - q[3][2])
+        if j != 5:
+            parts += panels(rng, q, outward, rows=max(1, int(length / 1.1)), columns=2 if j in (0, 5) else 1,
+                            worn=0.35 if centre[2] > 3 or (i == 4 and centre[0] > 0.5) else 0.07)
+    parts.append(sh.loft(DARK, [rings[0], rings[0] + (0, 0, -0.12)]))
+    parts.append(sh.loft(HULL, [rings[-1], rings[-1] + (0, 0, 0.1)]))
+    return parts
+
+
+def cockpit(rng):
+    parts = []
+    front, back = ship_ring(SHIP_STATIONS[COCKPIT]), ship_ring(SHIP_STATIONS[COCKPIT + 1])
+    floor = -0.55
+    parts.append(sh.box(DECK, (0, floor - 0.05, -3.6), (2.1, 0.1, 2.9), detail=1))
+    for side in (-1, 1):
+        parts.append(sh.slab(DARK, [(side * 1.0, floor, -5.0), (side * 1.02, floor, -2.2),
+                                    (side * 1.3, 0.2, -2.2), (side * 0.98, -0.02, -5.0)], (-side, 0.2, 0), 0.05,
+                             detail=1))
+        parts.append(sh.box(BARE, (side * 0.82, -0.1, -3.6), (0.3, 0.12, 1.1), 0.03, detail=0))
+        for k in range(6):
+            parts.append(sh.box(GLOW if k % 3 == 0 else DARK, (side * 0.82, -0.03, -4.0 + k * 0.16),
+                                (0.06, 0.03, 0.06), detail=0))
+    parts.append(sh.box(DARK, (0, -0.15, -5.0), (2.0, 0.85, 0.08), detail=1))
+    parts.append(sh.box(DARK, (0, -0.1, -2.15), (2.4, 1.0, 0.08), detail=1))
+    # Dashboard below the line of sight, with screens.
+    parts.append(sh.box(DARK, (0, 0.13, -4.62), (1.7, 0.16, 0.55), 0.05, turn=(20, 0, 0), detail=1))
+    for x in (-0.5, 0.0, 0.5):
+        parts.append(sh.box(GLOW, (x, 0.23, -4.57), (0.24, 0.02, 0.16), turn=(20, 0, 0), detail=0))
+    parts += sh.tube(BARE, [(-0.12, floor, -3.95), (-0.12, -0.05, -4.05)], 0.035, detail=0)
+    parts.append(sh.box(DARK, (-0.12, 0.0, -4.06), (0.09, 0.16, 0.09), 0.02, detail=0))
+    # Seat.
+    parts.append(sh.box(SEAT, (0, -0.2, -3.25), (0.62, 0.14, 0.6), 0.04, detail=1))
+    parts.append(sh.box(SEAT, (0, 0.28, -2.9), (0.62, 0.95, 0.14), 0.04, turn=(10, 0, 0), detail=1))
+    parts.append(sh.box(BARE, (0, -0.4, -3.2), (0.25, 0.3, 0.35), detail=0))
+    # Canopy: glass panes between a few frames. Seen from inside, only the frames show.
+    peak_front = np.array([(-0.55, 0.98, -4.1), (0.55, 0.98, -4.1)])
+    peak_back = np.array([(-0.7, 1.55, -2.2), (0.7, 1.55, -2.2)])
+    nose = (front[0], front[1])
+    tail = (back[0], back[1])
+    panes = [[nose[0], nose[1], peak_front[1], peak_front[0]],
+             [peak_front[0], peak_front[1], peak_back[1], peak_back[0]],
+             [front[9], nose[0], peak_front[0]], [front[9], peak_front[0], peak_back[0], back[9]],
+             [nose[1], front[2], peak_front[1]], [front[2], back[2], peak_back[1], peak_front[1]]]
+    middle = np.array((0, 0.2, -3.4))
+    for pane in panes:
+        pane = np.array(pane)
+        normal = np.cross(pane[1] - pane[0], pane[-1] - pane[0])
+        if normal @ (pane.mean(0) - middle) < 0:
+            pane, normal = pane[::-1], -normal
+        faces = np.array(sh.fan(list(pane)))
+        if np.cross(faces[0, 1] - faces[0, 0], faces[0, 2] - faces[0, 0]) @ normal < 0:
+            faces = faces[:, ::-1]
+        parts.append(sh.Part(GLASS, faces))  # one-sided on purpose: invisible to the pilot
+    for path in ([nose[0], peak_front[0], peak_back[0]], [nose[1], peak_front[1], peak_back[1]],
+                 [peak_front[0], peak_front[1]], [peak_back[0], peak_back[1]], [front[9], nose[0], nose[1], front[2]],
+                 [front[9], back[9], peak_back[0]], [front[2], back[2], peak_back[1]]):
+        parts += sh.tube(BARE, path, 0.045, 6, detail=1)
+    # Open ends between the canopy and the spine behind it.
+    parts.append(sh.loft(HULL, [[back[9], back[0], peak_back[0]], [back[9] + (0, 0, .08), back[0] + (0, 0, .08),
+                                peak_back[0] + (0, 0, .08)]]))
+    parts.append(sh.loft(HULL, [[back[1], back[2], peak_back[1]], [back[1] + (0, 0, .08), back[2] + (0, 0, .08),
+                                peak_back[1] + (0, 0, .08)]]))
+    parts.append(sh.loft(HULL, [[back[0], back[1], peak_back[1], peak_back[0]],
+                                [p + (0, 0, .08) for p in (back[0], back[1], peak_back[1], peak_back[0])]]))
+    return parts
+
+
+def nacelle(rng, side):
+    x, y = side * 3.0, -0.2
+    parts = [sh.revolve(HULL, [(0.0, 0.35), (0.0, 0.62), (0.5, 0.75), (2.6, 0.78), (2.6, 0.35)], (x, y, 0.4),
+                        (0, 0, 1), 20),
+             sh.revolve(WORN if side > 0 else HULL, [(0.0, 0.35), (0.0, 0.8), (1.6, 0.66), (1.6, 0.35)],
+                        (x, y, 3.0), (0, 0, 1), 20),
+             sh.revolve(BARE, [(0.0, 0.42), (0.0, 0.64), (0.75, 0.55), (0.75, 0.46)], (x, y, 4.55), (0, 0, 1), 20, 1),
+             sh.cylinder(GLOW, (x, y, 4.5), (x, y, 4.72), 0.4, 20, detail=1),
+             sh.revolve(ACCENT, [(0.0, 0.7), (0.0, 0.79), (0.22, 0.8), (0.22, 0.7)], (x, y, 1.0), (0, 0, 1), 20, 1),
+             sh.cylinder(DARK, (x, y, 0.55), (x, y, 1.0), 0.45, 20, detail=1),
+             sh.cylinder(BARE, (x, y, 0.1), (x, y, 0.7), 0.16, 10, 0.3, detail=1)]
+    for k in range(8):
+        a = k * np.pi / 4 + 0.2
+        r = 0.79
+        parts += sh.tube(DARK, [(x + r * np.cos(a), y + r * np.sin(a), 1.5),
+                                (x + r * np.cos(a), y + r * np.sin(a), 2.7)], 0.035, 6, detail=0)
+    return parts
+
+
+def ship_wings(rng):
+    parts = []
+    for side in (-1, 1):
+        root_front, root_back = (side * 1.45, -0.55, -0.3), (side * 1.45, -0.55, 3.9)
+        tip_front, tip_back = (side * 5.5, -0.45, 2.55), (side * 5.5, -0.45, 3.55)
+        outline = [root_front, tip_front, tip_back, root_back]
+        parts.append(sh.loft(HULL, [np.array(outline) + (0, -0.09, 0), np.array(outline) + (0, 0.09, 0)]))
+        parts += panels(rng, [(side * 3.8, -0.36, 1.45), (side * 5.35, -0.36, 2.7), (side * 5.35, -0.36, 3.4),
+                              (side * 3.8, -0.36, 3.6)], np.array((0, 1.0, 0)), worn=0.3, rows=2)
+        parts.append(sh.box(ACCENT, (side * 5.45, -0.45, 3.05), (0.14, 0.34, 1.3), 0.03))
+        parts.append(sh.cylinder(BARE, (side * 5.45, -0.45, 1.7), (side * 5.45, -0.45, 2.45), 0.05, 8, detail=1))
+        parts.append(sh.box(GLOW, (side * 5.54, -0.45, 3.45), (0.03, 0.08, 0.2), detail=0))
+        parts += sh.tube(BARE, [(side * 1.6, -0.42, 2.9), (side * 2.3, -0.4, 3.2), (side * 2.4, -0.3, 3.9)], 0.07,
+                         detail=0)
+    fin = [(3.5, 0.8), (6.5, 0.35), (6.45, 2.4), (5.6, 2.4)]  # (z, y)
+    parts.append(sh.loft(HULL, [[(x, y, z) for z, y in fin] for x in (-0.09, 0.09)]))
+    parts.append(sh.box(ACCENT, (0, 2.2, 6.03), (0.22, 0.3, 0.75), 0.02))
+    parts += sh.tube(BARE, [(0.12, 1.0, 4.4), (0.12, 2.0, 5.75), (0.12, 2.75, 5.9)], 0.03, 6, detail=1)
+    return parts
+
+
+def ship_details(rng):
+    parts = []
+    # Hatch on the left side, with a frame and a step.
+    parts.append(sh.box(DARK, (-1.62, -0.25, -1.0), (0.14, 1.35, 1.1), 0.03, detail=1))
+    for y, z, h, d in ((0.47, -1.0, 0.1, 1.3), (-0.97, -1.0, 0.1, 1.3), (-0.25, -1.62, 1.35, 0.1),
+                       (-0.25, -0.38, 1.35, 0.1)):
+        parts.append(sh.box(BARE, (-1.66, y, z), (0.16, h, d), 0.02, detail=1))
+    parts.append(sh.box(ACCENT, (-1.72, -0.25, -0.75), (0.04, 0.1, 0.3), detail=0))
+    parts.append(sh.box(DECK, (-1.8, -1.08, -1.0), (0.45, 0.06, 0.9), detail=1))
+    # Paint stripes along the nose, and a sensor boom.
+    for side in (-1, 1):
+        parts += sh.tube(ACCENT, [(side * 0.58, -0.4, -6.15), (side * 1.14, 0.03, -5.0),
+                                  (side * 1.48, 0.2, -2.6)], 0.045, 6, detail=1)
+    parts += sh.tube(BARE, [(0.35, -0.75, -6.6), (0.35, -0.75, -7.0)], 0.04, 8, detail=1)
+    parts.append(sh.cylinder(BARE, (0, -1.02, -5.6), (0, -1.18, -5.6), 0.3, 12, detail=0))
+    # Dorsal machinery behind the spine.
+    parts.append(sh.box(WORN, (0.35, 1.1, 2.3), (0.9, 0.45, 1.6), 0.12, detail=1))
+    parts.append(sh.cylinder(BARE, (-0.55, 1.15, 1.2), (-0.55, 0.98, 3.4), 0.24, 12, detail=1))
+    parts += sh.tube(DARK, [(-0.55, 1.2, 1.2), (-0.2, 1.45, 0.6), (0.35, 1.3, 1.5)], 0.06, detail=0)
+    parts += greebles(rng, 14, (-0.55, 0.92, 2.8), (0.55, 1.02, 5.0))
+    parts += sh.tube(BARE, [(0.62, 1.25, -0.4), (0.62, 2.05, -0.15)], 0.015, 6, detail=0)
+    # Belly plate and vents.
+    parts.append(sh.box(DARK, (0, -1.22, 0.6), (1.4, 0.08, 3.0), 0.02, detail=1))
+    return parts
+
+
+def ship_gear():
+    parts = []
+    feet = [(0.0, -4.5, -4.3, -0.95), (-3.0, 2.25, 2.25, -0.65), (3.0, 2.25, 2.25, -0.65)]
+    for x, z, top_z, top_y in feet:
+        parts.append(sh.cylinder(BARE, (x, top_y, top_z), (x, -1.55, z), 0.14, 10))
+        parts.append(sh.cylinder(DARK, (x, -1.5, z), (x, -2.08, z), 0.09, 10))
+        parts.append(sh.box(BARE, (x, -2.14, z), (0.7, 0.12, 0.95), 0.04))
+        parts.append(sh.box(ACCENT, (x, -1.52, z), (0.34, 0.1, 0.34), 0.02, detail=1))
+        parts += sh.tube(BARE, [(x, top_y, top_z + 0.55), (x, -1.6, z + 0.05)], 0.05, detail=1)
+        parts += sh.tube(DARK, [(x + 0.16, top_y, top_z), (x + 0.18, -1.3, z), (x + 0.1, -2.05, z)], 0.025, 6,
+                         detail=0)
+    return parts
+
+
+def ship():
+    rng = np.random.default_rng(7)
+    hull = ship_hull(rng) + cockpit(rng) + ship_wings(rng) + ship_details(rng)
+    hull += nacelle(rng, -1) + nacelle(rng, 1)
+    return {"hull": hull, "gear": ship_gear()}
+
+
+# --- Wrecks of the freighter Meridian ----------------------------------------------------------------------------
+# Each is one broken length of an eight-sided hull, part buried: ground is y = 0, the floor inside is just above
+# it, the way in is the broken +Z end and the thing to use is near the -Z end.
+SECTION = np.array([(-3.0, -2.0), (3.0, -2.0), (6.0, 0.5), (6.0, 5.0), (3.0, 8.0), (-3.0, 8.0), (-6.0, 5.0),
+                    (-6.0, 0.5)])
+FLOOR = 0.25
+BAY = 4.0
+
+
+def at_z(z, scale=1.0, lift=3.0):
+    return np.array([(x * scale, (y - lift) * scale + lift, z) for x, y in SECTION])
+
+
+def freighter_shell(rng, length, windows=False):
+    parts = []
+    bays = int(round(length / BAY))
+    start = -length / 2
+    for i in range(bays):
+        z0, z1 = start + i * BAY, start + (i + 1) * BAY
+        broken = (i + 1) / bays  # plates are missing more often towards the broken end
+        for j, q in ((j, q) for _, j, q in sh.skin([at_z(z0), at_z(z1)])):
+            a, b, c, d = q
+            roof = j in (3, 4, 5)
+            for k in range(2):
+                if j not in (0, 1, 7) and rng.random() < (0.45 if roof else 0.2) * broken ** 3 * 1.8:
+                    continue
+                s0, s1 = k / 2 + 0.008, (k + 1) / 2 - 0.008
+                corners = [mix(a, d, s0), mix(b, c, s0), mix(b, c, s1), mix(a, d, s1)]
+                if i == bays - 1 and j not in (0, 1, 7):  # torn edge
+                    for n in (2, 3):
+                        corners[n] = corners[n] - (0, 0, rng.uniform(0.0, 1.6))
+                middle = np.mean(corners, axis=0)
+                inward = np.cross(corners[2] - corners[0], corners[3] - corners[1])
+                if inward @ (np.array((0, 3.0, middle[2])) - middle) < 0:
+                    inward = -inward
+                material = WORN if rng.random() < 0.28 else HULL
+                if windows and j in (2, 6) and k == 0:
+                    lower = [corners[0], corners[1], mix(corners[1], corners[2], 0.3), mix(corners[0], corners[3], 0.3)]
+                    upper = [mix(corners[0], corners[3], 0.7), mix(corners[1], corners[2], 0.7), corners[2], corners[3]]
+                    parts += [sh.slab(material, lower, inward, 0.25, 0.05), sh.slab(material, upper, inward, 0.25, 0.05)]
+                    continue
+                parts.append(sh.slab(material, corners, inward, 0.25, 0.06))
+    for i in range(bays + 1):
+        z = start + i * BAY
+        ring = at_z(z, 0.955)
+        torn = i == bays
+        for j in range(len(ring)):
+            if torn and j in (3, 4, 5) and rng.random() < 0.7:
+                continue
+            parts += sh.tube(BARE, [ring[j], ring[(j + 1) % len(ring)]], 0.16, 6, detail=1)
+    for z in np.arange(start + 1.0, length / 2 - 1.0, 4.0):  # deck lamps
+        for x in (-4.9, 4.9):
+            parts.append(sh.box(GLOW, (x, FLOOR + 0.12, z), (0.12, 0.2, 0.5), detail=0))
+    for i in range(bays):  # one slab per bay, so that each can be culled and lit on its own
+        parts.append(sh.box(DECK, (0, FLOOR - 0.15, start + (i + 0.5) * BAY), (10.6, 0.3, BAY), detail=2))
+    parts.append(sh.prism(DECK, [(-0.3, length / 2), (FLOOR, length / 2), (-0.3, length / 2 + 2.2)], -3.0, 3.0, 0))
+    return parts
+
+
+def interior(rng, length):
+    """Cargo, pipes and fallen beams along the sides; the middle stays clear to walk."""
+    parts = []
+    for side in (-1, 1):
+        parts += sh.tube(BARE, [(side * 2.6, 7.2, -length / 2), (side * 2.6, 7.2, length / 4),
+                                (side * 2.9, 5.8, length / 2 - 3)], 0.18, 8, detail=1)
+        parts += sh.tube(DARK, [(side * 5.5, 3.4, -length / 2), (side * 5.5, 3.4, length / 2 - 5)], 0.11, 6, detail=0)
+        z = -length / 2 + 2.0
+        while z < length / 2 - 3.0:
+            size = rng.uniform(0.8, 1.7)
+            if rng.random() < 0.65:
+                centre = (side * (4.9 - size / 2), FLOOR + size / 2, z)
+                turn = (0, rng.uniform(-20, 20), 0)
+                parts.append(sh.box((HULL, WORN, BARE)[rng.integers(3)], centre, (size, size, size), 0.08, turn, 1))
+                for dy in (-0.42, 0.42):
+                    parts.append(sh.box(DARK, (centre[0], centre[1] + dy * size, centre[2]),
+                                        (size * 1.04, 0.08, size * 1.04), turn=turn, detail=0))
+            z += rng.uniform(1.8, 3.2)
+    for _ in range(3):
+        z = rng.uniform(-length / 4, length / 3)
+        side = 1 if rng.random() < 0.5 else -1
+        parts += sh.tube(BARE, [(side * 2.8, 7.6, z), (side * 4.6, FLOOR + 0.2, z + rng.uniform(-2, 2))], 0.14,
+                         detail=1)
+    return parts
+
+
+def bulkhead(length):
+    ring = at_z(-length / 2)
+    return [sh.loft(HULL, [ring, ring + (0, 0, 0.35)])]
+
+
+def console(z, accent=ACCENT):
+    return [sh.box(BARE, (0, FLOOR + 0.5, z), (1.6, 1.0, 0.7), 0.08, detail=2),
+            sh.box(DARK, (0, FLOOR + 1.12, z + 0.05), (1.8, 0.18, 0.8), 0.04, turn=(18, 0, 0), detail=1),
+            sh.box(GLOW, (0, FLOOR + 1.24, z + 0.09), (1.2, 0.03, 0.45), turn=(18, 0, 0), detail=2),
+            sh.box(accent, (0, FLOOR + 0.55, z + 0.37), (1.0, 0.16, 0.04), detail=0)]
+
+
+def debris(rng, length, count=16):
+    """Torn plates and pipes around the hull, never in front of the way in."""
+    parts = []
+    while count:
+        x, z = rng.uniform(-17, 17), rng.uniform(-length / 2 - 6, length / 2 + 10)
+        if abs(x) < 7.5 and (abs(z) < length / 2 + 1 or z > 0):
+            continue
+        count -= 1
+        if rng.random() < 0.7:
+            size = (rng.uniform(1.0, 3.5), 0.14, rng.uniform(0.8, 2.6))
+            turn = (rng.uniform(-30, 30), rng.uniform(0, 180), rng.uniform(-30, 30))
+            parts.append(sh.box((HULL, WORN)[rng.integers(2)], (x, 0.15, z), size, 0.05, turn, 1))
+        else:
+            end = (x + rng.uniform(-3, 3), rng.uniform(0.1, 1.2), z + rng.uniform(-3, 3))
+            parts += sh.tube(BARE, [(x, -0.2, z), end], rng.uniform(0.1, 0.35), 8, detail=1)
+    return parts
+
+
+def wreck_bow():
+    rng = np.random.default_rng(11)
+    length = 32.0
+    parts = freighter_shell(rng, length) + interior(rng, length)
+    nose = -length / 2
+    parts += [sh.loft(HULL, [at_z(nose - 7.0, 0.55, 1.0), at_z(nose)]),
+              sh.loft(WORN, [at_z(nose - 10.0, 0.16, 0.0), at_z(nose - 7.0, 0.55, 1.0)])]
+    # The bridge tower, leaning, with a band of windows.
+    lean = sh.rotation(z=-9)
+    base = np.array((1.0, 7.8, -8.0))
+    for size, y, material in (((4.6, 9.0, 5.0), 4.5, HULL), ((7.2, 0.5, 6.6), 9.2, ACCENT),
+                              ((6.6, 2.0, 6.0), 10.4, GLASS), ((7.0, 0.7, 6.4), 11.7, HULL),
+                              ((2.0, 3.0, 2.0), 13.5, WORN)):
+        part = sh.box(material, (0, y, 0), size, 0.15)
+        part.faces = part.faces @ lean.T + base
+        parts.append(part)
+    parts += sh.tube(BARE, [base + lean @ (0, 14, 0), base + lean @ (0, 20, 0)], 0.16)
+    parts.append(sh.box(GLOW, base + lean @ (0, 20.3, 0), (0.6, 0.6, 0.6), 0.15))
+    parts += console(-length / 2 + 3.0)
+    return parts + debris(rng, length), length, base + lean @ (0, 10.4, 0)
+
+
+def wreck_habitat():
+    rng = np.random.default_rng(23)
+    length = 28.0
+    parts = freighter_shell(rng, length, windows=True) + bulkhead(length)
+    for side in (-1, 1):  # bunks
+        for z in (-9.0, -5.5, -2.0, 1.5):
+            for y in (FLOOR + 0.6, FLOOR + 1.9):
+                parts.append(sh.box(BARE, (side * 4.5, y, z), (1.2, 0.12, 2.4), 0.02, detail=1))
+                parts.append(sh.box(SEAT, (side * 4.5, y + 0.15, z), (1.05, 0.18, 2.2), 0.06, detail=0))
+            for dz in (-1.2, 1.2):
+                parts.append(sh.box(DARK, (side * 3.95, FLOOR + 1.3, z + dz), (0.1, 2.6, 0.1), detail=1))
+    parts.append(sh.cylinder(HULL, (-7.0, 10.6, -3.0), (7.0, 10.6, -3.0), 2.8, 20))  # the spin drum
+    for x in (-7.0, -2.4, 2.4, 7.0):
+        parts.append(sh.cylinder(ACCENT if abs(x) > 3 else BARE, (x - 0.3, 10.6, -3.0), (x + 0.3, 10.6, -3.0),
+                                 3.0, 20, detail=1))
+    for x in (-4.5, 4.5):
+        parts.append(sh.box(BARE, (x * 0.6, 8.6, -3.0), (0.8, 1.8, 1.2), 0.1))
+    parts += sh.tube(BARE, [(1.5, 8.0, 5.0), (2.5, 24.0, 4.0)], 0.3, 8)
+    for y in (16.0, 20.0):
+        x = 1.5 + (y - 8) / 16
+        parts += sh.tube(BARE, [(x - 1.8, y, 4.4), (x + 1.8, y, 4.4)], 0.09, 6, detail=1)
+    parts.append(sh.revolve(HULL, [(0, 0.2), (0.7, 2.6), (0.85, 2.55), (0.25, 0.2)], (2.5, 24.0, 4.0),
+                            (0.3, 0.5, 0.8), 20))
+    parts.append(sh.box(GLOW, (2.5, 24.7, 3.9), (0.4, 0.4, 0.4)))
+    parts += console(-length / 2 + 3.0, BARE)
+    return parts + debris(rng, length, 12), length, np.array((2.5, 24.0, 4.0))
+
+
+def wreck_core():
+    rng = np.random.default_rng(37)
+    length = 28.0
+    parts = freighter_shell(rng, length) + interior(rng, length) + bulkhead(length)
+    # The engine stack broke loose and stands on end behind the hull.
+    axis, foot = sh.mesh.normalized(np.array((0.12, 1.0, -0.1))), np.array((0.0, -2.0, -length / 2 - 5.0))
+    parts.append(sh.cylinder(HULL, foot, foot + axis * 13, 4.2, 20))
+    for d in (2.0, 6.5, 11.0):
+        parts.append(sh.cylinder(ACCENT if d > 10 else BARE, foot + axis * d, foot + axis * (d + 0.8), 4.5, 20))
+    parts.append(sh.revolve(WORN, [(0, 2.0), (0, 3.2), (8.0, 5.2), (8.0, 4.7)], foot + axis * 13, axis, 24))
+    parts.append(sh.cylinder(GLOW, foot + axis * 13.0, foot + axis * 13.3, 1.9, 24))
+    for x in (-3.6, 3.6):
+        parts += sh.tube(BARE, [(x, 0.5, -length / 2 - 8), (x, 9.0, -length / 2 - 9), (x * 0.5, 13, -length / 2 - 6)],
+                         0.45, 10, detail=1)
+    # The core itself, in its cradle at the far end.
+    z = -length / 2 + 2.6
+    parts.append(sh.cylinder(GLOW, (0, FLOOR + 1.5, z), (0, FLOOR + 3.3, z), 0.55, 16))
+    for y in (FLOOR + 0.2, FLOOR + 1.4, FLOOR + 3.4):
+        parts.append(sh.cylinder(BARE, (0, y - 0.2, z), (0, y + 0.2, z), 1.0, 16, detail=2))
+    for x, dz in ((-0.8, -0.5), (0.8, -0.5), (-0.8, 0.5), (0.8, 0.5)):
+        parts.append(sh.box(DARK, (x, FLOOR + 1.8, z + dz), (0.18, 3.6, 0.18), detail=1))
+    parts += console(z + 2.2)
+    return parts + debris(rng, length, 18), length, foot + axis * 21
+
+
+# --- Hover bike ----------------------------------------------------------------------------------------------------
+# Origin at the centre of mass; the undersides of the two lift pads are at y = -0.45. About 2.9 m long.
+def bike():
+    parts = []
+    for z, r in ((-1.05, 0.34), (0.95, 0.42)):
+        parts.append(sh.revolve(HULL, [(0.0, r * 0.5), (0.0, r * 0.85), (0.09, r), (0.2, r * 0.85), (0.2, r * 0.5)],
+                                (0, -0.42, z), (0, 1, 0), 24))
+        parts.append(sh.cylinder(DARK, (0, -0.4, z), (0, -0.2, z), r * 0.52, 24, detail=1))
+        parts.append(sh.revolve(GLOW, [(0.0, r * 0.56), (0.0, r * 0.78), (0.03, r * 0.78), (0.03, r * 0.56)],
+                                (0, -0.45, z), (0, 1, 0), 24, 1))
+        for side in (-1, 1):
+            parts += sh.tube(BARE, [(side * 0.14, 0.02, z * 0.45), (side * r * 0.7, -0.24, z)], 0.035, 8, detail=1)
+    for side in (-1, 1):
+        parts += sh.tube(BARE, [(side * 0.14, 0.25, -0.75), (side * 0.14, 0.02, -0.45), (side * 0.14, 0.02, 0.55),
+                                (side * 0.12, 0.22, 1.05)], 0.04, 8)
+        parts.append(sh.cylinder(WORN, (side * 0.27, -0.02, 0.15), (side * 0.27, -0.02, 1.35), 0.11, 14,
+                                 0.09, detail=1))
+        parts.append(sh.cylinder(DARK, (side * 0.27, -0.02, 1.34), (side * 0.27, -0.02, 1.42), 0.075, 14, detail=0))
+        parts.append(sh.box(DECK, (side * 0.3, -0.13, -0.35), (0.18, 0.04, 0.36), detail=0))
+        parts += sh.tube(BARE, [(side * 0.14, 0.02, -0.35), (side * 0.26, -0.12, -0.35)], 0.025, 6, detail=1)
+    parts.append(sh.box(DARK, (0, 0.05, 0.05), (0.26, 0.26, 0.85), 0.05))
+    for k in range(6):
+        parts.append(sh.box(BARE, (0, 0.05, -0.2 + k * 0.09), (0.34, 0.2, 0.025), detail=0))
+    # Tank, nose fairing with its lamp, seat and tail.
+    parts.append(sh.loft(HULL, [[(-0.1, 0.18, -0.55), (0.1, 0.18, -0.55), (0.07, 0.36, -0.5), (-0.07, 0.36, -0.5)],
+                                [(-0.2, 0.18, 0.0), (0.2, 0.18, 0.0), (0.14, 0.46, -0.08), (-0.14, 0.46, -0.08)],
+                                [(-0.13, 0.18, 0.18), (0.13, 0.18, 0.18), (0.09, 0.34, 0.16), (-0.09, 0.34, 0.16)]]))
+    parts.append(sh.loft(HULL, [[(-0.07, 0.08, -1.35), (0.07, 0.08, -1.35), (0.06, 0.2, -1.33), (-0.06, 0.2, -1.33)],
+                                [(-0.23, 0.04, -0.82), (0.23, 0.04, -0.82), (0.17, 0.52, -0.72),
+                                 (-0.17, 0.52, -0.72)],
+                                [(-0.14, 0.14, -0.6), (0.14, 0.14, -0.6), (0.11, 0.4, -0.6), (-0.11, 0.4, -0.6)]]))
+    parts.append(sh.box(GLOW, (0, 0.14, -1.355), (0.09, 0.07, 0.02), detail=1))
+    parts.append(sh.box(ACCENT, (0, 0.375, -1.025), (0.09, 0.03, 0.6), turn=(-28, 0, 0), detail=1))
+    parts.append(sh.box(SEAT, (0, 0.27, 0.53), (0.27, 0.13, 0.72), 0.05))
+    parts.append(sh.loft(HULL, [[(-0.14, 0.1, 0.86), (0.14, 0.1, 0.86), (0.12, 0.36, 0.9), (-0.12, 0.36, 0.9)],
+                                [(-0.05, 0.3, 1.4), (0.05, 0.3, 1.4), (0.04, 0.4, 1.4), (-0.04, 0.4, 1.4)]]))
+    parts.append(sh.box(ACCENT, (0, 0.35, 1.41), (0.08, 0.05, 0.02), detail=1))
+    parts += sh.tube(BARE, [(0, 0.3, -0.62), (0, 0.62, -0.5)], 0.035, 8)
+    parts += sh.tube(BARE, [(-0.34, 0.6, -0.42), (0, 0.63, -0.5), (0.34, 0.6, -0.42)], 0.022, 8)
+    for side in (-1, 1):
+        parts.append(sh.cylinder(DARK, (side * 0.26, 0.605, -0.438), (side * 0.4, 0.59, -0.405), 0.033, 10, detail=1))
+    return {"bike": parts}
+
+
+# --- Output --------------------------------------------------------------------------------------------------------
+def anchors_text(wrecks):
+    """Where the game finds doors and things to use, in each model's own metres."""
+    lines = ["# Written by tools/assets/build_craft.py. Positions in model space, metres, +Y up.",
+             "# The way in of every wreck faces +Z. Names of things to use match game/data/first_planet.ini.", "",
+             "[ship]", "hatch = -2 -1 -1", f"cockpit_eye = {SHIP_EYE[0]:g} {SHIP_EYE[1]:g} {SHIP_EYE[2]:g}"]
+    used = {"wreck_bow": "bow_manifest", "wreck_habitat": "habitat_recorder", "wreck_core": "core_engine"}
+    for name, (length, high) in wrecks.items():
+        use_z = -length / 2 + (4.8 if name == "wreck_core" else 3.0)
+        guards = [(-10.0, 0, length / 2 + 4), (11.0, 0, 2.0), (-9.0, 0, -length / 2 - 8)]
+        lines += ["", f"[{name}]", f"entrance = 0 0 {length / 2 + 2.5:g}",
+                  f"{used[name]} = 0 {FLOOR + 1.2:g} {use_z:g}",
+                  f"scan = {high[0]:.2f} {high[1]:.2f} {high[2]:.2f}"]
+        lines += [f"guard_{i + 1} = {x:g} {y:g} {z:g}" for i, (x, y, z) in enumerate(guards)]
+    return "\n".join(lines) + "\n"
+
+
+def build(assets_dir):
+    models = {"ship": ship(), "hover_bike": bike()}
+    wrecks = {}
+    for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
+        parts, length, high = make()
+        models[name] = {name: parts}
+        wrecks[name] = (length, high)
+    target = assets_dir / "models"
+    target.mkdir(parents=True, exist_ok=True)
+    for name, variants in models.items():
+        (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
+    (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
+    return models
+
+
+def main(argv=None, assets_dir=bt.ASSETS):
+    parser = argparse.ArgumentParser(description="Build the ship, wrecks and bike.")
+    parser.parse_args(argv)
+    build(assets_dir)
+    return 0
+
+
+if __name__ == "__main__":
+    main()

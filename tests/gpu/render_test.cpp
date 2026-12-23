@@ -371,3 +371,61 @@ TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air f
     // Over the middle of the planet's disc there is haze, though nothing was drawn under it.
     CHECK(pixel(space, middleX, middleY).z > 0.02f);
 }
+
+namespace {
+// Sea everywhere, over a bed at one depth.
+class FlatSea final : public PlanetSurface {
+public:
+    explicit FlatSea(f64 depth) : m_depth(depth) {
+        m_desc.radius = 1.5e6;
+        m_desc.hasOcean = true;
+        m_desc.minElevation = m_desc.maxElevation = -depth;
+    }
+    const PlanetDesc& desc() const override { return m_desc; }
+    f64 elevation(const dvec3&, f64) const override { return -m_depth; }
+    SurfaceSample sample(const dvec3&, f64) const override {
+        SurfaceSample s;
+        s.elevation = -m_depth;
+        return s;
+    }
+
+private:
+    f64 m_depth;
+    PlanetDesc m_desc;
+};
+} // namespace
+
+TEST_CASE("water: the bed shows through shallows, deep water is dark blue, and it mirrors the sky at a grazing angle") {
+    const auto picture = [](f64 depth, const dvec3& direction) {
+        RenderFixture f;
+        const FlatSea surface(depth);
+        MeshHandle bed;
+        MaterialHandle white;
+        f.frame([&] {
+            bed = *f.renderer->meshes().add(makeBox({40.0f, 0.5f, 40.0f}));
+            white = f.renderer->addMaterial({.baseColor = vec3(0.8f), .roughness = 1.0f});
+        });
+        f.scene.instances = {{bed, white, dvec3(0.0, -depth - 0.5, 0.0)}};
+        f.scene.sunDirection = glm::normalize(vec3(-0.5f, 0.8f, 0.3f));
+        lookAt(f.scene.camera, {0, 6, 0}, direction, {0, 0, -1});
+        if (std::abs(direction.z) > 0.5) lookAt(f.scene.camera, {0, 6, 0}, direction, {0, 1, 0});
+        const dvec3 center(0.0, -surface.desc().radius, 0.0);
+        f.scene.water.center = center;
+        f.scene.water.waves = terrain::waterWaves(3.0, 9.81);
+        test::WaterStand sea(f, surface);
+        sea.settle(f.scene.camera.position - center, pixelsPerRadian(f.scene.camera, kSize));
+        const Picture p = f.render(kSize, 2);
+        CHECK(f.renderer->stats().waterPatches > 0);
+        vec3 mean(0.0f);
+        for (u32 y = 40; y < 60; ++y)
+            for (u32 x = 60; x < 100; ++x) mean += p.srgb(x, y);
+        return mean / 800.0f;
+    };
+    const vec3 shallow = picture(0.5, {0, -1, 0});
+    const vec3 deep = picture(30.0, {0, -1, 0});
+    const vec3 grazing = picture(30.0, {0.0, -0.08, -1.0});
+    CHECK(shallow.y > deep.y + 0.2f); // the white bed
+    CHECK(shallow.y > shallow.x + 0.02f); // red goes first
+    CHECK(deep.z > deep.x * 1.3f);
+    CHECK(glm::dot(grazing, vec3(1.0f)) > glm::dot(deep, vec3(1.0f)) + 0.2f);
+}
