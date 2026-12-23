@@ -88,7 +88,7 @@ def text(colliders):
     for name, boxes in colliders.items():
         lines.append(f"[{name}]")
         for i, (centre, half, axes) in enumerate(boxes):
-            numbers = [*centre, *np.maximum(half, 0.02), *quaternion(axes)]
+            numbers = [*centre, *np.maximum(half + 0.002, 0.02), *quaternion(axes)]  # no slits where boxes meet
             lines.append(f"box{i} = " + " ".join(f"{x:.4f}" for x in numbers))
         lines.append("")
     return "\n".join(lines)
