@@ -90,3 +90,32 @@ TEST_CASE("session: the first repair can be played from landing to save and load
     for (const Deposit& d : game.nearby()) CHECK_FALSE(before.collected.contains(d.id));
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("session: an animal in the scanner is scanned ahead of the mineral behind it") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    Session game(*content, field, 2, "unused.sav");
+    CHECK(game.creatureRange() == content->scannables.at("grazer").range);
+
+    PlayerView view;
+    view.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
+    game.update(view, {}, 0.1);
+    REQUIRE(!game.nearby().empty());
+    view = lookingAt(field, game.nearby().front());
+
+    const ScanTarget grazer{"grazer", 42, 2.0, dvec3(1, 0, 0)};
+    for (int i = 0; i < 40; ++i) game.update(view, {true, false, false}, 0.1, grazer);
+    CHECK(game.target() == nullptr);
+    CHECK(game.rules().state().discoveries.contains("grazer"));
+    CHECK(game.rules().state().scanned.contains(42));
+    REQUIRE(game.creature().has_value());
+    CHECK(game.prompt().find(game.rules().nameOf("grazer")) == 0);
+
+    // One behind the mineral, or out of the scanner's reach, leaves the mineral targeted.
+    game.update(view, {}, 0.1, ScanTarget{"grazer", 43, 20.0, dvec3(1, 0, 0)});
+    CHECK_FALSE(game.creature().has_value());
+    CHECK(game.target() != nullptr);
+    game.update(view, {}, 0.1, ScanTarget{"grazer", 44, 500.0, dvec3(1, 0, 0)});
+    CHECK_FALSE(game.creature().has_value());
+}
