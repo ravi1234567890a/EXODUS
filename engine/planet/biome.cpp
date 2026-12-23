@@ -73,6 +73,7 @@ BiomeWeights classify(const BiomeInputs& in) {
               under = averageRamp(-2, -10, in.elevation, heights);
     if (under < 1.0)
         cover(Biome::Beach, (nearWater - under) / (1.0 - under) * ramp(0.35, 0.15, in.steepness) * aboveIce);
+    cover(Biome::Beach, in.freshBed);
     cover(Biome::OceanFloor, under);
     return out;
 }

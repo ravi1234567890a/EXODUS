@@ -8,11 +8,15 @@
 // sites, can wrap a PlanetSurface in another one: they query this one for height, slope and biome, then blend over it.
 #include "planet/biome.h"
 #include "planet/earthlike_fields.h"
+#include "planet/water.h"
 #include "world/planet.h"
 
 #include <span>
 
 namespace exo::planet {
+
+// Raised whenever the same recipe gives a different world, so that saves can tell.
+inline constexpr u32 kEarthlikeGeneratorVersion = 2;
 
 struct EarthlikeRecipe {
     Seed seed;
@@ -25,7 +29,7 @@ struct EarthlikeRecipe {
 
 class EarthlikeSurface final : public PlanetSurface {
 public:
-    // Samples the continent field a few thousand times to place the coastline, which takes milliseconds.
+    // Places the coastline and works out where water drains, which takes a few tenths of a second.
     explicit EarthlikeSurface(const EarthlikeRecipe& recipe);
 
     [[nodiscard]] const PlanetDesc& desc() const override { return m_desc; }
@@ -41,9 +45,12 @@ public:
 
     enum class Kernel { Best, Portable, Avx2 };
     void selectKernel(Kernel kernel); // for tests; Best is the default
+    [[nodiscard]] const WaterNetwork& water() const { return m_water; }
 
 private:
     using Evaluate = void (*)(const EarthlikeFields&, const dvec3 (&)[4], f64, noise::CornerCache&, Ground4&);
+    void addWater(const dvec3 (&directions)[4], int count, f64 minWavelength, Ground4& g) const;
+    void buildWater(Seed seed);
     [[nodiscard]] Ground4 evaluateOne(const dvec3& direction, f64 minWavelength) const;
     template <typename Store>
     void evaluateAll(std::span<const dvec3> directions, f64 minWavelength, const Store& store) const;
@@ -52,6 +59,7 @@ private:
 
     PlanetDesc m_desc;
     EarthlikeFields m_fields;
+    WaterNetwork m_water;
     Evaluate m_evaluate = nullptr;
 };
 

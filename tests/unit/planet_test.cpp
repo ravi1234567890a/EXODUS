@@ -250,7 +250,7 @@ TEST_CASE("planet: the same planet everywhere: exact bits, any thread, any order
     // Fixed forever once saves exist: a change here changes the generated world.
     u64 all = 0;
     for (const u64 d : forward) all = mix64(all ^ d);
-    CHECK(all == 0x25371E1EA5F62A00ull);
+    CHECK(all == 0xB492EA9BB8641DDAull);
 }
 
 TEST_CASE("planet: batches match single samples, however they are split, with and without AVX2") {

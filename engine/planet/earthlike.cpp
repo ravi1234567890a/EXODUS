@@ -7,6 +7,9 @@
 #include <vector>
 
 namespace exo::planet {
+namespace {
+constexpr f64 kLapseRate = 0.0065; // kelvin per metre of altitude, as in the kernel
+}
 
 EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     EXO_ASSERT(recipe.radius > 1e5);
@@ -38,6 +41,7 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     f.volcanicProvince = {{0.45 * r, 3}, seed.child("volcanic provinces")};
     f.temperature = {{0.6 * r, 3}, seed.child("temperature")};
     f.moisture = {{0.5 * r, 4}, seed.child("moisture")};
+    f.meander = {{9e3, 3, 2.3, 0.45}, WaterNetwork::kMeanderSize, seed.child("meanders")};
 
     // Landforms: real sizes in metres.
     f.range = {{30e3, 10, 2.0, 0.45}, seed.child("mountain ridges")};
@@ -54,6 +58,7 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
 
     int slots = f.continentWarp.assignSlots(0);
     slots = f.duneWarp.assignSlots(slots);
+    slots = f.meander.assignSlots(slots);
     for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.roughness, &f.hills,
                                   &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall, &f.volcanicProvince,
                                   &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
@@ -82,6 +87,56 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     for (const f64 v : values) square += (v - mean) * (v - mean) / kSamples;
     f.shore = values[static_cast<std::size_t>(recipe.oceanFraction * (kSamples - 1))];
     f.continentScale = 1.0 / std::sqrt(square);
+    buildWater(seed);
+}
+
+void EarthlikeSurface::buildWater(Seed seed) {
+    const std::vector<dvec3> nodes = WaterNetwork::nodeDirections(seed);
+    std::vector<f64> heights(nodes.size()), moisture(nodes.size());
+    noise::CornerCache cache;
+    for (size_t i = 0; i < nodes.size(); i += 4) {
+        static_assert(WaterNetwork::kNodes % 4 == 0);
+        Ground4 g;
+        m_evaluate(m_fields, {nodes[i], nodes[i + 1], nodes[i + 2], nodes[i + 3]}, WaterNetwork::kSampleWavelength,
+                   cache, g);
+        for (size_t n = 0; n < 4; ++n) {
+            heights[i + n] = g.elevation[n];
+            moisture[i + n] = g.moisture[n];
+        }
+    }
+    const auto heightAt = [&](const dvec3& d) {
+        Ground4 g;
+        m_evaluate(m_fields, {d, d, d, d}, WaterNetwork::kSampleWavelength, cache, g);
+        return g.elevation[0];
+    };
+    m_water.build(m_fields.radius, seed, nodes, heights, moisture, heightAt);
+}
+
+void EarthlikeSurface::addWater(const dvec3 (&directions)[4], int count, f64 minWavelength, Ground4& g) const {
+    for (int n = 0; n < count; ++n) {
+        WaterNetwork::Ground ground;
+        ground.elevation = g.elevation[n];
+        ground.slope = {g.slopeX[n], g.slopeY[n], g.slopeZ[n]};
+        ground.water = m_desc.seaLevel;
+        ground.moisture = g.moisture[n];
+        if (minWavelength < kNoWaterWavelength) {
+            const auto axis = [&g, n](int i) {
+                return noise::Jet(g.shift[i][n],
+                                  {g.shiftSlope[i][0][n], g.shiftSlope[i][1][n], g.shiftSlope[i][2][n]});
+            };
+            m_water.apply(directions[n], {axis(0), axis(1), axis(2)}, minWavelength, ground);
+        }
+        // Air cools with height, so ground moved down is warmer.
+        g.temperature[n] +=
+            kLapseRate * (std::max(g.elevation[n], 0.0) - std::max(ground.elevation, 0.0));
+        g.elevation[n] = ground.elevation;
+        g.slopeX[n] = ground.slope.x;
+        g.slopeY[n] = ground.slope.y;
+        g.slopeZ[n] = ground.slope.z;
+        g.moisture[n] = ground.moisture;
+        g.water[n] = ground.water;
+        g.bed[n] = ground.bed;
+    }
 }
 
 void EarthlikeSurface::selectKernel(Kernel kernel) {
@@ -93,7 +148,9 @@ void EarthlikeSurface::selectKernel(Kernel kernel) {
 Ground4 EarthlikeSurface::evaluateOne(const dvec3& direction, f64 minWavelength) const {
     noise::CornerCache cache;
     Ground4 g;
-    m_evaluate(m_fields, {direction, direction, direction, direction}, minWavelength, cache, g);
+    const dvec3 four[4] = {direction, direction, direction, direction};
+    m_evaluate(m_fields, four, minWavelength, cache, g);
+    addWater(four, 1, minWavelength, g);
     return g;
 }
 
@@ -106,6 +163,7 @@ BiomeWeights EarthlikeSurface::classifyLane(const Ground4& g, int n, f64 minWave
     in.mountain = g.mountain[n];
     in.volcanic = g.volcanic[n];
     in.saltBasin = g.saltBasin[n];
+    in.freshBed = g.bed[n];
     in.footprint = 0.5 * minWavelength; // the vertex spacing this cutoff is meant for
     return classify(in);
 }
@@ -116,6 +174,7 @@ SurfaceSample EarthlikeSurface::toSample(const Ground4& g, int n, f64 minWavelen
     s.slope = {g.slopeX[n], g.slopeY[n], g.slopeZ[n]};
     s.temperature = static_cast<f32>(g.temperature[n]);
     s.moisture = static_cast<f32>(g.moisture[n]);
+    s.waterElevation = g.water[n];
     strongestFour(classifyLane(g, n, minWavelength), s.biomes, s.weights);
     return s;
 }
@@ -139,8 +198,10 @@ void EarthlikeSurface::evaluateAll(std::span<const dvec3> directions, f64 minWav
     for (size_t i = 0; i < directions.size(); i += 4) {
         const size_t count = std::min<size_t>(4, directions.size() - i);
         const auto at = [&](size_t n) { return directions[i + std::min(n, count - 1)]; };
+        const dvec3 four[4] = {at(0), at(1), at(2), at(3)};
         Ground4 g;
-        m_evaluate(m_fields, {at(0), at(1), at(2), at(3)}, minWavelength, cache, g);
+        m_evaluate(m_fields, four, minWavelength, cache, g);
+        addWater(four, static_cast<int>(count), minWavelength, g);
         for (size_t n = 0; n < count; ++n) store(i + n, g, static_cast<int>(n));
     }
 }

@@ -27,6 +27,9 @@ struct SurfaceSample {
     f32 moisture = 0;     // 0..1
     u8 biomes[4] = {};    // strongest first; indices into the planet's biome table
     f32 weights[4] = {1}; // add up to 1
+    // Metres relative to radius: the surface of the sea, lake or river here. Under water where this is above
+    // `elevation`; below it, this is dry ground. The default is far below any ground: no water.
+    f64 waterElevation = -1e9;
 };
 
 // Thread-safe, allocation-free and deterministic: the same planet and arguments give the same bits everywhere.

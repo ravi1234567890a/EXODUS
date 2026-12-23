@@ -31,6 +31,7 @@ struct BiomeInputs {
     f64 mountain = 0.0;    // 0..1, how much of the relief is mountain range
     f64 volcanic = 0.0;    // 0..1
     f64 saltBasin = 0.0;   // 0..1
+    f64 freshBed = 0.0;    // 0..1, under a river or lake: bare sand and gravel
     f64 footprint = 0.0;   // metres of ground this sample stands for; bands narrower than that fade; 0 for a point
 };
 
