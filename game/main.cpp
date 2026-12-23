@@ -84,6 +84,8 @@ private:
     }
 
     void onStop() override {
+        // tests/CMakeLists.txt fails planet_smoke on this message: a run that never draws the planet proves nothing.
+        if (m_planet && m_planet->patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
         m_play.reset(); // it and the ship read the planet
         m_ship.reset();
         m_planet.reset();
@@ -148,6 +150,7 @@ private:
             m_ship->render(scene);
             return m_play->drawMarkers(scene);
         }
+        if (options.scene.empty()) return; // the planet failed to start, and the program is about to exit
         scene.camera.frame = m_frame;
         scene.camera.position = m_position;
         scene.camera.orientation = orientation();

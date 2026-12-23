@@ -27,3 +27,8 @@ if(EXODUS_GPU_TESTS)
         endif()
     endif()
 endif()
+
+# One virtual display at a time: `xvfb-run -a` can race for a display number under `ctest --parallel`.
+if(TEST laptop_test)
+    set_property(TEST laptop_test APPEND PROPERTY RESOURCE_LOCK display)
+endif()

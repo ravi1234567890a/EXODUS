@@ -41,10 +41,15 @@ if(EXODUS_GPU_TESTS)
     add_dependencies(exodus_gpu_tests shaders)
     add_test(NAME gpu_compute COMMAND exodus_gpu_tests)
 
-    # The game itself: the planet streams in while it renders, under validation.
-    add_test(NAME planet_smoke COMMAND exodus --headless --size 320x200 --frames 30 --fixed-delta 0.016
+    # The game itself: the planet streams in while it renders, under validation. Instrumented builds mesh terrain so
+    # slowly that the first patches arrive only after some hundred frames.
+    set(planet_frames 90)
+    if(EXODUS_SANITIZER)
+        set(planet_frames 600)
+    endif()
+    add_test(NAME planet_smoke COMMAND exodus --headless --size 320x200 --frames ${planet_frames} --fixed-delta 0.016
              --validation --screenshot ${CMAKE_BINARY_DIR}/captures/planet.png)
-    set_tests_properties(planet_smoke PROPERTIES TIMEOUT 600)
+    set_tests_properties(planet_smoke PROPERTIES TIMEOUT 600 FAIL_REGULAR_EXPRESSION "the planet drew no patches")
     set(gpu_tests render_smoke gpu_compute planet_smoke)
     # The same with a real window, swapchain and debug UI, on a virtual display.
     find_program(XVFB_RUN xvfb-run)
@@ -52,7 +57,7 @@ if(EXODUS_GPU_TESTS)
         add_test(NAME window_smoke COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x800x24" $<TARGET_FILE:exodus>
                  --size 1280x800 --frames 20 --no-vsync --validation
                  --screenshot ${CMAKE_BINARY_DIR}/captures/window.png)
-        set_tests_properties(window_smoke PROPERTIES TIMEOUT 120)
+        set_tests_properties(window_smoke PROPERTIES TIMEOUT 120 RESOURCE_LOCK display)
         list(APPEND gpu_tests window_smoke)
     endif()
     if(EXODUS_SANITIZER)
