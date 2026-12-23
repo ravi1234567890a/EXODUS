@@ -91,6 +91,8 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
     const TangentFrame here = tangentFrame(up);
     view->m_heading = here.north;
+    // Until something with a clock calls setSun(): mid-morning, lit from the side.
+    view->m_sun = glm::normalize(up * 0.6 + here.east * 0.7 + here.north * 0.2);
     return view;
 }
 
