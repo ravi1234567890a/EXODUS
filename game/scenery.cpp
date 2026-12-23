@@ -82,6 +82,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                     }
                     shape.lodErrors.push_back(lod.error);
                     shape.lodParts.push_back(static_cast<u32>(parts.size()));
+                    shape.lodTriangles.push_back(static_cast<u32>(lod.indices.size() / 3));
                     lods.push_back(std::move(parts));
                 }
                 if (solid) {

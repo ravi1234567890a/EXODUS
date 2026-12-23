@@ -70,7 +70,12 @@ target_compile_definitions(exodus_game_loop PRIVATE EXODUS_SOURCE_ASSETS="${CMAK
     EXODUS_SOURCE_DATA="${game}/data")
 add_dependencies(exodus_game_loop shaders)
 set_target_properties(exodus_game_loop PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:exodus>)
-add_test(NAME game_loop COMMAND exodus_game_loop ${CMAKE_BINARY_DIR}/captures/game_loop)
+# Instrumented, the wrecks and the climb to orbit would take longer than the timeout.
+set(game_loop_arguments ${CMAKE_BINARY_DIR}/captures/game_loop)
+if(EXODUS_SANITIZER)
+    list(APPEND game_loop_arguments --no-story)
+endif()
+add_test(NAME game_loop COMMAND exodus_game_loop ${game_loop_arguments})
 set_tests_properties(game_loop PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
 if(EXODUS_SANITIZER)
     set_tests_properties(game_loop PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")

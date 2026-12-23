@@ -39,6 +39,10 @@ def plan(asset):
     # The glTF only refers to JPEG colour maps, which cannot hold a cut-out mask.
     if "Alpha" in files:
         entries["textures/alpha.png"] = files["Alpha"][asset["resolution"]]["png"]
+    # Trees have a mask per material instead, listed as "leaves_alpha" or "twigs_alpha".
+    for key, maps in files.items():
+        if key.endswith("_alpha"):
+            entries[safe_path(f"textures/{key}.png")] = maps[asset["resolution"]]["png"]
     return entries
 
 

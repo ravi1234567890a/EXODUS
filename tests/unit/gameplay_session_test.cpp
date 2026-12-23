@@ -179,3 +179,24 @@ TEST_CASE("session: the wrecks can be scanned and used, and the core gets the pl
     CHECK(game.rules().state().flags.contains("recording_core"));
     CHECK(game.rules().count("engine_core") == 1);
 }
+
+TEST_CASE("session: with a ship in the game, repairs are made beside it") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    Session game(*content, field, 2, "unused.sav");
+    game.useShip();
+    PlayerView view;
+    view.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
+    CHECK_FALSE(game.atShip()); // no ship reported yet
+
+    ShipRecord ship;
+    ship.placed = true;
+    ship.position = view.position + dvec3(0.0, Session::kShipReach + 1.0, 0.0);
+    game.reportShip(ship);
+    game.update(view, {}, 0.1);
+    CHECK_FALSE(game.atShip());
+    ship.position = view.position + dvec3(0.0, Session::kShipReach - 1.0, 0.0);
+    game.reportShip(ship);
+    CHECK(game.atShip());
+}

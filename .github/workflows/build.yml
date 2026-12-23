@@ -61,32 +61,26 @@ jobs:
           "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
           "$sdk\Bin" >> $env:GITHUB_PATH
       # The C++ runtime is linked in, so that the test package runs on a machine without Visual Studio's libraries.
-      # The planet's textures are not in Git. They are downloaded (about 0.7 GB, checked against textures.lock.json),
-      # built once, and then taken from the cache until the manifest, the biomes or the converter change.
-      - name: Look for built textures in the cache
-        id: textures
+      # The textures and models are not in Git. They are downloaded (about 1.5 GB, checked against the lock files),
+      # built once, and then taken from the cache until what the game loads or the converters change.
+      - name: Look for built assets in the cache
+        id: assets
         uses: actions/cache@v4
         with:
-          path: assets/textures
-          key: textures-${{ hashFiles('assets/external/textures*.json', 'assets/terrain/*.biomes', 'assets/materials/*.material', 'tools/assets/*_textures.py', 'tools/assets/requirements.txt') }}
-      - name: Download and build the planet's textures
-        if: steps.textures.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          # meshoptimizer is only for models, and builds from source.
-          Get-Content tools/assets/requirements.txt | Where-Object { $_ -notmatch "^meshoptimizer" } | Set-Content texture-requirements.txt
-          python -m pip install -r texture-requirements.txt
-          if ($LASTEXITCODE -ne 0) { throw "pip failed" }
-          python tools/assets/biome_textures.py
-          if ($LASTEXITCODE -ne 0) { throw "textures failed" }
-      # The ship and the wrecks are built from code, not downloaded.
-      - name: Build the craft models
+          path: |
+            assets/textures
+            assets/models
+            assets/collision
+            assets/materials/model_*.material
+          key: assets-${{ hashFiles('assets/external/*.json', 'assets/terrain/*.biomes', 'assets/scatter/*.models', 'assets/materials/craft_*.material', 'tools/assets/*.py', 'tools/assets/requirements.txt') }}
+      - name: Download and build the textures and models
+        if: steps.assets.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           python -m pip install -r tools/assets/requirements.txt
           if ($LASTEXITCODE -ne 0) { throw "pip failed" }
-          python tools/assets/build_craft.py
-          if ($LASTEXITCODE -ne 0) { throw "models failed" }
+          python tools/assets/game_assets.py
+          if ($LASTEXITCODE -ne 0) { throw "assets failed" }
       - run: cmake --preset windows "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
       - run: cmake --build --preset windows-release --parallel
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
@@ -117,16 +111,8 @@ jobs:
         env:
           VK_LOADER_DEBUG: error,warn,driver
         run: ctest --test-dir build/windows -C Release --output-on-failure -R "render_|planet_smoke|game_loop|gpu_compute|window_scenarios|laptop_test"
-      - name: Put the textures beside the program
-        shell: pwsh
-        run: |
-          $ids = python tools/assets/biome_textures.py --list
-          if ($LASTEXITCODE -ne 0 -or -not $ids) { throw "no texture list" }
-          $out = "build/windows/bin/Release/assets/textures"
-          New-Item $out -ItemType Directory -Force | Out-Null
-          foreach ($id in $ids) { Copy-Item "assets/textures/$id" $out -Recurse }
-          Copy-Item assets/models build/windows/bin/Release/assets -Recurse -Force
-          Copy-Item ASSET_LICENSES.md build/windows/bin/Release/assets
+      - name: Put the textures and models beside the program
+        run: python tools/assets/game_assets.py --copy-to build/windows/bin/Release/assets
       - uses: actions/upload-artifact@v4
         if: always()
         with:
