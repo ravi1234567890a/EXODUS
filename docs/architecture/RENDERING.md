@@ -84,7 +84,7 @@ and drawn one by one, nearest first, without their skirts.
 
 - Clouds, stars, and volumetric shadows in the air.
 
-- Ambient occlusion (GTAO), reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
+- Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
 - Soft shadow edges that widen with distance from the caster.
 
