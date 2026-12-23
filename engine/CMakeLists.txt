@@ -30,7 +30,7 @@ exodus_team_module(landscape DEPS exo_terrain exo_streaming) # Lead: joins the m
 
 exodus_module(platform DEPS exo_core PRIVATE_DEPS SDL3::SDL3-static)
 exodus_module(gpu DEPS exo_platform tp_graphics)
-exodus_module(render DEPS exo_gpu exo_assets exo_world)
+exodus_module(render DEPS exo_gpu exo_assets exo_world exo_terrain)
 exodus_module(app DEPS exo_render exo_ecs exo_jobs)
 # shared/*.h holds the structures that C++ and shaders both use.
 target_include_directories(exo_render PUBLIC ${CMAKE_SOURCE_DIR}/shaders)

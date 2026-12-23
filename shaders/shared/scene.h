@@ -45,6 +45,9 @@ struct Material {
     uint normalTexture;
     uint ormTexture;
     float uvScale; // repeats per uv unit
+    uint heightTexture; // 0..1, for blending between terrain materials
+    float heightMetres; // what 0..1 spans
+    float terrainScale; // repeats per metre on terrain: 1 / tile size, rounded so that kTextureWrap is a multiple
 };
 
 struct Instance {
@@ -68,6 +71,33 @@ struct LineVertex {
     uint color; // rgba8
 };
 
+const uint SHADOW_CASCADES = 4u;
+
+// One orthographic view from the sun. Rows take a camera-relative position to x, y in [-1, 1] and to depth, where 1
+// is nearest to the sun.
+struct ShadowCascade {
+    vec4 row0, row1, row2;
+    vec4 planes[5]; // left, right, bottom, top, far; nothing is cut off towards the sun
+    float texelMetres;
+};
+
+// Air around a planet. Coefficients are per metre at the ground.
+struct Atmosphere {
+    vec3 center;        // camera-relative
+    float bottomRadius; // metres; 0 when there is no atmosphere
+    vec3 rayleighScattering;
+    float rayleighScaleHeight; // metres
+    float mieScattering;
+    float mieAbsorption;
+    float mieScaleHeight;
+    float miePhaseG;
+    vec3 ozoneAbsorption; // at the ozone layer's middle
+    float ozoneHeight;    // metres above the ground
+    float ozoneHalfWidth;
+    float topRadius;
+    float groundAlbedo; // light the ground returns to the air
+};
+
 struct FrameData {
     mat4 viewProjection; // rotation only: the camera sits at the origin
     mat4 inverseViewProjection;
@@ -80,7 +110,13 @@ struct FrameData {
     uint frameIndex;
     vec2 renderSize;
     uint debugView;
-    uint pad;
+    uint shadowAtlas; // sampled; NO_TEXTURE when shadows are off. The cascades are its quarters.
+    vec3 planetCenter; // camera-relative
+    float planetRadius; // metres, of the sphere that hides the sun; 0 when there is no planet
+    float sunAngularRadius; // radians
+    ShadowCascade cascades[SHADOW_CASCADES];
+    Atmosphere atmosphere;
+    uint transmittanceLut, multiScatteringLut, skyLightLut; // sampled
 };
 
 #ifdef __cplusplus
@@ -92,6 +128,7 @@ layout(buffer_reference, scalar) readonly buffer MaterialBuffer { Material v[]; 
 layout(buffer_reference, scalar) readonly buffer InstanceBuffer { Instance v[]; };
 layout(buffer_reference, scalar) readonly buffer LineVertexBuffer { LineVertex v[]; };
 layout(buffer_reference, scalar) readonly buffer FrameDataBuffer { FrameData v; };
+layout(buffer_reference, scalar) readonly buffer PlanesBuffer { vec4 v[5]; };
 layout(buffer_reference, scalar) writeonly buffer DrawCommandBuffer { DrawCommand v[]; };
 layout(buffer_reference, scalar) buffer CountBuffer { uint v; };
 #endif
@@ -107,21 +144,35 @@ struct ScenePush {
     EXO_ADDRESS(Mesh) meshes;
     EXO_ADDRESS(Material) materials;
     EXO_ADDRESS(Instance) instances;
+    uint cascade; // shadow passes only
 };
 
 struct CullPush {
-    EXO_ADDRESS(FrameData) frame;
+    EXO_ADDRESS(Planes) planes; // five, inward-facing
     EXO_ADDRESS(Mesh) meshes;
     EXO_ADDRESS(Instance) instances;
     EXO_ADDRESS(DrawCommand) draws;
     EXO_ADDRESS(Count) count;
     uint instanceCount;
     uint cullingEnabled;
+    float minRadius; // metres; smaller objects are dropped, e.g. those below a shadow texel
 };
 
 struct TonemapPush {
     EXO_ADDRESS(FrameData) frame;
     uint hdr;    // sampled
+    uint result; // storage
+};
+
+struct AtmosphereLutPush {
+    EXO_ADDRESS(FrameData) frame;
+    uint result; // storage
+};
+
+struct AtmospherePush {
+    EXO_ADDRESS(FrameData) frame;
+    uint scene;  // sampled: the lit surfaces
+    uint depth;  // sampled
     uint result; // storage
 };
 
