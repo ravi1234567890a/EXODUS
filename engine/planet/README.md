@@ -6,14 +6,22 @@
 ## Noise
 
 - `simplex3`: 3D simplex noise with an analytic gradient, bounded by ±1. Lattice cells are hashed from the full 64-bit
-  seed and 32-bit coordinates, with no permutation table. An AVX2 kernel is used when the CPU has it, and returns the
-  same bits as the portable one.
+  seed and 32-bit coordinates, with no permutation table.
 - `Fractal::fbm` always has mean 0 and RMS 1, so thresholds are written in standard deviations.
 - `Fractal::ridged` keeps the rounded crests of the old project's formula. `DomainWarp` moves sample positions.
 - `Jet` is a value with its gradient. Build terrain from Jets and the slope comes out exact.
 - `shaders/noise.glsl` is the shader version of simplex noise and fBm. Hashes match exactly. Positions go in as a
   lattice cell and a float offset, from `toLattice` or `Fractal::octavesAt`. Ridges and warps have no shader version yet.
 - Give each field its own `Seed::child("name")`.
+
+## Speed
+
+Terrain samples planets in batches, and noise is nearly all of the cost. `noise/lanes.inl` evaluates four points at once.
+It is compiled twice, for AVX2 and portably, and the planet picks one at run time. `CornerCache` keeps the gradients of
+the last noise cell per octave, because neighbouring vertices share a cell in every coarse octave. None of this may change
+a result: tests compare the kernels, the batch splits and the one-point functions bit for bit.
+
+Use `sampleBatch` with neighbouring points next to each other. `sample()` evaluates four copies of one point.
 
 ## How the Earth-like planet is built
 

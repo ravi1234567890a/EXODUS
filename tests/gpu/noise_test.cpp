@@ -20,7 +20,7 @@ dvec3 randomPoint(Random& random, f64 extent) {
 }
 
 // Largest differences allowed. Measured on Mesa's software driver: 4.0e-7 and 2.6e-6 for one evaluation, 1.3e-6 and
-// 6.6e-8 for the fractal. The margins leave room for how real GPUs round normalize().
+// 6.6e-8 for the fractal. The margins leave room for how real GPUs round.
 constexpr f64 kValueBound = 4e-6, kGradientBound = 3e-5;            // noise is within +-1; gradient per lattice unit
 constexpr f64 kFractalValueBound = 1e-5, kFractalSlopeBound = 1e-6; // RMS 1; gradient per metre
 
