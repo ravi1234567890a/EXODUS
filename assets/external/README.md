@@ -99,8 +99,10 @@ Things to know before placing them:
 - `tree_stump_01` includes a patch of ground around the stump.
 - Distant levels of `wild_rooibos_bush` look noticeably thinner than the full bush.
 
-### What no free source gave us
+### Craft built in code
 
 Poly Haven has no spacecraft, hover bikes or creatures (checked 2026-12-23; its only ships are sailing
-ships). The player ship, wrecks, bike and vault therefore need geometry built in code with scanned metal
-and paint textures, or models that Ravi supplies or approves. Creatures need a source that is not decided.
+ships). `python tools/assets/build_craft.py` therefore builds the player ship, the three wrecks and the hover
+bike from shapes, surfaced with the scanned metal and fabric sets through `assets/materials/craft_*.material`.
+Doors and things to use are listed in `assets/models_anchors.ini`. The ship's `hull` and `gear` variants share
+its origin, so hide `gear` when it is up. There is no collision mesh yet. Creatures are not made.
