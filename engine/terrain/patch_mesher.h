@@ -37,6 +37,10 @@ struct ParentEnds {
 // Terrain detail that a level leaves out: what two vertices per wave cannot show.
 [[nodiscard]] f64 levelWavelength(const PlanetDesc& planet, u32 cells, u32 level);
 
+// Height, metres relative to the radius, of the mesh of patch `id` straight below or above `direction`, which must lie
+// within the patch. A coarse mesh can lie far above the true ground. Samples the surface three times.
+[[nodiscard]] f64 meshElevation(const PlanetSurface& surface, u32 cells, const PatchId& id, const dvec3& direction);
+
 // Estimates, per level 0..maxLevel, how far in metres that level's mesh lies above or below the full-detail surface,
 // from `samples` random places per level. `quantile` is the share of places within the result: with 1, the few steepest
 // cliffs of a planet decide the detail everywhere, which costs several times the triangles.

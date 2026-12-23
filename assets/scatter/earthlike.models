@@ -1,5 +1,6 @@
 # Which models each kind of assets/scatter/earthlike.scatter is drawn with. `models` are files in assets/models, built
-# by tools/assets/build_models.py; every variant in them is used. `scale` resizes the models.
+# by tools/assets/build_models.py; every variant in them is used. `scale` resizes the models and `solid` kinds cannot be
+# walked through.
 
 [grass_tuft]
 models = grass_medium_02
@@ -18,9 +19,11 @@ scale = 0.7
 
 [rock]
 models = namaqualand_boulder_05
+solid = 1
 
 [boulder]
 models = namaqualand_boulder_02, namaqualand_boulder_03
+solid = 1
 
 [broadleaf_tree]
 models = jacaranda_tree, island_tree_02

@@ -1,8 +1,7 @@
 // Flies the game's own planet view from orbit to the ground and back, looking straight down, and checks each picture.
 // The normals debug view paints every surface some colour and leaves the sky black, and below half a planet radius the
-// planet fills the view, so a black pixel is a hole or a crack. A standing camera must see none. A moving one now and
-// then sees a pinhole of one pixel between patches (KNOWN_ISSUES.md), so those are allowed, but nothing larger or more
-// frequent. Also checks that a standing camera settles on a picture
+// planet fills the view, so a black pixel is a hole or a crack, and there must be none, standing or moving. Also checks
+// that a standing camera settles on a picture
 // that stops changing, that a second trip needs no more memory than the first, and (through --validation) that Vulkan
 // has no complaints. How often the picture jumps between frames is printed, not judged. Shadows are off to keep the run
 // short, and the debug view skips the atmosphere; planet_smoke covers both.
@@ -28,7 +27,6 @@ constexpr f64 kOrbit = 400e3; // metres. Much higher, and space shows in the cor
 constexpr f64 kStep = 0.05;   // seconds of flight per frame
 constexpr f64 kGround = 2.5;
 constexpr int kTrips = 2;
-constexpr size_t kPinhole = 2;   // most black pixels a moving picture may have
 constexpr u32 kStillFrames = 30; // unchanged for this long: everything has arrived
 constexpr u32 kSettleLimit = 3000;
 constexpr int kChanged = 24; // a colour channel moving further than this counts as a changed pixel
@@ -54,7 +52,7 @@ public:
         std::printf("      %u pictures, %u with holes, at most %zu black pixels (first at %.0f m)\n", m_pictures,
                     m_holed, m_worstHole, m_firstHoleAltitude);
         check(m_stillHoles == 0, "no holes or cracks while standing");
-        check(m_worstHole <= kPinhole && m_holed <= m_pictures / 50, "nothing worse than rare pinholes while moving");
+        check(m_holed == 0, "no holes or cracks while moving");
         check(m_unsettled == 0, "terrain stopped arriving at every stop");
         std::printf("      most pixels changed between two still frames: %zu\n", m_worstStill);
         check(m_worstStill == 0, "a standing camera sees a still picture");

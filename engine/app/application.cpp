@@ -292,6 +292,7 @@ void Application::drawOverlay() {
             ImGui::Checkbox("GPU culling", &renderer->settings.gpuCulling);
             ImGui::SameLine();
             ImGui::Checkbox("wireframe", &renderer->settings.wireframe);
+            ImGui::Checkbox("anti-aliasing", &renderer->settings.antiAliasing);
         }
     }
     ImGui::End();

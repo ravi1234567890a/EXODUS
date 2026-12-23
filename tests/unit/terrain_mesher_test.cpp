@@ -130,7 +130,7 @@ TEST_CASE("mesher: triangles face outwards and the surface is closed at level 0"
     CHECK(volume == doctest::Approx(4.18879 * std::pow(planet.desc().radius, 3)).epsilon(0.01));
 }
 
-TEST_CASE("mesher: skirts hang below their edge and face away from the patch") {
+TEST_CASE("mesher: skirts reach down and out from their edge, and show from above") {
     const WavePlanet planet;
     const auto p = buildPatch(planet, {4, 8, 40, 90});
     const std::vector<u32> indices = patchIndices(kCells);
@@ -138,13 +138,18 @@ TEST_CASE("mesher: skirts hang below their edge and face away from the patch") {
     for (u32 k = gridVertexCount(kCells); k < patchVertexCount(kCells); ++k) {
         const uvec2 g = gridPoint(k, kCells);
         REQUIRE((g.x == 0 || g.y == 0 || g.x == kCells || g.y == kCells));
-        REQUIRE(glm::dot(dvec3(p->vertices[k].position - vertexAt(*p, g.x, g.y).position), up) < 0);
+        const dvec3 step(p->vertices[k].position - vertexAt(*p, g.x, g.y).position);
+        REQUIRE(glm::dot(step, up) < 0);
+        // Outward: further from the patch centre along the ground than the edge it hangs from.
+        const dvec3 edge(vertexAt(*p, g.x, g.y).position);
+        REQUIRE(glm::dot(step - up * glm::dot(step, up), edge - up * glm::dot(edge, up)) > 0);
     }
     for (size_t t = 6 * kCells * kCells; t < indices.size(); t += 3) {
         const dvec3 a(p->vertices[indices[t]].position), b(p->vertices[indices[t + 1]].position),
             c(p->vertices[indices[t + 2]].position);
         const dvec3 outward = (a + b + c) / 3.0; // the origin is the patch centre
         REQUIRE(glm::dot(glm::cross(b - a, c - a), outward - up * glm::dot(outward, up)) > 0);
+        REQUIRE(glm::dot(glm::cross(b - a, c - a), up) > 0);
     }
 }
 
@@ -188,5 +193,22 @@ TEST_CASE("level errors hold for the promised share of the surface") {
                 }
         }
         CHECK(within >= 0.92 * total); // the diagonal's middle is the worst of the sampled places
+    }
+}
+
+TEST_CASE("mesher: the height of a patch's mesh matches its triangles") {
+    const WavePlanet planet;
+    const PatchId id{4, 7, 30, 61};
+    const auto p = buildPatch(planet, id);
+    const std::vector<u32> indices = patchIndices(kCells);
+    Random random(Seed{21}.child("mesh height"));
+    for (int k = 0; k < 200; ++k) {
+        const size_t t = 3 * random.below(2 * kCells * kCells);
+        f64 a = random.next01(), b = random.next01();
+        if (a + b > 1) a = 1 - a, b = 1 - b;
+        const auto corner = [&](size_t i) { return p->origin + dvec3(p->vertices[indices[t + i]].position); };
+        const dvec3 point = corner(0) * (1 - a - b) + corner(1) * a + corner(2) * b;
+        const f64 height = meshElevation(planet, kCells, id, glm::normalize(point));
+        CHECK(std::abs(height - (glm::length(point) - planet.desc().radius)) < 0.01);
     }
 }
