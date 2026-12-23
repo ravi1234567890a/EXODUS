@@ -27,11 +27,13 @@ public:
     SurfaceSample sample(const dvec3&, f64) const override {
         SurfaceSample s;
         s.elevation = height;
+        s.waterElevation = water;
         s.biomes[0] = m_biome;
         s.moisture = 0.6f;
         return s;
     }
     f64 height = 10.0;
+    f64 water = -1e9;
 
 private:
     PlanetDesc m_desc;
@@ -237,4 +239,15 @@ TEST_CASE("scatter: selection keeps the largest on screen, within the cap, at a 
     collected.collect(100);
     selectVisible(cells, collected, kinds, cell.origin, 1000.0, {}, out);
     CHECK(out.size() == 2);
+}
+
+TEST_CASE("scatter: nothing stands in a river or lake") {
+    Plain forest(planet::Biome::TemperateForest);
+    forest.height = 50.0; // well above sea level
+    const Placer placer(forest, shipped());
+    CHECK_FALSE(placer.build(middle(11), Range::Far, true, 1.0f, {})->instances.empty());
+    forest.water = 52.0;
+    CHECK(placer.build(middle(15), Range::Near, false, 1.0f, {})->instances.empty());
+    CHECK(placer.build(middle(13), Range::Middle, true, 1.0f, {})->instances.empty());
+    CHECK(placer.build(middle(11), Range::Far, true, 1.0f, {})->instances.empty());
 }

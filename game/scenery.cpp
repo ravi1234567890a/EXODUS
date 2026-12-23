@@ -65,11 +65,15 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
             for (const std::string& material : model->materials) {
                 if (!materials.contains(material)) {
                     auto handle = loadMaterial(renderer, assetDirectory, material);
-                    if (!handle) return Error{handle.error()};
+                    if (!handle) {
+                        LOG_WARN("scenery", "{} is not drawn with {}: {}", kind, name, handle.error());
+                        break;
+                    }
                     materials.emplace(material, *handle);
                 }
                 handles.push_back(materials.at(material));
             }
+            if (handles.size() != model->materials.size()) continue;
             for (const ModelVariant& variant : model->variants) {
                 scatter::Shape shape;
                 shape.radius = glm::length(glm::max(glm::abs(variant.boundsMin), glm::abs(variant.boundsMax)));
