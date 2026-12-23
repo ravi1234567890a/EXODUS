@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Trunks, flaking plated bark
+[material]
+metallic = 0
+tile_metres = 1.5
+height_metres = 0.024   # estimated from the normal map
+[textures]
+base_color = textures/bark_platanus/albedo.ktx2
+normal = textures/bark_platanus/normal.ktx2
+orm = textures/bark_platanus/orm.ktx2
+height = textures/bark_platanus/height.ktx2

@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Red stony soil, near ground
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.02652   # estimated from the normal map
+[textures]
+base_color = textures/red_laterite_soil_stones/albedo.ktx2
+normal = textures/red_laterite_soil_stones/normal.ktx2
+orm = textures/red_laterite_soil_stones/orm.ktx2
+height = textures/red_laterite_soil_stones/height.ktx2

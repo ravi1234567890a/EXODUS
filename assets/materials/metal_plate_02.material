@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Rust-worn metal panels near engines
+[material]
+metallic = 1
+tile_metres = 2
+height_metres = 0.00665   # estimated from the normal map
+[textures]
+base_color = textures/metal_plate_02/albedo.ktx2
+normal = textures/metal_plate_02/normal.ktx2
+orm = textures/metal_plate_02/orm.ktx2
+height = textures/metal_plate_02/height.ktx2

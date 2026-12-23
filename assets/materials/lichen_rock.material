@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Weathered rock with lichen, boulders
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.06497   # estimated from the normal map
+[textures]
+base_color = textures/lichen_rock/albedo.ktx2
+normal = textures/lichen_rock/normal.ktx2
+orm = textures/lichen_rock/orm.ktx2
+height = textures/lichen_rock/height.ktx2
