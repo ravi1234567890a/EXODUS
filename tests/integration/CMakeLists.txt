@@ -58,6 +58,23 @@ if(TEST window_scenarios)
     endif()
 endif()
 
+# The first loop of the game, played with keys and mouse.
+set(game ${CMAKE_SOURCE_DIR}/game)
+add_executable(exodus_game_loop game_loop.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp ${game}/scenery.cpp
+    ${game}/ship_mode.cpp ${game}/play_view.cpp)
+target_include_directories(exodus_game_loop PRIVATE ${game})
+target_link_libraries(exodus_game_loop PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay
+    exo_flight SDL3::SDL3-static)
+target_compile_definitions(exodus_game_loop PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets"
+    EXODUS_SOURCE_DATA="${game}/data")
+add_dependencies(exodus_game_loop shaders)
+set_target_properties(exodus_game_loop PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:exodus>)
+add_test(NAME game_loop COMMAND exodus_game_loop ${CMAKE_BINARY_DIR}/captures/game_loop)
+set_tests_properties(game_loop PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+if(EXODUS_SANITIZER)
+    set_tests_properties(game_loop PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+endif()
+
 # The game's planet, flown from orbit to the ground and back under validation. Not in instrumented builds: terrain
 # arrives there too slowly for a flight on a fixed clock, and the run takes over ten minutes. planet_smoke runs the game
 # under the sanitizers, and planet_streaming the streaming.
