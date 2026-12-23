@@ -1,4 +1,4 @@
-# Terrain, materials, textures and shadows
+# Terrain, materials, textures, shadows and air
 
 What the renderer does today, and what it does not do yet. Interfaces are documented in the headers named below.
 
@@ -10,7 +10,8 @@ What the renderer does today, and what it does not do yet. Interfaces are docume
    indirect draw commands.
 2. **sun shadows**: draws the survivors into the four quarters of one 4096x4096 depth atlas.
 3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
-4. Scene hooks, debug lines, tone mapping, overlay, present.
+4. **atmosphere** (compute): puts the sky and haze over the picture.
+5. Scene hooks, debug lines, tone mapping, overlay, present.
 
 The CPU issues at most two indirect draws per view, ten in all, however many objects there are.
 
@@ -57,9 +58,21 @@ enlargement with distance. Its albedo-only lighting was not.
 - Night and the planet's own shadow in space come from the horizon angle, computed per pixel. Shadow maps cannot
   provide them, because the far side of the planet is not drawn.
 
+## Atmosphere (`shaders/atmosphere.glsl`)
+
+Rayleigh, Mie and ozone scattering after Hillaire (2020). `RenderScene::atmosphere` defaults to Earth's air, and a
+scene with terrain gets it without further setup.
+
+- Three small tables (transmittance, multiple scattering, sky light on level ground) are computed when the air changes.
+- A full-screen pass marches each pixel's ray, up to 40 steps, so one method covers the sky, haze and the view from
+  space. There is no half-resolution or sky-view table yet; its cost on a real GPU is not known.
+- Surfaces get sunlight filtered by the air and sky light from the table. The sky light is uniform over directions, and
+  terrain does not shade the air.
+
 ## Not implemented
 
-- Sky, atmosphere and aerial perspective. `ambientLuminance` is a uniform stand-in for sky light.
+- Clouds, stars, and volumetric shadows in the air.
+
 - Water, ambient occlusion (GTAO), reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
 - Soft shadow edges that widen with distance from the caster.
@@ -68,4 +81,4 @@ enlargement with distance. Its albedo-only lighting was not.
 
 `exodus_gpu_tests` renders small pictures headlessly and checks pixels: where a shadow falls, that terrain has no holes
 from 2 m to 400 km up, that normal maps tilt the right way on all six sides of the planet, and streaming within its
-budget. They run on a software Vulkan driver, so they say nothing about speed.
+budget, and the colour of the sky by day, at sunset, at night and from space. They run on a software Vulkan driver, so they say nothing about speed.
