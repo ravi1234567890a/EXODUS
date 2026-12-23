@@ -62,7 +62,9 @@ float density(Clouds c, vec3 p, float detail, float footprint) {
     float climate = fractal(q / kClimateSize, 3, 1e6) - 0.5;
     float weather = fractal(q / kWeatherSize, 3, kWeatherSize / footprint) - 0.5;
     float clump = fractal(q / kClumpSize, 4, kClumpSize / (6.0 * footprint)) - 0.5;
-    float coverage = clamp(c.coverage + climate * 1.4 + weather * 1.2 + clump * 2.2, 0.0, 1.0);
+    // The variation shrinks towards the ends, so that a coverage of 0 is a clear sky and 1 an overcast one.
+    float room = min(4.0 * c.coverage * (1.0 - c.coverage), 1.0);
+    float coverage = clamp(c.coverage + room * (climate * 1.4 + weather * 1.2 + clump * 2.2), 0.0, 1.0);
     if (coverage <= 0.0) return 0.0;
     float shape = clamp((fractal(q / kShapeSize, 4, kShapeSize / (8.0 * footprint)) - 0.5) * 2.2 + 0.5, 0.0, 1.0);
     // Flat bases, rounded tops.
