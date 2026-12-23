@@ -52,7 +52,7 @@ if(EXODUS_GPU_TESTS)
         add_test(NAME window_smoke COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x800x24" $<TARGET_FILE:exodus>
                  --size 1280x800 --frames 20 --no-vsync --validation
                  --screenshot ${CMAKE_BINARY_DIR}/captures/window.png)
-        set_tests_properties(window_smoke PROPERTIES TIMEOUT 120)
+        set_tests_properties(window_smoke PROPERTIES TIMEOUT 120 RESOURCE_LOCK display)
         list(APPEND gpu_tests window_smoke)
     endif()
     if(EXODUS_SANITIZER)
