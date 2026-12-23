@@ -23,11 +23,6 @@ struct FractalDesc {
 
 inline constexpr int kMaxOctaves = 24;
 
-// Shape of a ridge, tuned for noise with this RMS (see the audit, 3.3), and its mean over simplex3.
-inline constexpr f64 kRidgeRms = 0.437;
-inline constexpr f64 kRidgeRounding = 0.006;
-inline constexpr f64 kRidgeMean = 0.46394;
-
 // Weight of a feature when details below minWavelength are not wanted:
 // 0 at or below minWavelength, 1 from twice that, smooth in between. Detail
 // therefore fades in as a cutoff falls, instead of popping.
@@ -69,7 +64,7 @@ public:
 
     [[nodiscard]] int octaves() const { return m_count; }
 
-    // For the four-lane version in lanes.inl.
+private:
     // Each octave has its own seed, rotation and offset. That stops the
     // lattices of successive octaves from lining up.
     struct Octave {
@@ -79,37 +74,12 @@ public:
         f64 wavelength;
         f64 amplitude;
     };
-    // Numbers this fractal's octaves from `first` in a CornerCache and returns the next free number.
-    int assignSlots(int first) {
-        m_firstSlot = first;
-        return first + m_count;
-    }
-    [[nodiscard]] int firstSlot() const { return m_firstSlot; }
-    [[nodiscard]] std::span<const Octave> data() const { return {m_octaves.data(), static_cast<size_t>(m_count)}; }
-    [[nodiscard]] f64 fbmScale() const { return m_fbmScale; }
-    [[nodiscard]] f64 ridgedScale() const { return m_ridgedScale; }
-
-private:
     static Jet sample(const Octave& o, const dvec3& p);
 
     std::array<Octave, kMaxOctaves> m_octaves{};
     int m_count = 0;
-    int m_firstSlot = 0;
     f64 m_fbmScale = 0.0;
     f64 m_ridgedScale = 0.0;
-};
-
-// Gradients of the last cell visited, one entry per octave. Neighbouring points share a cell in every octave much
-// coarser than their spacing, and then need no hashing. It only saves work; results do not depend on it. Use one per
-// thread and set of fractals.
-struct CornerCache {
-    static constexpr int kSlots = 128;
-    struct Entry {
-        f64 x, y, z;    // the cell
-        i32 order = -1; // which tetrahedron of it; -1 for an empty entry
-        dvec3 gradient[4];
-    };
-    std::array<Entry, kSlots> entries;
 };
 
 // Moves the sample position by a smooth random displacement:
@@ -129,13 +99,6 @@ public:
         }
     };
     [[nodiscard]] Result apply(const dvec3& p, f64 minWavelength = 0.0) const;
-
-    int assignSlots(int first) {
-        for (Fractal& f : m_axis) first = f.assignSlots(first);
-        return first;
-    }
-    [[nodiscard]] const Fractal& axis(int i) const { return m_axis[i]; }
-    [[nodiscard]] f64 amplitude() const { return m_amplitude; }
 
 private:
     Fractal m_axis[3];
