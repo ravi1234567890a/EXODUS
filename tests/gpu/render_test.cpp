@@ -491,3 +491,77 @@ TEST_CASE("foliage: two-sided and cut-out materials draw and cast shadows as the
     CHECK(normalAtCard(twoSided, faceDown).y > 0.9f);   // its back, with the normal turned to the viewer
     CHECK(normalAtCard(kept, faceDown).y < 0.1f);       // cut out but not two-sided
 }
+
+TEST_CASE("anti-aliasing: a still picture gets smooth edges, and nothing trails when the camera moves") {
+    RenderFixture f;
+    MaterialDef def;
+    def.baseColor = vec3(0.8f);
+    render::MeshInstance instance;
+    f.frame([&] {
+        auto box = f.renderer->meshes().add(render::makeBox(vec3(1.0f)));
+        REQUIRE(box.ok());
+        instance.mesh = *box;
+        instance.material = f.renderer->addMaterial(def);
+    });
+    instance.position = dvec3(0.0, 0.0, -5.0);
+    instance.orientation = glm::angleAxis(0.4f, glm::normalize(vec3(0.3f, 0.2f, 1.0f))); // edges across the pixels
+    f.scene.instances = {instance};
+    f.scene.sunDirection = glm::normalize(vec3(0.2f, 0.3f, 1.0f));
+
+    const uvec2 size{96, 96};
+    // Pixels that are neither the black background nor anything as bright as the box.
+    const auto between = [&](const Picture& p) {
+        const f32 lit = p.srgb(48, 48).x;
+        u32 count = 0;
+        for (u32 y = 0; y < size.y; ++y)
+            for (u32 x = 0; x < size.x; ++x)
+                if (const f32 v = p.srgb(x, y).x; v > 0.15f * lit && v < 0.85f * lit) ++count;
+        return count;
+    };
+    f.renderer->settings.antiAliasing = false;
+    const Picture hard = f.render(size, 24);
+    f.renderer->settings.antiAliasing = true;
+    const Picture first = f.render(size, 1);
+    const Picture smooth = f.render(size, 24);
+    REQUIRE(hard.srgb(48, 48).x > 0.2f);
+    CHECK(between(hard) == 0);
+    CHECK(between(first) == 0); // nothing to blend with yet
+    CHECK(between(smooth) > 40);
+    CHECK(std::abs(smooth.srgb(48, 48).x - hard.srgb(48, 48).x) < 0.02f);
+
+    // A step sideways: the box moves some 18 pixels. Away from edges the picture must be as it is without
+    // anti-aliasing (no copy left behind), and the edges must be smooth at once, from the history moved with them.
+    f.scene.camera.position = dvec3(1.0, 0.0, 0.0);
+    const Picture moved = f.render(size, 1);
+    const Picture settled = f.render(size, 24);
+    f.renderer->settings.antiAliasing = false;
+    const Picture reference = f.render(size, 1);
+    const auto at = [](const Picture& p, u32 x, u32 y) { return p.srgb(x, y).x; };
+    u32 trails = 0;
+    f32 movedError = 0.0f, hardError = 0.0f; // against the settled picture
+    for (u32 y = 1; y + 1 < size.y; ++y)
+        for (u32 x = 1; x + 1 < size.x; ++x) {
+            f32 low = 1.0f, high = 0.0f;
+            for (u32 v = y - 1; v <= y + 1; ++v)
+                for (u32 u = x - 1; u <= x + 1; ++u) {
+                    low = std::min(low, at(reference, u, v));
+                    high = std::max(high, at(reference, u, v));
+                }
+            if (high - low < 0.05f && std::abs(at(moved, x, y) - at(reference, x, y)) > 0.05f) ++trails;
+            movedError += std::abs(at(moved, x, y) - at(settled, x, y));
+            hardError += std::abs(at(reference, x, y) - at(settled, x, y));
+        }
+    MESSAGE("trails ", trails, ", error against settled: moved ", movedError, ", without ", hardError);
+    CHECK(trails == 0);
+    CHECK(movedError < 0.7f * hardError);
+
+    // Another size, and back: the history is made again, and the first picture of a size is that of a single frame.
+    f.renderer->settings.antiAliasing = true;
+    const Picture larger = f.render({128, 112}, 3);
+    CHECK(larger.size == uvec2(128, 112));
+    const Picture again = f.render(size, 1);
+    u32 changed = 0; // by more than the dithering, which differs from frame to frame
+    for (size_t i = 0; i < again.pixels.size(); ++i)
+        if (std::abs(int{again.pixels[i]} - int{reference.pixels[i]}) > 1) ++changed;
+    CHECK(changed == 0);
+}

@@ -12,7 +12,10 @@ What the renderer does today, and what it does not do yet. Interfaces are docume
 3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
 4. **water**: draws the sea over the land and its bed.
 5. **atmosphere** (compute): puts the sky and haze over the picture.
-6. Scene hooks, debug lines, tone mapping, overlay, present.
+6. Scene hooks.
+7. **anti-aliasing** (compute): blends the picture with the frames before it.
+8. Debug lines, which are not shifted or blended.
+9. Tone mapping, overlay, present.
 
 The CPU issues at most two indirect draws per view, ten in all, however many objects there are.
 
@@ -80,11 +83,26 @@ and drawn one by one, nearest first, without their skirts.
 - The bed shows through with absorption by depth, red first, using dual-source blending.
 - No view from under water, foam, wakes, screen-space reflections or refraction bending yet. The waves cast no shadows.
 
+## Anti-aliasing (`shaders/antialias.comp`)
+
+Temporal anti-aliasing. Each frame the projection is shifted by a fraction of a pixel (16 positions of the Halton
+sequence), and the result is blended with the last one: a tenth of the new frame. The last result is read where the
+surface was then, found from the depth buffer and the camera's motion, with Catmull-Rom filtering. It is limited to the
+colours now around the pixel, which removes what has newly appeared.
+
+- `RenderSettings::antiAliasing` turns it off; the debug overlay has the checkbox. It is also off in debug views.
+- Memory: two HDR images of the screen's size, 8 bytes a pixel each: 63 MiB at 2560x1600. One compute pass; its time on
+  a real GPU has not been measured.
+- Only the camera's motion is followed. Things that move by themselves (the ship, creatures, waves) are limited to the
+  colours around them instead, so they can look softer or faintly smeared while they move. They need their own motion
+  vectors, which are not written yet.
+
 ## Not implemented
 
 - Clouds, stars, and volumetric shadows in the air.
 
-- Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
+- Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, upscaling.
+- Motion vectors of moving objects (see Anti-aliasing).
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
 - Soft shadow edges that widen with distance from the caster.
 

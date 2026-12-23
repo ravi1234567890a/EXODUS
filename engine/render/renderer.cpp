@@ -20,6 +20,17 @@ constexpr u32 kMaxMeshes = 65536;
 constexpr u32 kViews = 1 + shader::SHADOW_CASCADES; // the camera, then the cascades
 constexpr u32 kCounters = 3 * kViews;               // per view: meshes, terrain patches, foliage
 constexpr f32 kMissingTextureTint = 0.35f;
+constexpr u32 kJitterSamples = 16;
+
+// The low-discrepancy sequence of Halton, which fills a pixel evenly.
+f32 halton(u32 index, u32 base) {
+    f32 result = 0.0f, part = 1.0f;
+    for (; index > 0; index /= base) {
+        part /= static_cast<f32>(base);
+        result += part * static_cast<f32>(index % base);
+    }
+    return result;
+}
 } // namespace
 
 Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSystem* jobs) {
@@ -42,6 +53,7 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     r->m_cull = take(device.createComputePipeline("cull.comp"));
     r->m_tonemap = take(device.createComputePipeline("tonemap.comp"));
     r->m_atmosphere = take(device.createComputePipeline("atmosphere.comp"));
+    r->m_antiAlias = take(device.createComputePipeline("antialias.comp"));
     r->m_transmittance = take(device.createComputePipeline("atmosphere_transmittance.comp"));
     r->m_multiScattering = take(device.createComputePipeline("atmosphere_multiscatter.comp"));
     r->m_skyLight = take(device.createComputePipeline("atmosphere_skylight.comp"));
@@ -122,6 +134,7 @@ Renderer::~Renderer() {
     for (auto h : m_countReadback) m_device.destroy(h);
     m_device.destroy(m_materialBuffer);
     for (auto h : m_airTables) m_device.destroy(h);
+    for (auto h : m_history) m_device.destroy(h);
 }
 
 // ---------------------------------------------------------------- materials
@@ -272,6 +285,23 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
                        cameraRelativeView(scene.camera.orientation);
     f.inverseViewProjection = glm::inverse(f.viewProjection);
     frustumPlanes(f.viewProjection, f.frustum);
+    const bool antiAlias = settings.antiAliasing && settings.debugView == DebugView::Off;
+    const bool history = prepareHistory(scene.camera, size, antiAlias);
+    const mat4 unshifted = f.viewProjection;
+    f.previousViewProjection = history ? m_previousViewProjection : unshifted;
+    f.cameraMoved = history ? vec3(scene.camera.position - m_previousCamera) : vec3(0.0f);
+    m_previousViewProjection = unshifted;
+    m_previousCamera = scene.camera.position;
+    // The first frame is not shifted, so that a single picture is the same with and without anti-aliasing.
+    if (const u32 sample = m_historyFrames % kJitterSamples; antiAlias && sample > 0) {
+        const vec2 pixels(halton(sample, 2) - 0.5f, halton(sample, 3) - 0.5f);
+        const vec2 ndc = 2.0f * pixels / vec2(size);
+        mat4 shift(1.0f);
+        shift[3][0] = ndc.x;
+        shift[3][1] = ndc.y;
+        f.viewProjection = shift * f.viewProjection;
+        f.jitter = ndc * vec2(0.5f, -0.5f);
+    }
     f.sunDirection = glm::normalize(scene.sunDirection);
     f.sunIlluminance = scene.sunIlluminance;
     f.ambientLuminance = scene.ambientLuminance;
@@ -545,6 +575,32 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     const SceneTargets targets{lit, depth, frameAddress, size};
     for (const auto& hook : m_hooks) hook(m_graph, targets);
 
+    // Debug lines come after it, so that they stay crisp.
+    if (antiAlias) {
+        const u32 to = m_historyFrames & 1u;
+        const TextureRef next = m_graph.importTexture("history", m_history[to], Access::None, Access::SampledCompute);
+        TextureRef last;
+        if (history)
+            last = m_graph.importTexture("last history", m_history[1 - to], Access::SampledCompute,
+                                         Access::SampledCompute);
+        m_graph.addPass(
+            "anti-aliasing", PassKind::Compute,
+            [&](PassBuilder& p) {
+                p.use(lit, Access::SampledCompute);
+                p.use(depth, Access::SampledCompute);
+                if (history) p.use(last, Access::SampledCompute);
+                p.use(next, Access::StorageWrite);
+            },
+            [=, this, scene = lit](PassContext& c) {
+                c.cmd.bind(m_antiAlias);
+                c.cmd.push(shader::AntiAliasPush{frameAddress, c.sampled(scene), c.sampled(depth),
+                                                 history ? c.sampled(last) : gpu::kNoTexture, c.storage(next)});
+                c.cmd.dispatchPixels(size.x, size.y);
+            });
+        lit = next;
+        ++m_historyFrames;
+    }
+
     if (!scene.debugLines.empty()) {
         auto* lines = m_lines.write<shader::LineVertex>(scene.debugLines.size() * 2);
         const u64 lineAddress = m_lines.address();
@@ -608,6 +664,32 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         },
         [=](PassContext& c) { c.device.blitToSwapchain(c.cmd, c.texture(output)); });
     m_graph.execute(cmd);
+}
+
+bool Renderer::prepareHistory(const Camera& camera, uvec2 size, bool wanted) {
+    if (!wanted || size != m_historySize) {
+        for (auto& h : m_history) {
+            m_device.destroy(h);
+            h = {};
+        }
+        m_historySize = uvec2(0);
+        m_historyFrames = 0;
+    }
+    if (!wanted) return false;
+    if (!m_history[0]) {
+        for (auto& h : m_history)
+            h = m_device.createTexture({.width = size.x,
+                                        .height = size.y,
+                                        .format = kHdrFormat,
+                                        .usage = gpu::TextureUsage::Sampled | gpu::TextureUsage::Storage |
+                                                 gpu::TextureUsage::ColorTarget, // for the debug lines
+                                        .name = "anti-aliasing history"});
+        m_historySize = size;
+    }
+    // A camera in another reference frame has positions that cannot be compared with the last ones.
+    if (camera.frame != m_previousFrame) m_historyFrames = 0;
+    m_previousFrame = camera.frame;
+    return m_historyFrames > 0;
 }
 
 void Renderer::requestScreenshot(std::string path) {
