@@ -44,6 +44,9 @@ public:
     [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
+    // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.
+    void useShip() { m_cameraLands = false; }
+    void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
 
     [[nodiscard]] Status save();
     // Returns where the player was. The game in progress is untouched if loading fails.

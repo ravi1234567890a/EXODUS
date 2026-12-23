@@ -3,14 +3,17 @@
 `engine/physics` is one rigid body, a planet's gravity and air, and contact with its terrain. `game/flight` is the ship:
 how it flies, lands, takes off and breaks, its camera and its controls. Neither touches a window or a GPU.
 
-**Not yet in the running game.** The ship is exercised by `tests/unit/flight_test.cpp`. It joins `game/main.cpp` once
-the terrain is drawn there.
+In the game the ship starts parked on the planet (`game/ship_mode.cpp`). F2 (gamepad Back) switches to the free camera,
+which freezes the ship. Click to steer with the mouse, Esc frees the pointer. The engine core is fitted from the start
+until the missions can award it; set `game.engine_core = 0` in `settings.ini` to fly the damaged ship.
 
 ## How it flies
 
 - Assisted (the default): the throttle sets a share of a speed limit that rises with height, 150 m/s at the ground to
   4500 m/s high up. With no input the ship holds still. It never sinks faster than the ground below allows.
 - Assist off (Z): the controls are the engines. Gravity and air do the rest.
+- Assisted flight does not fly into hills: opening the throttle lifts off first, and at speed the ship climbs for
+  the ground ahead. Holding down at speed skims lower; slow down to land.
 - Without the engine core the drive cannot lift the ship past 2 km of ground clearance or 250 m/s level speed.
 - "Orbit" means above the atmosphere, not a real orbit: arcade-style, as in No Man's Sky.
 - The simulation runs in the planet's inertial frame high up and in its rotating surface frame near the ground.
@@ -42,4 +45,6 @@ Rebind any `ship.*` action under `[bindings]` in `settings.ini`.
 
 - Lakes and rivers: contact uses the sea level until `SurfaceSample::waterElevation` lands.
 - Water is a solid surface you cannot step out onto.
-- The hull is a stand-in shape. Tuning numbers have not been play-tested.
+- The hull is a stand-in shape until `ship.emodel` is on main. Tuning numbers have not been play-tested.
+- Terrain avoidance looks along the current velocity, so a cliff face met at full speed can still be hit.
+- Rocks and plants have no collision.

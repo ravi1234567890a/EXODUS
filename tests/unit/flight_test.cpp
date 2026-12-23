@@ -324,3 +324,14 @@ TEST_CASE("flight: the stand-in hull faces outward and matches the feet") {
     for (const auto& v : down.vertices) lowest = std::min<f64>(lowest, v.position.y);
     CHECK(lowest == doctest::Approx(-Ship::kGearHeight));
 }
+
+TEST_CASE("flight: parking never fails, even where nothing is level") {
+    World flat;
+    parkNear(flat.ship, flat.surface, dvec3(1, 0, 0));
+    CHECK(flat.ship.landed());
+
+    World steep(1.5); // far steeper than the gear can hold
+    parkNear(steep.ship, steep.surface, dvec3(1, 0, 0));
+    steep.run(5.0);
+    CHECK_FALSE(steep.ship.destroyed());
+}

@@ -3,6 +3,7 @@
 #include "core/file.h"
 #include "play_view.h"
 #include "planet_view.h"
+#include "ship_mode.h"
 
 #include <filesystem>
 #include <glm/gtc/constants.hpp>
@@ -42,13 +43,20 @@ private:
                 .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
                 .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5),
                 .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000))};
-            auto planet = game::PlanetView::create(*renderer, *jobs, frames.create({}), assetDirectory(), view);
+            // The planet's inertial frame and the surface that turns with it. The scene is built in the latter.
+            const FrameId inertial = frames.create({});
+            const flight::PlanetFrames planetFrames{inertial, frames.create(inertial)};
+            auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, assetDirectory(), view);
             if (!planet) return Error{planet.error()};
             m_planet = std::move(*planet);
+            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
+            if (!ship) return Error{ship.error()};
+            m_ship = std::move(*ship);
             auto play = game::PlayView::create(input, settings, *m_planet, dataDirectory(),
                                                userDataDirectory() + "/saves/slot1.sav");
             if (!play) return Error{play.error()};
             m_play = std::move(*play);
+            m_play->session().useShip();
             return Ok{};
         }
         if (options.scene != "materials") return Error{"unknown scene " + options.scene};
@@ -76,8 +84,13 @@ private:
     }
 
     void onStop() override {
-        m_play.reset(); // it reads the planet
+        m_play.reset(); // it and the ship read the planet
+        m_ship.reset();
         m_planet.reset();
+    }
+
+    void onFixedUpdate(f64 step) override {
+        if (m_ship) m_ship->fixedUpdate(step);
     }
 
     // Mission files beside the program, where players can change them, else the source tree's.
@@ -101,19 +114,24 @@ private:
             ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
                         s.residentBytes >> 20, s.refused);
             ImGui::Text("scenery: %zu objects", m_planet->objectsDrawn());
-            ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
+            if (!m_ship->flying())
+                ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
         }
         ImGui::End();
+        m_ship->debugUi();
     }
 
-    void onUpdate(f64 delta, f64) override {
-        const bool look = input.down("look.enable");
-        if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
+    void onUpdate(f64 delta, f64 alpha) override {
         m_delta = delta;
+        const bool look = input.down("look.enable");
         if (m_planet) {
-            m_planet->update(input, delta);
-            return m_play->update(input, delta);
+            // Flying, the ship captures the mouse itself; with the free camera, the right button looks around.
+            const bool looking = look && !m_ship->flying();
+            if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
+            m_ship->update(input, window.get(), delta, alpha);
+            return m_play->update(input, delta, *m_ship);
         }
+        if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
         if (look) {
             m_yaw -= input.value("look.x") * 0.0025;
             m_pitch -= input.value("look.y") * 0.0025;
@@ -127,6 +145,7 @@ private:
     void onRender(render::RenderScene& scene) override {
         if (m_planet) {
             m_planet->render(scene, viewportSize().y, m_delta);
+            m_ship->render(scene);
             return m_play->drawMarkers(scene);
         }
         scene.camera.frame = m_frame;
@@ -155,6 +174,7 @@ private:
     }
 
     std::unique_ptr<game::PlanetView> m_planet;
+    std::unique_ptr<game::ShipMode> m_ship;
     std::unique_ptr<game::PlayView> m_play;
     f64 m_delta = 0.0;
     FrameId m_frame;
