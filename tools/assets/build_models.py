@@ -125,15 +125,21 @@ def levels(submeshes, cutout):
             fewer, deviation = mesh.simplify(vertices, indices, goal)
             if cutout[material] and len(fewer) // 3 > goal * 3 // 2:
                 changed, fewer, deviation = mesh.thin(vertices, indices, max(len(indices) // 3 // goal, 2))
+                if len(fewer) // 3 > goal * 3 // 2:  # the stems, which thinning keeps, can still be collapsed
+                    tighter, more = mesh.simplify(changed, fewer, goal)
+                    fewer, deviation = tighter, deviation + more
                 used = np.unique(fewer)
                 moved[used] = changed[used]
+            elif not cutout[material] and len(fewer) // 3 > goal * 3 // 2:
+                fewer, deviation = mesh.simplify_loosely(vertices, indices, goal)
             error = max(error, deviation)
             if len(fewer):
                 reduced.append((material, fewer))
         after = sum(len(i) for _, i in reduced) // 3
-        if after == 0 or after > before * 0.7:
+        if after < MIN_TRIANGLES or after > before * 0.7:
             break
-        result.append((max(error, source_error), moved, reduced))
+        # A coarser level must never claim to be as good as a finer one, or it would be chosen at once.
+        result.append((max(error, source_error * 1.5), moved, reduced))
     return result
 
 
@@ -157,7 +163,8 @@ def variant(name, submeshes, cutout):
 
 def material_names(asset, gltf):
     count = len(gltf.data["materials"])
-    return [asset["id"] if count == 1 else f"{asset['id']}_{i}" for i in range(count)]
+    # The prefix marks them as build output, which .gitignore leaves out.
+    return [f"model_{asset['id']}" if count == 1 else f"model_{asset['id']}_{i}" for i in range(count)]
 
 
 def build_meshes(asset, gltf, cutout):

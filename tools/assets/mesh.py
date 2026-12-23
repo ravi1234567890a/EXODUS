@@ -80,24 +80,38 @@ def simplify(vertices, indices, target_triangles):
 def thin(vertices, indices, keep_every):
     """For foliage, which edge collapses cannot reduce: keep every n-th leaf or blade and enlarge it.
 
-    Returns (vertices, indices, error in metres). The error is an estimate from the size of one leaf.
+    Stems and other long pieces are all kept at their size, and nothing moves outside the bounds it started in.
+    Returns (vertices, indices, error in metres). The error is an estimate: the gaps left between the leaves,
+    which keep growing as more are removed.
     """
     part = components(vertices["position"], indices)
+    faces = indices.reshape(-1, 3)
+    points = [vertices["position"][np.unique(faces[part == n])] for n in range(int(part.max()) + 1)]
+    sizes = np.array([np.linalg.norm(np.ptp(p, axis=0)) for p in points])
+    used = vertices["position"][indices]
+    low, high = used.min(axis=0), used.max(axis=0)
+    long = sizes > 0.25 * np.linalg.norm(high - low)
     # A fixed shuffle, so that the kept leaves are spread over the plant and the output is reproducible.
-    order = np.random.default_rng(1).permutation(int(part.max()) + 1)
-    kept = order[part] % keep_every == 0
-    faces = indices.reshape(-1, 3)[kept]
-    part = part[kept]
+    order = np.random.default_rng(1).permutation(len(sizes))
+    keep = long | (order % keep_every == 0)
     result = vertices.copy()
-    scale = min(np.sqrt(keep_every), 4.0)
-    sizes = []
-    for number in np.unique(part):
-        used = np.unique(faces[part == number])
-        points = vertices["position"][used]
-        centre = points.mean(axis=0)
-        sizes.append(float(np.linalg.norm(np.ptp(points, axis=0))))
-        result["position"][used] = centre + (points - centre) * scale
-    return result, faces.reshape(-1).astype(np.uint32), float(np.median(sizes)) * (1 - 1 / keep_every)
+    scale = min(np.sqrt(keep_every), 2.5)
+    for number in np.flatnonzero(keep & ~long):
+        mine = np.unique(faces[part == number])
+        centre = points[number].mean(axis=0)
+        result["position"][mine] = np.clip(centre + (points[number] - centre) * scale, low, high)
+    leaf = float(np.median(sizes[~long])) if (~long).any() else float(np.median(sizes))
+    return result, faces[keep[part]].reshape(-1).astype(np.uint32), leaf * (float(np.sqrt(keep_every)) - 1)
+
+
+def simplify_loosely(vertices, indices, target_triangles):
+    """(indices, error in metres) ignoring how triangles are joined, for scans whose UV seams stop simplify()."""
+    positions = np.ascontiguousarray(vertices["position"], np.float32)
+    out = np.zeros_like(indices)
+    error = np.zeros(1, np.float32)
+    count = meshoptimizer.simplify_sloppy(out, indices, positions, target_index_count=target_triangles * 3,
+                                          target_error=0.1, result_error=error)
+    return out[:count].copy(), float(error[0]) * float(meshoptimizer.simplify_scale(positions))
 
 
 def compact(vertices, submeshes):

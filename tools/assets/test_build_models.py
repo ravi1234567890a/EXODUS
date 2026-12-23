@@ -93,6 +93,24 @@ class MeshTest(unittest.TestCase):
         self.assertAlmostEqual(float(side), 1.0, places=5)  # twice the size, a quarter of the leaves
         self.assertGreater(error, 0)
 
+    def test_thinning_keeps_stems_and_bounds_and_the_error_grows(self):
+        leaves = 64
+        vertices = np.zeros(leaves * 3 + 3, emodel.VERTEX)
+        for i in range(leaves):
+            y = i / leaves
+            vertices["position"][i * 3:i * 3 + 3] = [(0, y, 0), (0.05, y, 0), (0, y + 0.01, 0.05)]
+        vertices["position"][-3:] = [(0, 0, 0), (0.01, 0, 0), (0, 1.0, 0)]  # a stem as tall as the plant
+        indices = np.arange(len(vertices), dtype=np.uint32)
+        low, high = vertices["position"].min(0), vertices["position"].max(0)
+        errors = []
+        for keep_every in (4, 16, 64):
+            moved, fewer, error = mesh.thin(vertices, indices, keep_every)
+            errors.append(error)
+            points = moved["position"][fewer]
+            self.assertTrue((points >= low).all() and (points <= high).all())
+            self.assertIn(len(vertices) - 1, fewer)  # the stem's tip
+        self.assertEqual(errors, sorted(set(errors)))
+
 
 class BuildTest(unittest.TestCase):
     def test_model_is_recentred_and_gets_levels_and_materials(self):
@@ -101,7 +119,7 @@ class BuildTest(unittest.TestCase):
             write_model(source, offset=[7, 0, 3])
             bm.build({"id": "thing", "intended_use": "test"}, source, out)
             materials, variants = emodel.decode((out / "models" / "thing.emodel").read_bytes())
-            self.assertEqual(materials, ["thing"])
+            self.assertEqual(materials, ["model_thing"])
             low, high = variants[0]["bounds"]
             np.testing.assert_allclose(low, [-0.5, 0, -0.5])
             np.testing.assert_allclose(high, [0.5, 0, 0.5])
@@ -109,10 +127,10 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(counts[0], 512)
             self.assertGreater(len(counts), 1)
             self.assertEqual(counts, sorted(counts, reverse=True))
-            text = (out / "materials" / "thing.material").read_text(encoding="utf-8")
+            text = (out / "materials" / "model_thing.material").read_text(encoding="utf-8")
             self.assertIn("alpha_cutoff = 0.5", text)
-            self.assertIn("orm = textures/models/thing/orm.ktx2", text)
-            self.assertTrue((out / "textures" / "models" / "thing" / "albedo.ktx2").is_file())
+            self.assertIn("orm = textures/models/model_thing/orm.ktx2", text)
+            self.assertTrue((out / "textures" / "models" / "model_thing" / "albedo.ktx2").is_file())
 
 
 class FetchTest(unittest.TestCase):
