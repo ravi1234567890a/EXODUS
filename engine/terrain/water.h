@@ -1,11 +1,12 @@
 #pragma once
-// The ocean: its waves, the height query for ships and players, and water patches for drawing.
+// The water: sea, lakes and rivers. Its waves, the height query for ships and players, and water patches for drawing.
 // docs/architecture/OCEAN.md explains the method and what a renderer has to do with it.
 //
-// Water patches use the land's PatchIds and a second LodSelector:
+// The water level comes from PlanetSurface::elevationsAndWater. Water patches use the land's PatchIds and a second
+// LodSelector:
 //
 //   LodSelector lod(waterPlanet(planet), waterLevelErrors(planet, cells, maxLevel), settings);
-//   const LodFrame& f = lod.update(view, waterResident, dt); // resident patches report {seaLevel, seaLevel}
+//   const LodFrame& f = lod.update(view, waterResident, dt); // resident patches report {minSurface, maxSurface}
 //   WaterMesher mesher(surface, {cells});                    // builds f.requests
 #include "shared/water.h"
 #include "terrain/patch_mesher.h"
@@ -19,41 +20,46 @@ namespace exo::terrain {
 
 // The waves `seconds` after the start of the game. Gravity sets their speed, as in deep water.
 [[nodiscard]] shader::WaterWaves waterWaves(f64 seconds, f64 gravity);
-// How far the surface can move from the flat sea, metres.
+// How far the surface can move from the flat water, metres.
 [[nodiscard]] f64 waveReach();
 
 // ------------------------------------------------------------------ the query
 
 struct WaterPoint {
     f64 height = 0.0;  // of the surface, metres relative to the planet radius; waves included
-    f64 depth = 0.0;   // of the seabed below sea level, metres
+    f64 depth = 0.0;   // of the bed below the flat water, metres
     dvec3 normal{0.0}; // of the surface, planet frame
 };
 
-// The water above or below `direction`, as drawn next to the camera and the same at every graphics setting. Empty on
-// dry land and on planets without an ocean. Samples the planet once.
+// The sea, lake or river at `direction`, as drawn next to the camera and the same at every graphics setting. Empty on
+// dry ground. Samples the planet once.
 [[nodiscard]] std::optional<WaterPoint> waterAt(const PlanetSurface& surface, const dvec3& direction, f64 seconds);
 
 // ------------------------------------------------------------------ patches
 
 struct WaterVertex {
-    vec3 position;         // on the flat sea, metres relative to WaterPatch::origin
-    vec3 morphOffset;      // position + morphOffset is the middle of the two parent vertices ...
-    vec3 parentStep;       // ... which are that middle -/+ parentStep (0 where the parent has this vertex)
-    f32 depth = 0;         // metres of water above the seabed; negative on land
-    f32 parentDepths[2]{}; // the depth at the two parent vertices
+    vec3 position;             // on the flat water, metres relative to WaterPatch::origin
+    vec3 morphOffset;          // position + morphOffset is the middle of the two parent vertices ...
+    vec3 parentStep;           // ... which are that middle -/+ parentStep (0 where the parent has this vertex)
+    f32 level = 0;             // of the flat water, metres relative to the planet radius; morphFactor's elevation
+    f32 depth = 0;             // metres of water above the bed; negative on dry ground
+    f32 waveDepth = 0;         // the depth as the waves feel it: inland water is kept calm
+    f32 parentWaveDepths[2]{}; // waveDepth at the two parent vertices
 };
-static_assert(sizeof(WaterVertex) == 48);
+static_assert(sizeof(WaterVertex) == 56);
 
 // Vertices are laid out as terrain's, so patchIndices(cells) draws them. The first 6 cells^2 indices are the surface.
 struct WaterPatch {
     PatchId id;
     u32 version = 0;
     dvec3 origin{0};                   // planet surface frame
-    std::vector<WaterVertex> vertices; // empty: all dry land, nothing to draw
+    std::vector<WaterVertex> vertices; // empty: all dry, nothing to draw
     f64 spacing = 0.0;                 // metres between vertices
     f64 boundingRadius = 0.0;          // metres around origin, waves included
     f32 minDepth = 0.0f, maxDepth = 0.0f;
+    // Height of what is seen here, water or dry ground, metres relative to the radius: for the LodSelector, which has
+    // to know how close the camera is to a river or lake high above the sea.
+    f32 minSurface = 0.0f, maxSurface = 0.0f;
 };
 
 class WaterMesher {
@@ -70,12 +76,16 @@ private:
 
 // ------------------------------------------------------------------ level of detail
 
-// The planet as the water's LodSelector sees it: nothing but the sea.
+// The planet as the water's LodSelector sees it: the sea, with lakes and rivers up to the highest ground.
 [[nodiscard]] PlanetDesc waterPlanet(const PlanetDesc& planet);
 // Metres a level's mesh can be off: the sphere's curve between vertices, and the waves it is too coarse to show.
 [[nodiscard]] std::vector<f64> waterLevelErrors(const PlanetDesc& planet, u32 cells, u32 maxLevel);
 // The first level that shows every wave; a good LodSettings::maxLevel.
 [[nodiscard]] u32 waterMaxLevel(const PlanetDesc& planet, u32 cells);
+
+// How deep the waves take water of `depth` metres at `level` to be. The sea keeps its depth; water standing above sea
+// level is treated as shallow, which leaves ripples and takes away the swell.
+[[nodiscard]] f64 waveDepth(const PlanetDesc& planet, f64 level, f64 depth);
 
 // ------------------------------------------------------------------ reference for the shader
 

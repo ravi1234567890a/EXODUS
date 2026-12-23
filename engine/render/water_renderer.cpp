@@ -97,7 +97,6 @@ WaterRenderer::Prepared WaterRenderer::prepare(const WaterScene& scene, const dv
     view.planetRadius = static_cast<f32>(scene.morph.planetRadius);
     view.lodScale = static_cast<f32>(scene.morph.lodRadius / scene.morph.cameraRadius * scene.morph.lodRadius);
     view.clearance = static_cast<f32>(scene.morph.clearance);
-    view.seaLevel = static_cast<f32>(scene.seaLevel);
     view.cells = m_cells;
     std::memcpy(m_view.write<shader::WaterView>(1), &view, sizeof(view));
     out.view = m_view.address();
