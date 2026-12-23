@@ -14,6 +14,12 @@ exactly as given; everything else follows from the seed.
 `StarSystem` answers where a body is (`state`), how its frame moves for `FrameTree` (`frameMotion`), where the sun is in
 a surface's sky (`sunDirection`) and how bright it is (`sunlight`).
 
+## The travel drive
+
+`TravelDrive` (`travel.h`) carries a ship from above one body to 30 km above another. Its speed is half the distance to
+the nearer end each second (at least 2 km/s), so the moon is under half a minute away and a planet under a minute. It goes
+around the body it is leaving. Nothing in the game uses it yet.
+
 ## Choices
 
 - **Orbits are computed, not simulated.** Any time gives an answer directly, so a save stores only the time.
