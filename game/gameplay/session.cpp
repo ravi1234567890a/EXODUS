@@ -101,7 +101,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_nearby.erase(m_nearby.begin() + static_cast<std::ptrdiff_t>(m_target));
         m_target = kNone;
     }
-    m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds);
+    m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds, view.flying);
     if (buttons.repair && atShip())
         if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
     report();
@@ -174,6 +174,15 @@ std::string Session::wantedLine() const {
     if (m_state.heat.timer > 0.0)
         out += std::format(" ({:.0f} s)", std::max(0.0, level.seconds - m_state.heat.timer));
     return out;
+}
+
+std::vector<Offer> Session::services() const { return m_rules.services(m_state.player.onFoot && atShip()); }
+
+void Session::buy(size_t index) {
+    const std::vector<Offer> offers = services();
+    if (index >= offers.size()) return;
+    if (!m_rules.buy(offers[index].id, m_state.player.onFoot && atShip())) post(offers[index].refusal);
+    report();
 }
 
 const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }

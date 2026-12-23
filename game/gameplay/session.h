@@ -18,6 +18,7 @@ struct PlayerView {
     f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
     bool onFoot = true;         // only stored in the save
     bool exposed = false;       // standing in the world, where Wardens can see and catch: not flying, not a free camera
+    bool flying = false;  // at the ship's controls
 };
 
 struct PlayerButtons {
@@ -74,6 +75,9 @@ public:
     [[nodiscard]] std::vector<std::string> factionLines() const;
     [[nodiscard]] std::string wantedLine() const; // empty when there is nothing to say
     void choose(const std::string& choice, const std::string& option);
+    // What the factions offer here, and taking the one at `index` of that list.
+    [[nodiscard]] std::vector<Offer> services() const;
+    void buy(size_t index);
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
     // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.

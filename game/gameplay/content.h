@@ -19,9 +19,9 @@ inline constexpr int kBiomeNameCount = static_cast<int>(std::size(kBiomeNames));
 
 // Something that happens once: a reward, a consequence, a line of radio. Written as "verb subject amount".
 struct Effect {
-    enum class Type { Credits, Give, Take, Standing, Flag, Upgrade, Radio, Offer, Heat, Debt };
+    enum class Type { Credits, Give, Take, Standing, Flag, Upgrade, Radio, Offer, Heat, Debt, ClearHeat };
     Type type = Type::Flag;
-    std::string subject; // item, faction, flag, upgrade, radio line or choice; empty for credits, debt and heat
+    std::string subject; // item, faction, flag, upgrade, radio line or choice; empty for credits, debt, heat and clear_heat
     i64 amount = 0;
 };
 
@@ -107,6 +107,18 @@ struct Choice {
     std::vector<ChoiceOption> options;
 };
 
+// Something a faction does for the player, as often as wanted: what it takes depends on where they stand.
+struct Service {
+    enum class Where { Ship, Chased }; // on foot at the ship, or anywhere while wanted
+    std::string faction;
+    std::string label;
+    Where where = Where::Ship;
+    int atLeast = 2;          // worst standing they will deal with: 0 hunted .. 4 family
+    int atMost = 4;           // best standing it is still offered at, for favours that mend things
+    std::vector<Effect> cost; // 'take' effects, and 'credits' as a price
+    std::vector<Effect> effects;
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -118,6 +130,8 @@ struct HeatLevel {
     f64 seconds = 10.0; // unseen (or unseen and in cover) for this long
     f64 distance = 0.0; // metres from where last seen, for Distance
     f64 speed = 5.0;    // metres a second that Wardens chase at
+    i64 drones = 0;     // sent after the player, on top of the Wardens that guard the place
+    bool air = false;   // a fast hunter follows the ship too
 };
 
 struct Tuning {
@@ -135,6 +149,10 @@ struct Tuning {
     f64 wardenWake = 4.0;   // seconds after an alarm before they move
     f64 wardenCatch = 2.0;  // metres
     f64 wardenReturn = 3.0; // metres a second back to the post
+    f64 airSight = 300.0, airSpeed = 60.0; // the hunter that follows the ship: metres, metres a second
+    // A faction that hunts the player sends someone this often, from this far, at this speed.
+    f64 hunterEvery = 90.0, hunterDistance = 80.0, hunterSpeed = 5.0; // seconds, metres, metres a second
+    f64 trustedBonus = 0.25, familyBonus = 0.5; // better prices: this much off what is paid, on to what is earned
     std::vector<Effect> start; // applied to a new game
 };
 
@@ -148,6 +166,7 @@ struct Content {
     std::vector<Site> sites; // by `order`
     std::map<std::string, Recipe> recipes;
     std::map<std::string, Choice> choices;
+    std::map<std::string, Service> services;
     std::map<std::string, RadioLine> radio;
     std::vector<HeatLevel> heat;                 // [0] is level 1
     std::map<std::string, std::string> upgrades; // id -> name
