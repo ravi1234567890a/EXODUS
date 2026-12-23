@@ -85,7 +85,10 @@ public:
     [[nodiscard]] std::vector<Event> takeEvents() { return std::exchange(m_events, {}); }
 
     // The animal nearest the middle of the view, within `range` metres of the eye and `cone` radians of `forward`.
-    [[nodiscard]] bool spot(const dvec3& eye, const dvec3& forward, f64 range, f64 cone, Sighting& out) const;
+    // `keep` is the instance being scanned: while it is in the cone and range it wins, so that another animal
+    // crossing in front of the aim does not start the scan over.
+    [[nodiscard]] bool spot(const dvec3& eye, const dvec3& forward, f64 range, f64 cone, Sighting& out,
+                            u64 keep = 0) const;
 
     // A herd's trail from where it grazes to somewhere worth finding, both unit directions. A group of the species
     // lives at `from` for as long as the trail exists, and footprints lead from there to `to`.
