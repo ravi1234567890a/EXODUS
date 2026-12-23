@@ -30,16 +30,22 @@ public:
     ~PlanetView() override; // the renderer and the jobs must still exist
 
     void update(const Input& input, f64 delta);
+    // Puts the camera where something else wants it, such as the ship's chase view. The free camera carries on
+    // from there at the next update().
+    void setCamera(const dvec3& position, const dquat& orientation);
+    [[nodiscard]] std::shared_ptr<const PlanetSurface> sharedSurface() const { return m_surface; }
+    // Lets the animals carry on while something other than the free camera is in charge.
+    void updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low);
     // Streams terrain for the camera and fills the scene. Between Device::beginFrame and endFrame.
     void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
 
     [[nodiscard]] f64 altitude() const;
-    // For gameplay: the free camera stands in for the player until the ship and walking are in.
+    // For gameplay: the camera stands in for the player until walking is in.
     [[nodiscard]] const PlanetSurface& surface() const { return *m_surface; }
     [[nodiscard]] dvec3 position() const { return m_position; } // planet surface frame
     [[nodiscard]] dvec3 viewDirection() const { return orientation() * dvec3(0, 0, -1); }
     [[nodiscard]] f64 yaw() const; // radians east of north
-    [[nodiscard]] f64 pitch() const { return m_pitch; }
+    [[nodiscard]] f64 pitch() const;
     void setPose(const dvec3& position, f64 yaw, f64 pitch);
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
@@ -69,6 +75,7 @@ private:
     dvec3 m_position{0.0};     // planet surface frame
     dvec3 m_heading{0, 0, -1}; // level with the ground
     f64 m_pitch = -0.25;
+    std::optional<dquat> m_placed; // set by setCamera
     dvec3 m_sun{0, 1, 0};
     u32 m_drawn = 0;
 };

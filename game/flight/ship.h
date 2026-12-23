@@ -88,6 +88,9 @@ public:
     // Places the ship, at rest relative to the ground, `clearance` metres above it, level and facing `heading`
     // radians east of north. Zero clearance parks it.
     void placeAbove(const dvec3& direction, f64 clearance, f64 heading = 0);
+    // Sets the ship down and lets it settle onto its gear, so that it rests with the slope of the ground.
+    // Reports no events. False if it did not come to rest (too steep).
+    bool park(const dvec3& direction, f64 heading = 0);
 
     [[nodiscard]] bool landed() const { return m_landed; }
     [[nodiscard]] bool gearDown() const { return m_gearDown; }
@@ -116,6 +119,7 @@ private:
     void substep(const ShipControls& c, f64 dt);
     void chooseFrame();
     void measure();
+    void lookAhead(const ShipControls& c);
     void damage(f64 amount);
     [[nodiscard]] f64 tilt() const; // radians between the ship's up and the local vertical
     // Counts one strike however many points touch: only the worst speed within half a second matters.
@@ -136,6 +140,8 @@ private:
     f64 m_temperature = 0;
     f64 m_throttle = 0;
     f64 m_restTime = 0;
+    f64 m_climb = 0;      // m/s of climb that assistance needs to clear the ground ahead
+    f64 m_travel = 1;     // share of the wanted level speed allowed until the ship is off the ground
     f64 m_impactTime = 0;   // seconds left of the current strike
     f64 m_impactDamage = 0; // already taken for it
     bool m_gearDown = false;

@@ -7,7 +7,7 @@ ctest --test-dir build/windows -C Release --output-on-failure         # Windows
 
 | Test | Covers | Needs |
 |---|---|---|
-| `unit` | Seeds (pinned values), random streams, reference frames, cube-sphere edges, patches, jobs, asset cache, config, files, ECS | Nothing |
+| `unit_*`, one per file in `tests/unit` | Seeds (pinned values), random streams, reference frames, cube-sphere edges, patches, jobs, asset cache, config, files, ECS | Nothing |
 | `engine` | Render graph planning, camera and frustum, mesh packing, input, command line | Nothing |
 | `gpu_compute` | Compute shaders against CPU results, through `tests/gpu/compute_fixture.h` | A Vulkan 1.3 driver |
 | `render_smoke` | The real program without a window: 8 frames, screenshot, benchmark file | A Vulkan 1.3 driver |
@@ -16,6 +16,8 @@ ctest --test-dir build/windows -C Release --output-on-failure         # Windows
 | `image_compare` | The comparison itself: accepts dithering, notices small objects and slight shifts | Nothing |
 | `window_scenarios` | Resizing, minimising, full screen, vsync, and shader reload with changed, damaged and missing files | A driver; on Linux `xvfb-run`, and `openbox` for minimising and full screen |
 | `planet_streaming` | The real planet, mesher, level selection and scheduler on real threads: a descent from orbit without holes or cracks and within the memory budget; the same bits for any number of workers | Nothing |
+| `planet_smoke` | The game itself: the planet streams in while it renders, and is drawn | A Vulkan 1.3 driver |
+| `planet_descent` | The game's planet view flown from 400 km to the ground and back twice: no holes (rare one-pixel pinholes while moving are allowed), a still picture when standing, no more memory the second time | A Vulkan 1.3 driver. About two minutes. Not run on Windows or under the sanitizers |
 | `laptop_test` | That the test program for the target laptop works, not how fast anything is | A driver and a window |
 
 The driver tests, except `laptop_test`, run under Vulkan validation, including synchronisation validation, and fail on any validation error.

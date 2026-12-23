@@ -5,6 +5,7 @@
 #include "gameplay/session.h"
 #include "planet_view.h"
 #include "platform/input.h"
+#include "ship_mode.h"
 
 #include <memory>
 
@@ -16,7 +17,9 @@ public:
     static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
                                                     const std::string& dataDirectory, const std::string& savePath);
 
-    void update(const Input& input, f64 delta);
+    // After the ship's update. Passes its events and state on; the foot.* buttons act only with the free camera,
+    // since some of them steer the ship too.
+    void update(const Input& input, f64 delta, ShipMode& ship);
     void drawMarkers(render::RenderScene& scene) const;
     void drawUi();
     [[nodiscard]] gameplay::Session& session() { return *m_session; }

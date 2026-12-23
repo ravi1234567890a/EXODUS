@@ -93,20 +93,36 @@ f64 PlanetView::altitude() const {
     return radius - m_surface->desc().radius - ground;
 }
 
+void PlanetView::setCamera(const dvec3& position, const dquat& orientation) {
+    m_position = position;
+    m_placed = orientation;
+}
+
 f64 PlanetView::yaw() const {
     const TangentFrame here = tangentFrame(glm::normalize(m_position));
-    return std::atan2(glm::dot(m_heading, here.east), glm::dot(m_heading, here.north));
+    // Where something else placed the camera, unless it looks straight up or down.
+    const dvec3 up = glm::normalize(m_position);
+    dvec3 level = m_placed ? viewDirection() - up * glm::dot(viewDirection(), up) : m_heading;
+    if (glm::length(level) < 1e-6) level = m_heading;
+    return std::atan2(glm::dot(level, here.east), glm::dot(level, here.north));
+}
+
+f64 PlanetView::pitch() const {
+    if (!m_placed) return m_pitch;
+    return std::asin(glm::clamp(glm::dot(viewDirection(), glm::normalize(m_position)), -1.0, 1.0));
 }
 
 void PlanetView::setPose(const dvec3& position, f64 yaw, f64 pitch) {
     if (!(glm::length(position) > 1.0)) return; // a save from before the player had a place
     m_position = position;
+    m_placed.reset();
     const TangentFrame here = tangentFrame(glm::normalize(position));
     m_heading = here.north * std::cos(yaw) + here.east * std::sin(yaw);
     m_pitch = glm::clamp(pitch, -1.55, 1.55);
 }
 
 dquat PlanetView::orientation() const {
+    if (m_placed) return *m_placed;
     const dvec3 up = glm::normalize(m_position);
     const dvec3 right = glm::normalize(glm::cross(m_heading, up));
     const dvec3 forward = std::cos(m_pitch) * m_heading + std::sin(m_pitch) * up;
@@ -116,6 +132,13 @@ dquat PlanetView::orientation() const {
 
 void PlanetView::update(const Input& input, f64 delta) {
     const dvec3 up = glm::normalize(m_position);
+    if (m_placed) { // take over looking the same way
+        const dvec3 forward = *m_placed * dvec3(0, 0, -1);
+        const dvec3 level = forward - up * glm::dot(forward, up);
+        m_heading = glm::length(level) > 1e-6 ? glm::normalize(level) : tangentFrame(up).north;
+        m_pitch = glm::clamp(std::asin(glm::clamp(glm::dot(forward, up), -1.0, 1.0)), -1.55, 1.55);
+        m_placed.reset();
+    }
     const f64 turn = input.value("stick.x") * 2.0 * delta +
                      (input.down("look.enable") ? input.value("look.x") * 0.0025 : 0.0);
     const f64 tilt = input.value("stick.y") * 2.0 * delta +
@@ -139,7 +162,11 @@ void PlanetView::update(const Input& input, f64 delta) {
 
     // The free camera counts as a person on foot near the ground, and as something louder above it.
     const bool low = altitude() < 4.0;
-    m_creatures->update(delta, {m_position, low ? 1.0 : 2.0, low}, {m_sun, false});
+    updateCreatures(delta, m_position, low ? 1.0 : 2.0, low);
+}
+
+void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
+    m_creatures->update(delta, {position, loudness, low}, {m_sun, false});
 }
 
 void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
