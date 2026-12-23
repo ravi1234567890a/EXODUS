@@ -234,6 +234,11 @@ TEST_CASE("gameplay: a save brings everything back") {
     state.ship.velocity = {1, 2, 3};
     state.ship.orientation = dquat(0.5, 0.5, 0.5, 0.5);
     state.ship.landed = true;
+    state.ship.angularVelocity = {0.1, 0.2, 0.3};
+    state.ship.throttle = 0.5;
+    state.ship.gearDown = true;
+    state.ship.assist = false;
+    state.ship.placed = true;
     state.ship.hull = 0.25;
     state.player = {true, {4, 5, 6}, 0.1, -0.2};
     state.heat = {2, 1.5};
@@ -247,6 +252,9 @@ TEST_CASE("gameplay: a save brings everything back") {
     CHECK(back->discoveries.at("ferrite").customName == "50% # [odd] = name, ok");
     CHECK(back->ship.position == state.ship.position);
     CHECK(back->storage == state.storage);
+    CHECK(back->ship.gearDown);
+    CHECK_FALSE(back->ship.assist);
+    CHECK(back->ship.throttle == 0.5);
     CHECK(back->eventCounts == state.eventCounts);
     CHECK(back->radio == state.radio);
 
@@ -312,4 +320,25 @@ TEST_CASE("gameplay: deposits depend only on the planet and the place") {
             CHECK(std::any_of(b.begin(), b.end(), [&](const Deposit& o) { return o.id == d.id; }));
         }
     }
+}
+
+TEST_CASE("gameplay: a destroyed ship costs the cargo and never reloads as a wreck") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    rules.collect(1, "ferrite");
+    state.storage["lumen_quartz"] = 2;
+    state.ship.placed = true;
+    state.ship.hull = 0.0;
+    CHECK_FALSE(readSave(writeSave(state))->ship.placed);
+    rules.shipEvent(ShipEvent::Destroyed);
+    CHECK(state.cargo.empty());
+    CHECK(state.storage.at("lumen_quartz") == 2);
+    CHECK(state.ship.hull == 1.0);
+    CHECK_FALSE(state.ship.placed);
+    CHECK(has(rules.takeNotices(), Notice::Type::ShipLost, ""));
+
+    state.heat.level = 5;
+    rules.resume();
+    CHECK(state.heat.level == 3);
 }

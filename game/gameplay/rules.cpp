@@ -17,6 +17,8 @@ const char* eventName(ShipEvent e) {
     case ShipEvent::ReachedOrbit: return "reached_orbit";
     case ShipEvent::Boarded: return "boarded";
     case ShipEvent::Disembarked: return "disembarked";
+    case ShipEvent::HardImpact: return "hard_impact";
+    case ShipEvent::Destroyed: return "destroyed";
     }
     return "";
 }
@@ -47,10 +49,21 @@ void Rules::resume() {
     m_notices.clear();
     stopScan();
     for (const auto& [id, f] : m_content.factions) m_state.standing.try_emplace(id, f.start);
+    // A save may name a level that the data no longer has, which nothing could then clear.
+    m_state.heat.level = std::clamp<i64>(m_state.heat.level, 0, static_cast<i64>(m_content.heat.size()));
     updateObjectives();
 }
 
 void Rules::shipEvent(ShipEvent event) {
+    if (event == ShipEvent::Destroyed) {
+        // Costs what capture costs. The story, discoveries and what is stored aboard survive.
+        loseCargo();
+        setHeat(0);
+        m_state.ship = {};
+        m_state.player.onFoot = false;
+        notify(Notice::Type::ShipLost, {});
+        return;
+    }
     const std::string name = eventName(event);
     for (const Objective& o : m_content.objectives) {
         if (!isOpen(o)) continue;
@@ -362,6 +375,12 @@ void Rules::updatePursuit(const Pursuit& p, f64 seconds) {
 
 void Rules::caught() {
     if (m_state.heat.level <= 0) return;
+    loseCargo();
+    notify(Notice::Type::Caught, {});
+    setHeat(0);
+}
+
+void Rules::loseCargo() {
     // Only what is carried and can be found again. Discoveries, story items and the ship's storage are safe.
     for (auto it = m_state.cargo.begin(); it != m_state.cargo.end();) {
         const auto item = m_content.items.find(it->first);
@@ -372,8 +391,6 @@ void Rules::caught() {
         notify(Notice::Type::ItemLost, it->first, it->second);
         it = m_state.cargo.erase(it);
     }
-    notify(Notice::Type::Caught, {});
-    setHeat(0);
 }
 
 } // namespace exo::gameplay

@@ -146,6 +146,11 @@ std::string writeSave(const GameState& s) {
     c.set("ship.velocity", vector3(s.ship.velocity));
     c.set("ship.orientation", std::format("{} {} {} {}", s.ship.orientation.w, s.ship.orientation.x,
                                           s.ship.orientation.y, s.ship.orientation.z));
+    c.set("ship.angular_velocity", vector3(s.ship.angularVelocity));
+    c.set("ship.throttle", std::format("{}", s.ship.throttle));
+    c.set("ship.gear_down", s.ship.gearDown ? "1" : "0");
+    c.set("ship.assist", s.ship.assist ? "1" : "0");
+    c.set("ship.placed", s.ship.placed ? "1" : "0");
     c.set("ship.landed", s.ship.landed ? "1" : "0");
     c.set("ship.hull", std::format("{}", s.ship.hull));
     c.set("ship.fuel", std::format("{}", s.ship.fuel));
@@ -203,7 +208,13 @@ Result<GameState> readSave(std::string_view text) {
         if (std::isfinite(length) && length > 0.5 && length < 2.0) s.ship.orientation = q;
     }
     s.ship.landed = r.text("ship.landed") == "1";
+    s.ship.angularVelocity = r.point("ship.angular_velocity");
+    s.ship.throttle = std::clamp(r.number("ship.throttle", 0.0), -1.0, 1.0);
+    s.ship.gearDown = r.text("ship.gear_down") == "1";
+    s.ship.assist = r.text("ship.assist") != "0";
+    s.ship.placed = r.text("ship.placed") == "1";
     s.ship.hull = std::clamp(r.number("ship.hull", 1.0), 0.0, 1.0);
+    if (s.ship.hull <= 0.0) s.ship = {}; // never reload as a wreck
     s.ship.fuel = std::clamp(r.number("ship.fuel", 1.0), 0.0, 1.0);
     s.flags = r.names("story.flags");
     s.used = r.names("story.used");
@@ -233,8 +244,12 @@ Result<GameState> readSave(std::string_view text) {
         if (w.size() < 5) return;
         Discovery d;
         d.count = std::clamp<i64>(parse<i64>(w[0], 1), 1, kMany);
-        d.playTime = parse<f64>(w[1], 0.0);
-        for (int i = 0; i < 3; ++i) d.direction[i] = parse<f64>(w[2 + static_cast<size_t>(i)], 0.0);
+        const auto finite = [](const std::string& word) {
+            const f64 x = parse<f64>(word, 0.0);
+            return std::isfinite(x) ? x : 0.0;
+        };
+        d.playTime = std::max(0.0, finite(w[1]));
+        for (int i = 0; i < 3; ++i) d.direction[i] = finite(w[2 + static_cast<size_t>(i)]);
         if (w.size() > 5) d.customName = unescape(w[5]);
         s.discoveries[id] = std::move(d);
     });

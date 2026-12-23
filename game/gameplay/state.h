@@ -22,15 +22,20 @@ struct ShipRecord {
     dvec3 position{0.0};
     dvec3 velocity{0.0};
     dquat orientation{1.0, 0.0, 0.0, 0.0};
+    dvec3 angularVelocity{0.0};
+    f64 throttle = 0.0;
+    bool gearDown = false;
+    bool assist = true;
     bool landed = false;
-    f64 hull = 1.0; // 0..1
-    f64 fuel = 1.0; // 0..1
+    bool placed = false; // false until the flight code has reported; place a new ship instead of restoring this
+    f64 hull = 1.0;      // 0..1
+    f64 fuel = 1.0;      // 0..1
 };
 
 struct PlayerRecord {
     bool onFoot = false;
-    dvec3 position{0.0}; // planet surface frame
-    f64 yaw = 0.0, pitch = 0.0;
+    dvec3 position{0.0};        // planet surface frame
+    f64 yaw = 0.0, pitch = 0.0; // radians; yaw is east of north, as flight::Ship::placeAbove takes it
 };
 
 struct HeatState {

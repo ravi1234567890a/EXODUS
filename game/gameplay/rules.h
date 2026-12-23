@@ -7,7 +7,7 @@
 
 namespace exo::gameplay {
 
-enum class ShipEvent { EnteredAtmosphere, Landed, TookOff, ReachedOrbit, Boarded, Disembarked };
+enum class ShipEvent { EnteredAtmosphere, Landed, TookOff, ReachedOrbit, Boarded, Disembarked, HardImpact, Destroyed };
 
 // For the screen and the sound. `subject` is an id from Content.
 struct Notice {
@@ -23,7 +23,8 @@ struct Notice {
         Standing, // amount is the new level
         Offer,
         Heat, // amount is the new level
-        Caught
+        Caught,
+        ShipLost // the ship was destroyed; the game puts a repaired one somewhere safe
     };
     Type type;
     std::string subject;
@@ -98,6 +99,7 @@ private:
     void updateObjectives();
     [[nodiscard]] bool stateTaskMet(const Task& t) const;
     void setHeat(i64 level);
+    void loseCargo();
     void addCargo(const std::string& item, i64 count);
     void take(const std::string& item, i64 count);
     void notify(Notice::Type type, std::string subject, i64 amount = 0) {
