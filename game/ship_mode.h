@@ -26,6 +26,8 @@ public:
     void debugUi() const;
 
     [[nodiscard]] bool flying() const { return m_flying; }
+    // The missions fit the engine core. `game.engine_core = 1` fits it from the start.
+    void setEngineCore(bool fitted) { m_ship.upgrades.engineCore = fitted || m_coreFromStart; }
     // For missions and saves. restore() parks a new ship near `near` if the record holds none.
     [[nodiscard]] std::vector<flight::ShipEvent> takeEvents() { return m_ship.takeEvents(); }
     [[nodiscard]] gameplay::ShipRecord record() const;
@@ -48,6 +50,7 @@ private:
     render::MaterialHandle m_paint;
     f64 m_time = 0.0;
     bool m_flying = true;
+    bool m_coreFromStart = false;
     bool m_captured = false;
 };
 

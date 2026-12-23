@@ -4,8 +4,8 @@
 how it flies, lands, takes off and breaks, its camera and its controls. Neither touches a window or a GPU.
 
 In the game the ship starts parked on the planet (`game/ship_mode.cpp`). F2 (gamepad Back) switches to the free camera,
-which freezes the ship. Click to steer with the mouse, Esc frees the pointer. The engine core is fitted from the start
-until the missions can award it; set `game.engine_core = 0` in `settings.ini` to fly the damaged ship.
+which freezes the ship. Click to steer with the mouse, Esc frees the pointer. The ship starts damaged, without its
+engine core, until the missions fit it; set `game.engine_core = 1` in `settings.ini` to have it from the start.
 
 ## How it flies
 

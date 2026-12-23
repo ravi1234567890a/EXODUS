@@ -22,6 +22,12 @@ public:
 
     [[nodiscard]] size_t objectsDrawn() const { return m_visible.size(); }
 
+    // Circles kept clear of rocks and plants, for what the story puts down.
+    struct Clearing {
+        dvec3 centre{0.0};
+        f64 radius = 0.0; // metres
+    };
+    std::vector<Clearing> clearings;
     scatter::ViewSettings view;
     scatter::CollectedSet collected;
 

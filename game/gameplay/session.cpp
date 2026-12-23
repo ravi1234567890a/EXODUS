@@ -22,6 +22,8 @@ void Session::newGame() {
     m_points.clear();
     m_messages.clear();
     m_creature.reset();
+    m_wreck.reset();
+    m_usable = kNone;
     m_scannedAround = dvec3(0.0);
     m_target = kNone;
     m_progress = 0.0;
@@ -57,10 +59,33 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
             m_target = kNone;
         }
     }
+    // What is in reach to use, and failing anything nearer, a landmark to scan.
+    m_usable = kNone;
+    m_wreck.reset();
+    const dvec3 forward = glm::normalize(view.forward);
+    for (size_t i = 0; i < m_landmarks.size(); ++i) {
+        const Landmark& l = m_landmarks[i];
+        const dvec3 toUse = l.usePoint - view.position;
+        const f64 reach = glm::length(toUse);
+        if (!l.interactable.empty() && reach <= kReach && m_rules.canUse(l.interactable) &&
+            (reach < 0.01 || glm::dot(toUse / reach, forward) > kUseAimCosine))
+            m_usable = i;
+        const auto found = m_content.scannables.find(l.scannable);
+        const dvec3 to = l.scanPoint - view.position;
+        const f64 distance = glm::length(to);
+        if (!m_creature && !target() && found != m_content.scannables.end() && distance > 0.01 &&
+            distance <= m_rules.scanRange(found->second) && glm::dot(to / distance, forward) > kAimCosine)
+            m_wreck = ScanTarget{l.scannable, l.instance, distance, glm::normalize(l.scanPoint)};
+    }
+    if (buttons.use)
+        if (const Landmark* l = usable()) {
+            m_rules.use(l->interactable);
+            m_usable = kNone;
+        }
     m_progress = 0.0;
     const Deposit* aimed = target();
-    if (m_creature && buttons.scan) {
-        m_progress = m_rules.scan(*m_creature, seconds);
+    if (const auto& sighted = m_creature ? m_creature : m_wreck; sighted && buttons.scan) {
+        m_progress = m_rules.scan(*sighted, seconds);
     } else if (aimed && buttons.scan) {
         m_progress = m_rules.scan({aimed->scannable, aimed->id, m_targetDistance, aimed->direction}, seconds);
     } else {
@@ -113,6 +138,14 @@ f64 Session::creatureRange() const {
     return range;
 }
 
+const Landmark* Session::usable() const {
+    return m_usable < m_landmarks.size() ? &m_landmarks[m_usable] : nullptr;
+}
+
+void Session::choose(const std::string& choice, const std::string& option) {
+    if (m_rules.choose(choice, option)) report();
+}
+
 const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }
 
 bool Session::canCollect() const {
@@ -142,7 +175,14 @@ std::string Session::prompt() const {
         else if (known)
             out += "   get closer to collect";
         if (!m_state.scanned.contains(d->id)) out += "   hold [F] to scan";
+    } else if (m_wreck) {
+        const bool known = m_state.discoveries.contains(m_wreck->scannable);
+        out = std::format("{}, {:.0f} m", known ? m_rules.nameOf(m_wreck->scannable) : "Unknown wreckage",
+                          m_wreck->distance);
+        if (!m_state.scanned.contains(m_wreck->instance)) out += "   hold [F] to scan";
     }
+    if (const Landmark* l = usable())
+        out += std::format("{}[V] {}", out.empty() ? "" : "\n", m_content.interactables.at(l->interactable).prompt);
     if (const std::string recipe = firstCraftable(); !recipe.empty())
         out += std::format("{}[T] {}", out.empty() ? "" : "\n", m_content.recipes.at(recipe).name);
     return out;
@@ -212,6 +252,8 @@ Result<PlayerView> Session::load() {
     m_points.clear();
     m_messages.clear();
     m_creature.reset();
+    m_wreck.reset();
+    m_usable = kNone;
     m_scannedAround = dvec3(0.0);
     m_target = kNone;
     post(backup ? "The save was damaged; loaded the one before it" : "Game loaded");

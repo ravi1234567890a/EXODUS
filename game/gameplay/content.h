@@ -75,6 +75,21 @@ struct Interactable {
     std::vector<Effect> effects;
 };
 
+// A place the story needs on the planet: what ground it wants, and what stands there. The planet code finds it.
+struct Site {
+    std::string id;
+    i64 order = 0;      // the lowest is the landing area, which distances are measured from
+    std::string name;   // shown to the player
+    std::string model;  // assets/models/<model>.emodel, with its anchors in assets/models_anchors.ini; may be empty
+    std::string scan;   // scannable id of what stands there, or empty
+    std::vector<u8> biomes;
+    f64 minElevation = 1.0, maxElevation = 1e9; // metres
+    f64 maxSlope = 0.2;                         // rise over run
+    f64 minDistance = 0.0, maxDistance = 0.0;   // metres from the landing area
+    f64 minSpacing = 0.0;                       // metres from every other site
+    f64 padRadius = 30.0;                       // metres of level ground
+};
+
 struct Recipe {
     std::string name;
     std::vector<Effect> cost; // Take effects
@@ -122,6 +137,7 @@ struct Content {
     std::map<std::string, Faction> factions;
     std::vector<Objective> objectives; // by `order`
     std::map<std::string, Interactable> interactables;
+    std::vector<Site> sites; // by `order`
     std::map<std::string, Recipe> recipes;
     std::map<std::string, Choice> choices;
     std::map<std::string, RadioLine> radio;
