@@ -1,7 +1,8 @@
 # exodus_tests: CPU only, builds without the renderer.  cmake --build <dir> --target exodus_tests
 file(GLOB unit CONFIGURE_DEPENDS unit/*.cpp)
 add_executable(exodus_tests main.cpp ${unit})
-target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs)
+target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs exo_gameplay)
+target_compile_definitions(exodus_tests PRIVATE EXO_GAME_DATA_DIR="${CMAKE_SOURCE_DIR}/game/data")
 foreach(module noise planet terrain streaming physics flight landscape)
     if(TARGET exo_${module})
         target_link_libraries(exodus_tests PRIVATE exo_${module})

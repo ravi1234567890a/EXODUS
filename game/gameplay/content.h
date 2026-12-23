@@ -1,0 +1,137 @@
+#pragma once
+// Everything the rules know about the game, read from game/data/*.ini. Names, dialogue, missions, factions and
+// tuning live there, so that changing them needs no code.
+#include "core/result.h"
+#include "core/types.h"
+
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace exo::gameplay {
+
+// Biome names in the order of the indices in SurfaceSample::biomes (engine/planet/biome.h). A test keeps them equal.
+inline constexpr const char* kBiomeNames[] = {
+    "ocean floor", "beach",         "desert", "salt flat", "grassland", "temperate forest",
+    "rainforest",  "boreal forest", "tundra", "ice",       "rock",      "volcanic"};
+inline constexpr int kBiomeNameCount = static_cast<int>(std::size(kBiomeNames));
+
+// Something that happens once: a reward, a consequence, a line of radio. Written as "verb subject amount".
+struct Effect {
+    enum class Type { Credits, Give, Take, Standing, Flag, Upgrade, Radio, Offer, Heat, Debt };
+    Type type = Type::Flag;
+    std::string subject; // item, faction, flag, upgrade, radio line or choice; empty for credits, debt and heat
+    i64 amount = 0;
+};
+
+// One condition of an objective. "State" conditions look at what is true now, so work done early still counts.
+// "Event" conditions (on ...) count only while the objective is open and its state conditions hold.
+struct Task {
+    enum class Type { Has, Upgrade, Flag, Scanned, ScannedKind, OnEvent };
+    Type type = Type::Flag;
+    std::string subject;
+    i64 count = 1;
+};
+
+struct Item {
+    std::string name;
+    i64 bulk = 1;       // cargo space for one unit
+    bool story = false; // never lost when caught
+};
+
+struct Scannable {
+    std::string name;
+    std::string kind;       // "mineral", "creature", "plant", "wreck", ...
+    f64 range = 40.0;       // metres, before upgrades
+    f64 seconds = 2.0;      // holding the scanner
+    i64 credits = 0;        // paid for the first discovery
+    std::string item;       // what a deposit of this yields; empty if nothing can be collected
+    i64 yield = 0;          // units per deposit
+    f64 density = 0.0;      // chance per deposit cell, 0..1
+    std::vector<u8> biomes; // where deposits occur
+};
+
+struct Faction {
+    std::string name;
+    i64 start = 0; // score, -100..100
+};
+
+struct Objective {
+    std::string id;
+    std::string title;
+    std::string hint;
+    i64 order = 0;
+    std::vector<std::string> after; // objectives that must be done first
+    std::vector<Task> tasks;
+    std::vector<Effect> effects;
+};
+
+// A thing in the world the player can use once: a ship's log, a hatch, a cargo lock.
+struct Interactable {
+    std::string prompt;
+    std::string site;      // where it is, by the id the planet's site placement uses
+    std::string requires_; // upgrade needed, or empty
+    std::vector<Effect> effects;
+};
+
+struct Recipe {
+    std::string name;
+    std::vector<Effect> cost; // Take effects
+    std::vector<Effect> effects;
+};
+
+struct ChoiceOption {
+    std::string id;
+    std::string label;
+    std::vector<Effect> effects;
+};
+struct Choice {
+    std::string prompt;
+    std::vector<ChoiceOption> options;
+};
+
+struct RadioLine {
+    std::string speaker;
+    std::string text;
+};
+
+struct HeatLevel {
+    enum class Escape { Unseen, Hidden, Distance };
+    Escape escape = Escape::Unseen;
+    f64 seconds = 10.0; // unseen (or unseen and in cover) for this long
+    f64 distance = 0.0; // metres from where last seen, for Distance
+};
+
+struct Tuning {
+    i64 cargoCapacity = 100;
+    i64 startCredits = 0;
+    i64 distrustedBelow = -20; // standing thresholds: hunted, distrusted, neutral, trusted, family
+    i64 huntedBelow = -60;
+    i64 trustedFrom = 20;
+    i64 familyFrom = 60;
+    f64 depositCell = 120.0;   // metres
+    f64 depositMaxSlope = 0.6; // rise over run
+    std::vector<Effect> start; // applied to a new game
+};
+
+struct Content {
+    Tuning tuning;
+    std::map<std::string, Item> items;
+    std::map<std::string, Scannable> scannables;
+    std::map<std::string, Faction> factions;
+    std::vector<Objective> objectives; // by `order`
+    std::map<std::string, Interactable> interactables;
+    std::map<std::string, Recipe> recipes;
+    std::map<std::string, Choice> choices;
+    std::map<std::string, RadioLine> radio;
+    std::vector<HeatLevel> heat;                 // [0] is level 1
+    std::map<std::string, std::string> upgrades; // id -> name
+
+    // Parses the files' text and checks that every reference leads somewhere.
+    static Result<Content> parse(const std::vector<std::string_view>& files);
+    // Reads every *.ini in the directory, in name order.
+    static Result<Content> load(const std::string& directory);
+};
+
+} // namespace exo::gameplay
