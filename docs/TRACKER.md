@@ -26,16 +26,20 @@ reviewed it, it is up to date with `main`, and Linux and Windows pass.
 | Team | Now | Then |
 |---|---|---|
 | Lead | Merging and integration | Frame pacing and memory budgets with the whole planet running |
-| 2 Planet | Rivers and lakes (merged) | Shader versions of ridges and warps |
-| 3 Terrain | Rivers and lakes in the water data | Smaller resident set at eye height |
-| 4 Streaming and scatter | River levels for scatter, then drawing scatter on the planet | Saving what was collected |
-| 5 Rendering | Ocean, then fallback colours per biome and foliage cut-out | Drawing scatter instances |
-| 6 Assets | Fetch and build textures in the Windows build | Audio sources |
-| 7 Testing | Test the planet from orbit to ground; make `planet_smoke` fail when nothing is drawn | Benchmarks per merge |
-| Spaceflight | Ship mode in the game | Landing gear and damage rules |
-| Gameplay | Scanning, collecting, one mission and save/load in the game | Factions in the world |
-| Ecosystems | Creatures on the planet (first version) | Sound and damage events |
-| Universe | Star system, moons and orbits | The sun and other bodies in the game's sky, then travel |
+| 2 Planet | Faster terrain patch building in the MSVC build (#44) | Shader versions of ridges and warps |
+| 3 Terrain | Idle; reviews | Smaller resident set at eye height |
+| 4 Streaming and scatter | Idle; reviews | Saving what was collected |
+| 5 Rendering | Ambient occlusion, cloud shapes from orbit, saved graphics switches | Measured GPU cost, once the laptop can run it |
+| 6 Assets | First sound: `engine/audio` with CC0 recordings | Wildlife sounds |
+| 7 Testing | A playable Windows build in the shared project files, with control notes | Whole story on foot in the playthrough test; benchmarks per merge |
+| Spaceflight | Walker collision with wreck hulls | Landing gear and damage rules |
+| Gameplay | First factions and wanted level in play | Scanning creatures; creature damage |
+| Ecosystems | Idle | Creature damage and sound events |
+| Universe | Star system merged | The sun and other bodies in the game's sky, then travel |
+
+The first milestone's loop is in the game on `main`: land, walk, scan, collect, repair, the wrecks and the ending, take
+off, save and load. A script plays it on a software Vulkan driver, with the free camera for the trips between wrecks.
+Nobody has played it by hand, and it has not run on a real GPU.
 
 ## Blockers
 
