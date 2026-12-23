@@ -5,6 +5,7 @@
 #include "play_view.h"
 #include "planet_view.h"
 #include "ship_mode.h"
+#include "sky_view.h"
 #include "story_sites.h"
 
 #include <filesystem>
@@ -56,6 +57,11 @@ private:
             auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, assetDirectory(), view);
             if (!planet) return Error{planet.error()};
             m_planet = std::move(*planet);
+            auto sky = game::SkyView::create(*renderer, m_planet->surface().desc(), view.seed,
+                                             glm::normalize(m_planet->position()), settings);
+            if (!sky) return Error{sky.error()};
+            m_sky = std::move(*sky);
+            m_planet->setSun(m_sky->sunDirection());
             auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
             if (!ship) return Error{ship.error()};
             m_ship = std::move(*ship);
@@ -120,6 +126,7 @@ private:
         if (m_planet && m_planet->patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
         m_play.reset(); // it and the ship read the planet
         m_ship.reset();
+        m_sky.reset();
         m_planet.reset();
     }
 
@@ -166,6 +173,8 @@ private:
             // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
             const bool looking = look && m_ship->freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
+            m_sky->update(delta, glm::normalize(m_planet->position()));
+            m_planet->setSun(m_sky->sunDirection());
             m_ship->update(input, window.get(), delta, alpha);
             m_play->update(input, delta, *m_ship);
             return updateSound(delta);
@@ -184,6 +193,7 @@ private:
     void onRender(render::RenderScene& scene) override {
         if (m_planet) {
             m_planet->render(scene, viewportSize().y, m_delta);
+            m_sky->render(scene, viewportSize().y);
             m_ship->render(scene);
             return m_play->render(scene, viewportSize().y);
         }
@@ -215,6 +225,7 @@ private:
 
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::ShipMode> m_ship;
+    std::unique_ptr<game::SkyView> m_sky;
     std::unique_ptr<game::PlayView> m_play;
     game::Soundscape m_sound;
     std::unique_ptr<audio::AudioOutput> m_audio; // reads m_sound's mixer, so it goes first

@@ -149,6 +149,16 @@ dvec3 tilted(const dvec3& v, f64 angle) {
     return {v.x, c * v.y - s * v.z, s * v.y + c * v.z}; // about +X, taking +Y towards +Z
 }
 
+// From system axes to a body's rotating surface frame.
+dvec3 toSurface(const Body& b, const dvec3& v, f64 seconds) {
+    const dvec3 inertial = tilted(v, -b.axialTilt);
+    // Undo the spin, which turns the surface counterclockwise about +Y.
+    f64 s = 0.0, c = 1.0;
+    if (b.desc.rotationPeriod != 0.0)
+        sinCos(std::fmod(seconds, b.desc.rotationPeriod) / b.desc.rotationPeriod * kTwoPi, s, c);
+    return {c * inertial.x - s * inertial.z, inertial.y, s * inertial.x + c * inertial.z};
+}
+
 } // namespace
 
 OrbitState StarSystem::state(u32 body, f64 seconds) const {
@@ -176,19 +186,33 @@ FrameMotion StarSystem::frameMotion(u32 body, f64 seconds) const {
 }
 
 dvec3 StarSystem::sunDirection(u32 body, f64 seconds) const {
-    const Body& b = bodies[body];
-    const dvec3 inertial = tilted(glm::normalize(-state(body, seconds).position), -b.axialTilt);
-    // Undo the spin, which turns the surface counterclockwise about +Y.
-    f64 s = 0.0, c = 1.0;
-    if (b.desc.rotationPeriod != 0.0)
-        sinCos(std::fmod(seconds, b.desc.rotationPeriod) / b.desc.rotationPeriod * kTwoPi, s, c);
-    return {c * inertial.x - s * inertial.z, inertial.y, s * inertial.x + c * inertial.z};
+    return toSurface(bodies[body], glm::normalize(-state(body, seconds).position), seconds);
+}
+
+dvec3 StarSystem::seenFrom(u32 observer, u32 target, f64 seconds) const {
+    return toSurface(bodies[observer], state(target, seconds).position - state(observer, seconds).position, seconds);
 }
 
 f64 StarSystem::sunlight(u32 body, f64 seconds) const {
     const dvec3 p = state(body, seconds).position;
     const f64 a = bodies[home].orbit.semiMajorAxis;
     return a * a / glm::dot(p, p);
+}
+
+f64 morningTime(const StarSystem& system, u32 body, const dvec3& up, f64 elevation) {
+    constexpr int kSteps = 1440; // every minute of a 24-hour day
+    f64 sine = 0.0, cosine = 0.0;
+    sinCos(elevation, sine, cosine);
+    const f64 day = system.bodies[body].desc.rotationPeriod;
+    f64 best = 0.0, bestError = 1e9;
+    f64 before = glm::dot(system.sunDirection(body, -day / kSteps), up);
+    for (int i = 0; i < kSteps; ++i) {
+        const f64 t = day * i / kSteps;
+        const f64 height = glm::dot(system.sunDirection(body, t), up);
+        if (height > before && std::abs(height - sine) < bestError) best = t, bestError = std::abs(height - sine);
+        before = height;
+    }
+    return best;
 }
 
 StarSystem generateSystem(Seed seed, const PlanetDesc& home) {

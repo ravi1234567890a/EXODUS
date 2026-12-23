@@ -23,6 +23,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                                                     {"ui.choice1", "key:1"},
                                                                     {"ui.choice2", "key:2"},
                                                                     {"ui.choice3", "key:3"},
+                                                                    {"ui.choice4", "key:4"},
                                                                     {"ui.help", "key:H"}})
         defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
@@ -54,6 +55,10 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     view->m_eyeCalm = renderer.addMaterial(paint);
     paint.emissive = vec3(9000.0f, 600.0f, 200.0f);
     view->m_eyeAlert = renderer.addMaterial(paint);
+    if (!planet.sites().empty()) {
+        const planet::PlacedSite& home = planet.sites().front();
+        view->m_session->setHome(home.direction * (planet.surface().desc().radius + home.elevation));
+    }
     // A herd grazes on the way to the Bow, and its trail leads there.
     const planet::PlacedSite *landing = nullptr, *bow = nullptr;
     for (const planet::PlacedSite& site : planet.sites()) {
@@ -73,7 +78,8 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     m_session->reportShip(ship.record());
     m_session->reportBike(ship.bikeRecord());
     gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
-                              m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera()};
+                              m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera(),
+                              ship.flying()};
     // The camera trails the bike, but the player is in the saddle.
     if (ship.riding() && !ship.freeCamera()) {
         view.position = ship.riderEye();
@@ -93,9 +99,12 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
                    input.pressed("foot.use")};
     m_session->update(view, buttons, delta, creature);
     if (input.pressed("ui.help")) m_hud.toggleHelp();
-    // The offer on screen, answered by number. The first one, if there are several.
+    // The offer on screen, answered by number. The first one, if there are several. With none, the numbers are for
+    // the factions' services.
+    bool offered = false;
     for (const auto& [id, choice] : m_content.choices) {
         if (!m_session->rules().state().offered.contains(id)) continue;
+        offered = true;
         for (size_t i = 0; i < choice.options.size() && i < 3; ++i)
             if (input.pressed("ui.choice" + std::to_string(i + 1))) {
                 m_session->choose(id, choice.options[i].id);
@@ -103,6 +112,9 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             }
         break;
     }
+    if (!offered)
+        for (size_t i = 0; i < 4; ++i)
+            if (input.pressed("ui.choice" + std::to_string(i + 1))) m_session->buy(i);
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
     if (input.pressed("foot.load") || std::exchange(m_load, false))
@@ -173,6 +185,9 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     if (data.ship.hasBike && !data.ship.riding && glm::distance(eye, data.ship.bikePosition) > 12.0)
         data.markers.push_back(
             {"Hover bike", data.ship.bikePosition, glm::distance(eye, data.ship.bikePosition), true});
+    if (data.options.empty() && !data.ship.freeCamera)
+        for (const gameplay::Offer& o : m_session->services())
+            data.services.emplace_back(o.text, o.refusal);
     if (!data.ship.riding) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());

@@ -115,6 +115,44 @@ TEST_CASE("session: the first repair can be played from landing to save and load
     std::filesystem::remove_all(dir);
 }
 
+TEST_CASE("session: a save from before the landing area moved is brought there with its ship") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    const auto dir = std::filesystem::temp_directory_path() / "exodus_test_moved";
+    std::filesystem::remove_all(dir);
+    const std::string path = (dir / "slot.sav").string();
+    PlayerView there;
+    there.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
+    Session before(*content, field, 2, path);
+    ShipRecord ship;
+    ship.position = there.position;
+    ship.placed = true;
+    before.reportShip(ship);
+    before.update(there, {}, 0.1);
+    REQUIRE(before.save().ok());
+
+    const dvec3 home(0.0, 0.0, field.desc().radius + 40.0);
+    Session now(*content, field, 3, path);
+    now.setHome(home);
+    auto loaded = now.load();
+    REQUIRE(loaded.ok());
+    CHECK(loaded->position == home);
+    CHECK_FALSE(loaded->onFoot);
+    CHECK_FALSE(now.rules().state().ship.placed);
+    CHECK(now.rules().state().completed == before.rules().state().completed);
+
+    // Saved again, it stays where the player leaves it.
+    PlayerView walked;
+    walked.position = home + dvec3(30.0, 0.0, 0.0);
+    now.update(walked, {}, 0.1);
+    REQUIRE(now.save().ok());
+    auto again = now.load();
+    REQUIRE(again.ok());
+    CHECK(again->position == walked.position);
+    std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("session: an animal in the scanner is scanned ahead of the mineral behind it") {
     auto content = Content::load(EXO_GAME_DATA_DIR);
     REQUIRE(content.ok());
