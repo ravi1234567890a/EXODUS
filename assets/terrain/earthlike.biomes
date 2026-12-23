@@ -55,7 +55,7 @@ slope = 0.30 0.45
 
 [rock]
 flat = rocks_ground_01
-steep = marble_cliff_05
+steep = rock_face_03
 slope = 0.10 0.24
 
 [volcanic]

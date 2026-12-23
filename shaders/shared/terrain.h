@@ -41,6 +41,7 @@ struct TerrainInstance { // beside the patch's Instance, at the same index
     float elevationRange;
     uint morphLimits[5]; // nine pairs of unorm8 (lowest, highest blend): interior, 4 edges, 4 corners
     uint palette[TERRAIN_PALETTE]; // biome indices
+    uint pad; // C++ rounds the size up to the address's alignment; scalar layout inside other structures does not
 };
 
 struct TerrainBiome {
@@ -64,6 +65,7 @@ struct TerrainView {
     float lodScale; // lodRadius^2 / cameraRadius
     float clearance;
     uint cells; // quads along a patch's side
+    uint pad;
 };
 
 #ifndef __cplusplus

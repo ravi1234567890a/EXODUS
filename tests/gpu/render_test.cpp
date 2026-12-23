@@ -1,0 +1,325 @@
+#include "../unit/terrain_test_surface.h"
+#include "render_fixture.h"
+
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+using namespace exo;
+using namespace exo::render;
+using test::Picture;
+using test::RenderFixture;
+
+namespace {
+
+constexpr uvec2 kSize{160, 100};
+
+void lookAt(Camera& c, const dvec3& from, const dvec3& direction, const dvec3& up) {
+    const dvec3 f = glm::normalize(direction), r = glm::normalize(glm::cross(f, up)), u = glm::cross(r, f);
+    c.position = from;
+    c.orientation = glm::quat_cast(dmat3(r, u, -f));
+}
+
+// The pixel that shows a point given relative to the camera.
+uvec2 pixelOf(const Camera& c, const dvec3& point, uvec2 size) {
+    const vec4 clip = infiniteReversedProjection(c.verticalFov, static_cast<f32>(size.x) / static_cast<f32>(size.y), c.nearPlane) *
+                      cameraRelativeView(c.orientation) * vec4(vec3(point - c.position), 1.0f);
+    const vec2 ndc = vec2(clip) / clip.w;
+    REQUIRE(std::max(std::abs(ndc.x), std::abs(ndc.y)) < 1.0f);
+    return uvec2((ndc.x * 0.5f + 0.5f) * static_cast<f32>(size.x), (0.5f - ndc.y * 0.5f) * static_cast<f32>(size.y));
+}
+
+f32 pixelsPerRadian(const Camera& c, uvec2 size) {
+    return static_cast<f32>(size.y) / (2.0f * std::tan(c.verticalFov / 2.0f));
+}
+
+// Gives a WavePlanet two biomes, meeting where x = 0.
+class TwoBiomes final : public PlanetSurface {
+public:
+    explicit TwoBiomes(f64 steepness = 0.01) : m_waves(1.5e6, 1e6, 2.0, steepness) {}
+    const PlanetDesc& desc() const override { return m_waves.desc(); }
+    f64 elevation(const dvec3& d, f64 w) const override { return m_waves.elevation(d, w); }
+    SurfaceSample sample(const dvec3& d, f64 w) const override {
+        SurfaceSample s = m_waves.sample(d, w);
+        s.biomes[0] = d.x < 0.0 ? 0 : 1;
+        return s;
+    }
+
+private:
+    test::WavePlanet m_waves;
+};
+
+} // namespace
+
+TEST_CASE("shadows: fall where they should, 1 AU from the origin, and surfaces don't shadow themselves") {
+    RenderFixture f;
+    const dvec3 origin(1.495978707e11, 0.0, 0.0);
+    MeshHandle ground, block;
+    MaterialHandle material;
+    f.frame([&] {
+        ground = *f.renderer->meshes().add(makeBox({15.0f, 0.5f, 15.0f}));
+        block = *f.renderer->meshes().add(makeBox(vec3(1.0f)));
+        material = f.renderer->addMaterial({});
+    });
+    f.scene.instances = {{ground, material, origin + dvec3(0, -0.5, 0)}, {block, material, origin + dvec3(3, 5, 0)}};
+    f.scene.sunDirection = glm::normalize(vec3(1, 1, 0)); // so the shadow lies 5 m towards -x
+    lookAt(f.scene.camera, origin + dvec3(0, 20, 0.01), {0, -1, 0}, {0, 0, -1});
+    f.renderer->settings.debugView = DebugView::SunVisibility;
+    f.renderer->settings.shadows.distance = 100.0f;
+
+    const Picture with = f.render(kSize);
+    const auto visibility = [&](const Picture& p, f64 x, f64 z) {
+        const uvec2 at = pixelOf(f.scene.camera, origin + dvec3(x, 0, z), kSize);
+        return p.linear(at.x, at.y).x;
+    };
+    CHECK(visibility(with, -2.0, 0.0) < 0.02f);
+    CHECK(visibility(with, -2.6, 0.6) < 0.02f);
+    for (const vec2 lit : {vec2(-4.5f, 0), vec2(0.5f, 0), vec2(-2, 1.6f), vec2(-2, -1.6f), vec2(8, 5), vec2(-8, -5), vec2(-8, 5)})
+        CHECK(visibility(with, lit.x, lit.y) > 0.98f);
+
+    // A low sun is the hardest case for self-shadowing.
+    f.scene.instances.pop_back();
+    f.scene.sunDirection = glm::normalize(vec3(1.0f, 0.08f, 0.3f));
+    const Picture low = f.render(kSize);
+    for (f64 x = -10; x <= 10; x += 2.5)
+        for (f64 z = -6; z <= 6; z += 1.5) CHECK(visibility(low, x, z) > 0.98f);
+}
+
+TEST_CASE("shadows: a caster outside the view still counts") {
+    RenderFixture f;
+    f.frame([&] {
+        const auto ground = *f.renderer->meshes().add(makeBox({40.0f, 0.5f, 40.0f}));
+        const auto tower = *f.renderer->meshes().add(makeBox({2.0f, 60.0f, 2.0f}));
+        const auto material = f.renderer->addMaterial({});
+        f.scene.instances = {{ground, material, dvec3(0, -0.5, 0)}, {tower, material, dvec3(30, 60, 0)}};
+    });
+    f.scene.sunDirection = glm::normalize(vec3(1, 1, 0));
+    lookAt(f.scene.camera, {0, 10, 0.01}, {0, -1, 0}, {0, 0, -1});
+    f.renderer->settings.debugView = DebugView::SunVisibility;
+    const Picture p = f.render(kSize);
+    CHECK(p.linear(kSize.x / 2, kSize.y / 2).x < 0.02f);
+    CHECK(p.linear(kSize.x / 2, 4).x > 0.98f);
+    f.renderer->settings.shadows.enabled = false;
+    CHECK(f.render(kSize).linear(kSize.x / 2, kSize.y / 2).x > 0.98f);
+}
+
+TEST_CASE("terrain: covers the ground without holes from orbit to eye height") {
+    RenderFixture f;
+    const TwoBiomes planet;
+    test::TerrainStand stand(f, planet, 16, 12);
+    f.frame([&] {
+        MaterialDef red, blue;
+        red.baseColor = {0.8f, 0.2f, 0.2f};
+        blue.baseColor = {0.2f, 0.2f, 0.8f};
+        const auto r = f.renderer->addMaterial(red), b = f.renderer->addMaterial(blue);
+        const BiomeMaterials table[] = {{r, r}, {b, b}};
+        f.renderer->terrain().setBiomes(table);
+    });
+    f.renderer->settings.debugView = DebugView::BaseColor;
+    // Beside the border between the biomes, looking down with -x to the left.
+    const dvec3 up = glm::normalize(dvec3(1e-9, 0.6, 0.8));
+    const TangentFrame t = tangentFrame(up);
+    const f64 ground = planet.desc().radius + planet.elevation(up, 0.0);
+    for (const f64 altitude : {2.0, 37.0, 900.0, 23e3, 400e3}) {
+        CAPTURE(altitude);
+        lookAt(f.scene.camera, up * (ground + altitude), -up, t.north);
+        stand.settle(f.scene.camera.position, pixelsPerRadian(f.scene.camera, kSize));
+        const Picture p = f.render(kSize);
+        const bool eastIsPlusX = t.east.x > 0;
+        u32 holes = 0;
+        for (u32 y = 0; y < kSize.y; ++y)
+            for (u32 x = 0; x < kSize.x; ++x) holes += p.srgb(x, y).y < 0.3f;
+        CHECK(holes == 0);
+        const vec3 left = p.linear(8, 50), right = p.linear(kSize.x - 8, 50);
+        if (altitude > 30.0) { // closer, the border is wider than the picture
+            CHECK((eastIsPlusX ? left : right).x > 0.7f);
+            CHECK((eastIsPlusX ? right : left).z > 0.7f);
+        }
+    }
+    // Towards the horizon: terrain fills every column from the bottom up, with nothing missing in between.
+    lookAt(f.scene.camera, up * (ground + 300.0), t.north - 0.15 * up, up);
+    stand.settle(f.scene.camera.position, pixelsPerRadian(f.scene.camera, kSize));
+    const Picture p = f.render(kSize);
+    u32 holes = 0, terrainPixels = 0;
+    for (u32 x = 0; x < kSize.x; ++x) {
+        bool sky = false;
+        for (u32 y = kSize.y; y-- > 0;) {
+            const bool empty = p.srgb(x, y).y < 0.3f;
+            holes += sky && !empty;
+            sky = sky || empty;
+            terrainPixels += !empty;
+        }
+    }
+    CHECK(holes == 0);
+    CHECK(terrainPixels > kSize.x * kSize.y / 2);
+
+    // The night side is dark although no shadow map covers the planet's far side.
+    f.renderer->settings.debugView = DebugView::SunVisibility;
+    f.scene.sunDirection = vec3(-up);
+    CHECK(f.render(kSize).linear(80, 90).x < 0.01f);
+    f.scene.sunDirection = vec3(up);
+    CHECK(f.render(kSize).linear(80, 90).x > 0.98f);
+}
+
+TEST_CASE("terrain: normal maps tilt the way the picture does, on every side of the planet") {
+    RenderFixture f;
+    const test::WavePlanet planet(1.5e6, 1e6, 1e6, 0.0); // a smooth sphere
+    test::TerrainStand stand(f, planet, 16, 14);
+    // Two textures of 4x4 texels: brightness grows to the right in red and towards the picture's top in green. The
+    // normal leans right and up. With +Y up, as our normal maps have it, the leaning must follow both ramps.
+    f.frame([&] {
+        const auto ramp = f.device->createTexture({.width = 4, .height = 4, .name = "ramp"});
+        std::vector<u8> texels;
+        for (u32 y = 0; y < 4; ++y)
+            for (u32 x = 0; x < 4; ++x) texels.insert(texels.end(), {u8(40 + 60 * x), u8(40 + 60 * (3 - y)), 0, 255});
+        f.device->upload(ramp, 0, 0, std::as_bytes(std::span(texels)));
+        MaterialTextures textures;
+        textures.baseColor = ramp;
+        textures.normal = f.solid(180, 180, 0);
+        MaterialDef def;
+        def.tileMetres = 8.0f;
+        const auto m = f.renderer->addMaterial(def, textures);
+        const BiomeMaterials table[] = {{m, m}};
+        f.renderer->terrain().setBiomes(table);
+    });
+    for (int axis = 0; axis < 3; ++axis)
+        for (const f64 side : {1.0, -1.0}) {
+            CAPTURE(axis);
+            CAPTURE(side);
+            dvec3 up(0.02, 0.03, 0.01);
+            up[axis] = side;
+            up = glm::normalize(up);
+            const TangentFrame t = tangentFrame(up);
+            lookAt(f.scene.camera, up * (planet.desc().radius + 12.0), -up, t.north);
+            stand.settle(f.scene.camera.position, pixelsPerRadian(f.scene.camera, kSize));
+            f.renderer->settings.debugView = DebugView::BaseColor;
+            const Picture color = f.render(kSize);
+            f.renderer->settings.debugView = DebugView::Normal;
+            const vec3 normal = f.render(kSize).linear(80, 50) * 2.0f - 1.0f;
+            // Average change of each channel along the screen, without the steeper way back where the texture repeats.
+            vec2 red(0.0f), green(0.0f);
+            for (u32 y = 0; y + 1 < kSize.y; ++y)
+                for (u32 x = 0; x + 1 < kSize.x; ++x) {
+                    const vec3 c = color.linear(x, y), dx = color.linear(x + 1, y) - c, dy = c - color.linear(x, y + 1);
+                    if (std::max(std::abs(dx.x), std::abs(dy.x)) < 0.02f) red += vec2(dx.x, dy.x);
+                    if (std::max(std::abs(dx.y), std::abs(dy.y)) < 0.02f) green += vec2(dx.y, dy.y);
+                }
+            const dquat q = f.scene.camera.orientation;
+            const vec3 screenRight(q * dvec3(1, 0, 0)), screenUp(q * dvec3(0, 1, 0));
+            const vec3 towardsRed = glm::normalize(screenRight * red.x + screenUp * red.y);
+            const vec3 towardsGreen = glm::normalize(screenRight * green.x + screenUp * green.y);
+            CHECK(std::abs(glm::dot(towardsRed, towardsGreen)) < 0.2f); // the ground is not quite square to the axis
+            CHECK(glm::dot(normal, towardsRed) > 0.25f);
+            CHECK(glm::dot(normal, towardsGreen) > 0.25f);
+            CHECK(glm::dot(normal, vec3(up)) > 0.5f);
+        }
+}
+
+TEST_CASE("terrain storage: refuses to exceed its budget, waits for the GPU and returns memory") {
+    RenderFixture f;
+    const test::WavePlanet planet;
+    const terrain::PatchMesher mesher(planet, {8}, std::vector<f64>(4, 1.0));
+    const auto patch = mesher.build({0, 1, 0, 0}, 1, {});
+    TerrainRenderer& terrain = f.renderer->terrain();
+    std::vector<TerrainPatchHandle> handles;
+    f.frame([&] {
+        terrain.setTopology(8);
+        terrain.setBudget(2 * 64 * terrain.gpuUse().bytesPerPatch); // two blocks
+        for (int i = 0; i < 128; ++i) handles.push_back(*terrain.upload(*patch));
+        CHECK_FALSE(terrain.upload(*patch).ok());
+        for (const auto h : handles) terrain.remove(h);
+        CHECK_FALSE(terrain.alive(handles[0]));
+        CHECK(terrain.gpuUse().used == 0);
+        CHECK(terrain.gpuUse().retired == 128 * terrain.gpuUse().bytesPerPatch);
+        CHECK_FALSE(terrain.upload(*patch).ok()); // frames in flight may still read the old ones
+    });
+    f.render(kSize, gpu::kFramesInFlight + 1);
+    CHECK(terrain.gpuUse().reserved == 0);
+    f.frame([&] { CHECK(terrain.upload(*patch).ok()); });
+}
+
+TEST_CASE("texture streaming: small first, then as large as needed, within the budget") {
+    RenderFixture f;
+    std::vector<u32> sizes; // asked of the loader, in order
+    const auto loader = [&](const std::string& path, u32 maxSize) -> Result<TextureData> {
+        if (path == "missing") return Error{"missing: no such file"};
+        sizes.push_back(maxSize);
+        TextureData t;
+        t.format = Format::R8Unorm;
+        for (u32 s = std::min(maxSize, 1024u); s > 0; s /= 2) t.levels.push_back({0, size_t{s} * s, s, s});
+        for (auto& l : t.levels) {
+            l.offset = t.bytes.size();
+            t.bytes.resize(l.offset + l.size, 128);
+        }
+        return t;
+    };
+    TextureStreamer streamer(*f.device, nullptr, loader);
+    const auto near = streamer.acquire("near"), far = streamer.acquire("far"), missing = streamer.acquire("missing");
+    CHECK(streamer.acquire("near") == near);
+    CHECK(streamer.sampledIndex(near) == gpu::kNoTexture);
+    const auto step = [&](u32 nearSize, u32 farSize) {
+        f.frame([&] {
+            streamer.want(near, nearSize, 1.0f);
+            streamer.want(far, farSize, 0.01f);
+            streamer.update();
+        });
+    };
+    step(4096, 128);
+    CHECK(streamer.residentSize(near) == kSmallestTexture);
+    CHECK(streamer.failed(missing));
+    CHECK(streamer.sampledIndex(missing) == gpu::kNoTexture);
+    step(4096, 128);
+    CHECK(streamer.residentSize(near) == 1024); // all the file has
+    CHECK(streamer.residentSize(far) == 128);
+    const size_t loads = sizes.size();
+    for (int i = 0; i < 5; ++i) step(4096, 128);
+    step(0, 0); // out of sight, but there is room
+    CHECK(streamer.residentSize(near) == 1024);
+    CHECK(sizes.size() == loads); // settled: nothing is read again
+
+    streamer.setBudget(textureBytes(512, 1.0) + 2 * textureBytes(128, 1.0));
+    step(4096, 4096);
+    step(4096, 4096);
+    CHECK(streamer.residentSize(near) == 512);
+    CHECK(streamer.residentSize(far) == 128);
+    streamer.release(near);
+    CHECK(streamer.residentSize(near) == 512); // acquired twice
+    streamer.release(near);
+    streamer.release(far);
+    streamer.release(missing);
+    CHECK(streamer.stats().textures == 0);
+}
+
+TEST_CASE("texture streaming: loads on workers, and may be destroyed while they read") {
+    RenderFixture f;
+    std::atomic<int> started{0};
+    JobSystem jobs(3); // outlives the streamers
+    const auto loader = [&](const std::string&, u32 maxSize) -> Result<TextureData> {
+        ++started;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        TextureData t;
+        t.format = Format::R8Unorm;
+        t.levels.push_back({0, size_t{maxSize} * maxSize, maxSize, maxSize});
+        t.bytes.resize(size_t{maxSize} * maxSize);
+        return t;
+    };
+    {
+        TextureStreamer streamer(*f.device, &jobs, loader);
+        std::vector<StreamedTextureId> ids;
+        for (int i = 0; i < 12; ++i) ids.push_back(streamer.acquire(std::to_string(i)));
+        const auto settled = [&] {
+            return std::all_of(ids.begin(), ids.end(), [&](auto id) { return streamer.residentSize(id) == 256; });
+        };
+        for (int i = 0; i < 2000 && !settled(); ++i) {
+            f.frame([&] {
+                for (const auto id : ids) streamer.want(id, 256, 1.0f);
+                streamer.update();
+            });
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK(settled());
+        for (const auto id : ids) streamer.want(id, 512, 1.0f);
+        f.frame([&] { streamer.update(); }); // starts loads that nobody will collect
+    }
+    CHECK(started > 24);
+}
