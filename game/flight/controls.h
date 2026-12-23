@@ -16,7 +16,8 @@ public:
     static void bind(Input& input, const Config& settings);
 
     // Once per frame. The throttle stays where the pilot left it.
-    FlightButtons update(const Input& input, f64 delta);
+    // Without `mouseSteers` (the pointer is free for the menus) the mouse neither steers nor looks.
+    FlightButtons update(const Input& input, f64 delta, bool mouseSteers = true);
 
     [[nodiscard]] const ShipControls& controls() const { return m_controls; }
     // After loading a save, so that a ship saved in flight keeps its throttle.

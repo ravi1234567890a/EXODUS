@@ -35,16 +35,17 @@ void FlightInput::bind(Input& input, const Config& settings) {
     input.loadBindings(settings);
 }
 
-FlightButtons FlightInput::update(const Input& input, f64 delta) {
+FlightButtons FlightInput::update(const Input& input, f64 delta, bool mouseSteers) {
     const auto value = [&](const char* action) { return std::clamp<f64>(input.value(action), -1.0, 1.0); };
     const f64 before = m_controls.throttle;
     f64 throttle = before + value("ship.throttle") * kThrottleRate * delta;
     // The throttle catches at zero, so that slowing down never turns into reversing by accident.
     if (before > 0.0 && throttle < 0.0) throttle = 0.0;
-    m_controls.throttle = input.down("ship.stop") ? 0.0 : std::clamp(throttle, -0.25, 1.0);
+    m_controls.throttle = input.down("ship.stop") || input.pressed("ship.stop") ? 0.0 : std::clamp(throttle, -0.25, 1.0);
 
     m_lookDelta = glm::dvec2(0.0);
-    const glm::dvec2 mouse(input.value("ship.mouse_x"), input.value("ship.mouse_y"));
+    const glm::dvec2 mouse = mouseSteers ? glm::dvec2(input.value("ship.mouse_x"), input.value("ship.mouse_y"))
+                                         : glm::dvec2(0.0);
     if (input.down("ship.look")) {
         m_lookDelta = -mouse * kMouseLook;
     } else {

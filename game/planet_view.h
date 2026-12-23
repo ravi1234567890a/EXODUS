@@ -27,6 +27,11 @@ public:
     ~PlanetView() override; // the renderer and the jobs must still exist
 
     void update(const Input& input, f64 delta);
+    // Puts the camera where something else wants it, such as the ship's chase view. The free camera carries on
+    // from there at the next update().
+    void setCamera(const dvec3& position, const dquat& orientation);
+    [[nodiscard]] const dvec3& cameraPosition() const { return m_position; }
+    [[nodiscard]] std::shared_ptr<const PlanetSurface> surface() const { return m_surface; }
     // Streams terrain for the camera and fills the scene. Between Device::beginFrame and endFrame.
     void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
 
@@ -55,6 +60,7 @@ private:
     dvec3 m_position{0.0};     // planet surface frame
     dvec3 m_heading{0, 0, -1}; // level with the ground
     f64 m_pitch = -0.25;
+    std::optional<dquat> m_placed; // set by setCamera
     dvec3 m_sun{0, 1, 0};
     u32 m_drawn = 0;
 };

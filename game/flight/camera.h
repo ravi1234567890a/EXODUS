@@ -29,4 +29,7 @@ private:
     bool m_started = false;
 };
 
+// The flattest dry spot within `radius` metres of `near`, or `near` itself when there is none.
+[[nodiscard]] dvec3 parkingSpot(const PlanetSurface& surface, const dvec3& near, f64 radius = 400.0);
+
 } // namespace exo::flight
