@@ -299,8 +299,8 @@ void Application::drawOverlay() {
             const auto remembered = [this](const char* label, const char* key, bool& value) {
                 if (!ImGui::Checkbox(label, &value)) return;
                 settings.set(key, value ? "true" : "false");
-                if (const Status s = settings.save(userDataDirectory() + "/settings.ini"); !s)
-                    LOG_WARN("app", "setting not saved: {}", s.error());
+                if (const Status saved = settings.save(userDataDirectory() + "/settings.ini"); !saved)
+                    LOG_WARN("app", "setting not saved: {}", saved.error());
             };
             remembered("anti-aliasing", "graphics.anti_aliasing", renderer->settings.antiAliasing);
             remembered("clouds", "graphics.clouds", renderer->settings.clouds);
