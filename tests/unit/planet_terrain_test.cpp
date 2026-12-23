@@ -130,6 +130,26 @@ TEST_CASE("planet terrain: a dive from orbit to the ground has no cracks or hole
     CHECK(rig.scheduler.stats().estimateOverruns == 0);
 }
 
+TEST_CASE("planet terrain: the height of the drawn ground is known, coarse or fine") {
+    Rig rig(2);
+    CHECK_FALSE(rig.terrain.drawnElevation({0, 1, 0}));
+    const dvec3 towards = glm::normalize(dvec3(0.3, 0.5, -1));
+    const terrain::LodView view = above(towards, 2.0);
+    const f64 truth = testSurface()->elevation(towards, 0.0);
+
+    // The first picture has the six faces only, whose ground is nowhere near the true one. A camera has to know that.
+    while (rig.frame(view).drawn.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const auto coarse = rig.terrain.drawnElevation(towards);
+    REQUIRE(coarse);
+    CHECK(std::abs(*coarse - truth) > 100.0);
+
+    REQUIRE(rig.settle(view));
+    const auto fine = rig.terrain.drawnElevation(towards);
+    REQUIRE(fine);
+    MESSAGE("drawn ground against true ground: ", *coarse - truth, " m coarse, ", *fine - truth, " m fine");
+    CHECK(std::abs(*fine - truth) < 5.0);
+}
+
 TEST_CASE("planet terrain: once settled, the ground depends only on the planet and the view") {
     const terrain::LodView view = above(dvec3(0.3, 0.5, -1), 2.0);
     Rig one(1), three(3);

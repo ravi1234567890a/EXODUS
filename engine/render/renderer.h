@@ -90,6 +90,9 @@ struct RenderSettings {
     DebugView debugView = DebugView::Off;
     bool gpuCulling = true;
     bool wireframe = false;
+    // Temporal anti-aliasing: blends each frame with the ones before it. Costs two HDR images the size of the screen
+    // (8 bytes a pixel each: 63 MiB at 2560x1600) and one compute pass. Off in debug views.
+    bool antiAliasing = true;
     ShadowSettings shadows;
 };
 
@@ -159,6 +162,8 @@ private:
         std::optional<vec3> fallbackColor = {};
     };
     void uploadMaterials();
+    // Makes or drops the history images. Returns whether this frame has a usable one.
+    bool prepareHistory(const Camera& camera, uvec2 size, bool wanted);
     void streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian);
 
     struct Screenshot {
@@ -184,6 +189,13 @@ private:
     gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
     shader::Atmosphere m_air{};        // what the tables were made for
     bool m_airReady = false;
+    gpu::PipelineHandle m_antiAlias;
+    gpu::TextureHandle m_history[2];
+    uvec2 m_historySize{0};
+    u32 m_historyFrames = 0; // resolved in a row; 0 means the history holds nothing
+    mat4 m_previousViewProjection{1.0f};
+    dvec3 m_previousCamera{0.0};
+    FrameId m_previousFrame;
     gpu::PipelineHandle m_terrainPipeline, m_terrainWire, m_terrainShadow, m_waterPipeline;
     std::vector<SceneHook> m_hooks;
     OverlayHook m_overlay;

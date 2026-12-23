@@ -17,7 +17,7 @@ ctest --test-dir build/windows -C Release --output-on-failure         # Windows
 | `window_scenarios` | Resizing, minimising, full screen, vsync, and shader reload with changed, damaged and missing files | A driver; on Linux `xvfb-run`, and `openbox` for minimising and full screen |
 | `planet_streaming` | The real planet, mesher, level selection and scheduler on real threads: a descent from orbit without holes or cracks and within the memory budget; the same bits for any number of workers | Nothing |
 | `planet_smoke` | The game itself: the planet streams in while it renders, and is drawn | A Vulkan 1.3 driver |
-| `planet_descent` | The game's planet view flown from 400 km to the ground and back twice: no holes (rare one-pixel pinholes while moving are allowed), a still picture when standing, no more memory the second time | A Vulkan 1.3 driver. About two minutes. Not run on Windows or under the sanitizers |
+| `planet_descent` | The game's planet view flown from 400 km to the ground and back twice: no holes or cracks, a still picture when standing, no more memory the second time | A Vulkan 1.3 driver. About two minutes. Not run on Windows or under the sanitizers |
 | `game_loop` | The first loop played with keys and mouse through the game's own classes: take off, land, leave the ship, scan and collect, repair, take off, save and load. The scene is drawn only for a few pictures | A Vulkan 1.3 driver |
 | `laptop_test` | That the test program for the target laptop works, not how fast anything is | A driver and a window |
 
