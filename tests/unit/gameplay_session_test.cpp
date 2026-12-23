@@ -200,3 +200,31 @@ TEST_CASE("session: with a ship in the game, repairs are made beside it") {
     game.reportShip(ship);
     CHECK(game.atShip());
 }
+
+TEST_CASE("session: standing and the wanted level are on screen and survive a save") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    const auto dir = std::filesystem::temp_directory_path() / "exodus_test_wanted";
+    std::filesystem::remove_all(dir);
+    Session game(*content, field, 2, (dir / "slot.sav").string());
+    CHECK(game.factionLines().size() == 3);
+    CHECK(game.factionLines().front() == "Cutters: Distrusted");
+    CHECK(game.wantedLine().empty());
+
+    // Pulling the core sets off the alarm.
+    PlayerView view;
+    view.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
+    view.forward = dvec3(0, 0, 1);
+    game.setLandmarks({{"core", "", 1, {}, "core_engine", view.position + dvec3(0, 0, 3)}});
+    game.update(view, {false, false, false, true}, 0.1);
+    CHECK(game.rules().state().heat.level == 3);
+    CHECK(game.wantedLine().starts_with("WANTED, Heat 3"));
+
+    REQUIRE(game.save().ok());
+    game.newGame();
+    CHECK(game.wantedLine().empty());
+    REQUIRE(game.load().ok());
+    CHECK(game.rules().state().heat.level == 3);
+    std::filesystem::remove_all(dir);
+}

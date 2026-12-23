@@ -34,6 +34,8 @@ private:
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
+    render::MeshHandle m_wardenBody, m_wardenEye;
+    render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
     bool m_save = false, m_load = false; // asked for by a panel button
 };

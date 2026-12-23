@@ -19,6 +19,9 @@ public:
                                                      std::span<const planet::PlacedSite> sites, f64 planetRadius);
 
     [[nodiscard]] const std::vector<gameplay::Landmark>& landmarks() const { return m_landmarks; }
+    // Where the guards stand, and the hulls that hide the player from them.
+    [[nodiscard]] const std::vector<dvec3>& guardPosts() const { return m_posts; }
+    [[nodiscard]] const std::vector<gameplay::Occluder>& occluders() const { return m_occluders; }
     // `scene.camera` must already be set; positions are in the planet surface frame.
     void render(render::RenderScene& scene, u32 viewportHeight) const;
 
@@ -40,6 +43,8 @@ private:
 
     std::vector<Wreck> m_wrecks;
     std::vector<gameplay::Landmark> m_landmarks;
+    std::vector<dvec3> m_posts;
+    std::vector<gameplay::Occluder> m_occluders;
 };
 
 } // namespace exo::game

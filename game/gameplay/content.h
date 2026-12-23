@@ -88,6 +88,7 @@ struct Site {
     f64 minDistance = 0.0, maxDistance = 0.0;   // metres from the landing area
     f64 minSpacing = 0.0;                       // metres from every other site
     f64 padRadius = 30.0;                       // metres of level ground
+    i64 wardens = 0;                            // guards, posted at the model's guard_1.. anchors
 };
 
 struct Recipe {
@@ -116,6 +117,7 @@ struct HeatLevel {
     Escape escape = Escape::Unseen;
     f64 seconds = 10.0; // unseen (or unseen and in cover) for this long
     f64 distance = 0.0; // metres from where last seen, for Distance
+    f64 speed = 5.0;    // metres a second that Wardens chase at
 };
 
 struct Tuning {
@@ -127,6 +129,12 @@ struct Tuning {
     i64 familyFrom = 60;
     f64 depositCell = 120.0;   // metres
     f64 depositMaxSlope = 0.6; // rise over run
+    // Wardens. They see `wardenSight` metres ahead, and anything within `wardenNotice` whichever way they face.
+    f64 wardenSight = 40.0, wardenNotice = 6.0, wardenHalfAngle = 60.0; // metres, metres, degrees
+    f64 wardenDetect = 1.5; // seconds in view before the alarm
+    f64 wardenWake = 4.0;   // seconds after an alarm before they move
+    f64 wardenCatch = 2.0;  // metres
+    f64 wardenReturn = 3.0; // metres a second back to the post
     std::vector<Effect> start; // applied to a new game
 };
 
