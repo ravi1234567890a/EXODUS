@@ -8,7 +8,12 @@ foreach(module noise planet terrain streaming physics flight landscape scatter)
         target_link_libraries(exodus_tests PRIVATE exo_${module})
     endif()
 endforeach()
-add_test(NAME unit COMMAND exodus_tests)
+# One CTest entry per source file, so that `ctest --parallel` spreads them over the cores.
+foreach(file ${unit})
+    get_filename_component(name ${file} NAME_WE)
+    string(REGEX REPLACE "_test$" "" short ${name})
+    add_test(NAME unit_${short} COMMAND exodus_tests --source-file=*${name}.cpp)
+endforeach()
 
 # exodus_engine_tests: input, cameras, meshes and the render graph's planning. No GPU needed.
 file(GLOB engine CONFIGURE_DEPENDS engine/*.cpp)
