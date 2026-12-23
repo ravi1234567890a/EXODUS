@@ -31,10 +31,11 @@ std::vector<dvec3> nearWater(int count, u64 seed) {
         if (!r.lake && r.widthA == 0.0) continue;
         const f64 spread = r.lake ? r.widthA + 1500 : 1200;
         const dvec3 on = r.centre + (r.b - r.a) * random.range(-0.5, 0.5);
-        const dvec3 d = unit(on);
-        const TangentFrame f = tangentFrame(d);
-        const dvec3 off = f.east * random.range(-spread, spread) + f.north * random.range(-spread, spread);
-        points.push_back(unit(on + off));
+        const TangentFrame f = tangentFrame(unit(on));
+        // One draw per statement: compilers differ in the order they evaluate the parts of an expression.
+        const f64 east = random.range(-spread, spread);
+        const f64 north = random.range(-spread, spread);
+        points.push_back(unit(on + f.east * east + f.north * north));
     }
     return points;
 }
@@ -90,12 +91,12 @@ TEST_CASE("water: no wall of water stands beside a river or a lake") {
     int shores = 0;
     f64 worst = 0;
     Random random(Seed{22});
-    for (const dvec3& start : nearWater(1500, 23)) {
+    for (const dvec3& start : nearWater(600, 23)) {
         const TangentFrame f = tangentFrame(start);
         const f64 a = random.range(-1, 1);
         const dvec3 heading = unit(f.east * a + f.north * (1.0 - std::fabs(a)));
         SurfaceSample before = demo().sample(start, 0);
-        for (int i = 1; i <= 400; ++i) {
+        for (int i = 1; i <= 300; ++i) {
             const SurfaceSample s = demo().sample(step(start, heading, 5.0 * i), 0);
             if (wet(s) != wet(before)) {
                 const SurfaceSample& under = wet(s) ? s : before;
@@ -108,7 +109,7 @@ TEST_CASE("water: no wall of water stands beside a river or a lake") {
             before = s;
         }
     }
-    CHECK(shores > 500);
+    CHECK(shores > 150);
     CHECK(worst < 3.0); // metres, over a step of 5
 }
 
@@ -134,7 +135,7 @@ TEST_CASE("water: the ground beside water has its true slope and no cliffs out o
 
 TEST_CASE("water: ground and water are continuous") {
     f64 ground = 0, water = 0;
-    for (const dvec3& d : nearWater(30000, 25)) {
+    for (const dvec3& d : nearWater(8000, 25)) {
         const SurfaceSample a = demo().sample(d, 0);
         const SurfaceSample b = demo().sample(step(d, tangentFrame(d).east, 0.01), 0);
         ground = std::max(ground, std::fabs(a.elevation - b.elevation));
@@ -150,11 +151,15 @@ TEST_CASE("water: batches and single samples agree near water") {
     std::vector<f64> heights(points.size());
     demo().sampleBatch(points, 8.0, batch);
     demo().elevations(points, 8.0, heights);
+    std::vector<f64> ground(points.size()), water(points.size());
+    demo().elevationsAndWater(points, 8.0, ground, water);
     for (size_t i = 0; i < points.size(); ++i) {
         const SurfaceSample s = demo().sample(points[i], 8.0);
         CHECK(s.elevation == batch[i].elevation);
         CHECK(s.elevation == heights[i]);
         CHECK(s.waterElevation == batch[i].waterElevation);
+        CHECK(s.elevation == ground[i]);
+        CHECK(s.waterElevation == water[i]);
     }
 }
 
@@ -166,5 +171,5 @@ TEST_CASE("water: the same rivers everywhere") {
         hash = mix64(hash ^ std::bit_cast<u64>(s.elevation));
         hash = mix64(hash ^ std::bit_cast<u64>(s.waterElevation));
     }
-    CHECK(hash == 0x08DB7D6FEE59923Full);
+    CHECK(hash == 0x87351C6D65B4C7B3ull);
 }

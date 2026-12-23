@@ -46,6 +46,9 @@ public:
     [[nodiscard]] virtual SurfaceSample sample(const dvec3& direction, f64 minWavelength) const = 0;
     // Batch form of sample(), under the same rule.
     virtual void sampleBatch(std::span<const dvec3> directions, f64 minWavelength, std::span<SurfaceSample> out) const;
+    // Ground and water heights alone, for water meshes: the elevation and waterElevation of sample().
+    virtual void elevationsAndWater(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> ground,
+                                    std::span<f64> water) const;
 };
 
 // Unit terrain normal at `direction`, from a sample's elevation and slope.

@@ -211,6 +211,15 @@ void EarthlikeSurface::elevations(std::span<const dvec3> directions, f64 minWave
     evaluateAll(directions, minWavelength, [&](size_t i, const Ground4& g, int n) { out[i] = g.elevation[n]; });
 }
 
+void EarthlikeSurface::elevationsAndWater(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> ground,
+                                          std::span<f64> water) const {
+    EXO_ASSERT(ground.size() >= directions.size() && water.size() >= directions.size());
+    evaluateAll(directions, minWavelength, [&](size_t i, const Ground4& g, int n) {
+        ground[i] = g.elevation[n];
+        water[i] = g.water[n];
+    });
+}
+
 void EarthlikeSurface::sampleBatch(std::span<const dvec3> directions, f64 minWavelength,
                                    std::span<SurfaceSample> out) const {
     EXO_ASSERT(out.size() >= directions.size());

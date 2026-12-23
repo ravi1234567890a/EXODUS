@@ -338,7 +338,9 @@ void WaterNetwork::apply(const dvec3& direction, const Shift& shift, f64 minWave
         bed = bed * channelDetail;
         if (bed.value > channel.value) channel = bed;
         // Narrow streams have no water until they are wide enough to see.
-        const Jet wet = noise::smoothstep(plain.value, n.width.value, d) * channelDetail *
+        // The level is held across the whole floodplain, which lies above it, so that a coarse mesh can interpolate
+        // the surface up to the bank. It falls away only outside, faster than the ground can.
+        const Jet wet = noise::smoothstep(0.5, 0.0, (d - plain) * (1.0 / (plain.value + 600.0))) * channelDetail *
                         std::clamp(n.width.value / 15.0, 0.0, 1.0);
         if (wet.value > waterWeight.value) waterWeight = wet;
     }
@@ -370,11 +372,11 @@ void WaterNetwork::apply(const dvec3& direction, const Shift& shift, f64 minWave
         // Low ground near the shore is raised, so the water has something to lie against. River mouths stay open.
         const Jet rim = lakeLevel + 2.0 - channel;
         if (height.value < rim.value) {
-            const Jet raise = shore.value >= 0.0 ? noise::smoothstep(kShore, 0.0, shore)
+            const Jet raise = shore.value >= 0.0 ? noise::smoothstep(kShore, 0.25 * kShore, shore)
                                                  : noise::smoothstep(-400.0, 0.0, shore);
             height = height + (rim - height) * raise * lakeDetail;
         }
-        const Jet held = noise::smoothstep(0.75 * kShore, 0.0, shore) * lakeDetail;
+        const Jet held = noise::smoothstep(0.75 * kShore, 0.25 * kShore, shore) * lakeDetail;
         water = water + (lakeLevel - water) * held;
         const f64 under = std::clamp((lakeLevel.value - height.value) * 0.5, 0.0, 1.0) * held.value;
         ground.bed = std::max(ground.bed, under);

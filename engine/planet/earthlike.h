@@ -43,6 +43,9 @@ public:
     // Same results as sample(), several times faster per point.
     void sampleBatch(std::span<const dvec3> directions, f64 minWavelength, std::span<SurfaceSample> out) const override;
 
+    void elevationsAndWater(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> ground,
+                            std::span<f64> water) const override;
+
     enum class Kernel { Best, Portable, Avx2 };
     void selectKernel(Kernel kernel); // for tests; Best is the default
     [[nodiscard]] const WaterNetwork& water() const { return m_water; }

@@ -51,7 +51,9 @@ stretches of valley, river and lake, which a sample looks up by cell.
 
 Near a stretch, ground is cut down to V-shaped valley walls, pressed into a flat floodplain and then cut again for the
 channel. Lakes get a bed, a shore and a rim. A noise displacement bends rivers and roughens shores.
-`SurfaceSample::waterElevation` is the water surface: under water where it is above `elevation`. Rivers fade out of
+`SurfaceSample::waterElevation` is the water surface: under water where it is above `elevation`. It holds the river or
+lake level for at least 120 m beyond the water's edge and is at sea level far from any. `elevationsAndWater` returns
+both heights without the cost of climate and biomes. Rivers fade out of
 samples coarser than a few hundred metres, valleys from 3 km, lakes from 6 km.
 
 The coastline is placed at a measured quantile, so each planet gets the ocean share its recipe asks for.
