@@ -7,58 +7,62 @@
 #include <vector>
 
 namespace exo::planet {
+namespace {
 
-EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
+using noise::Jet;
+using noise::smoothstep;
+
+constexpr f64 kLapseRate = 0.0065; // kelvin per metre of altitude
+constexpr f64 kMaxElevation = 8500, kMinElevation = -6500;
+
+// Identity up to `knee`, then bends smoothly towards `limit` without reaching it. Makes the planet's bounds exact.
+Jet softLimit(const Jet& a, f64 knee, f64 limit) {
+    const f64 room = limit - knee;
+    const f64 t = (a.value - knee) / room;
+    if (t <= 0.0) return a;
+    const f64 s = 1.0 / (1.0 + t);
+    return noise::chain(a, knee + room * t * s, s * s);
+}
+
+} // namespace
+
+EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) : m_recipe(recipe) {
     EXO_ASSERT(recipe.radius > 1e5);
     EXO_ASSERT(recipe.oceanFraction > 0.0 && recipe.oceanFraction < 1.0);
     const f64 r = recipe.radius;
     const Seed seed = recipe.seed;
-    EarthlikeFields& f = m_fields;
-    f.radius = r;
-    f.mountainHeight = recipe.mountainHeight;
-    f.equatorTemperature = recipe.equatorTemperature;
-    f.poleTemperature = recipe.poleTemperature;
-    selectKernel(Kernel::Best);
 
     m_desc.seed = seed;
     m_desc.radius = r;
-    m_desc.maxElevation = kEarthlikeMaxElevation;
-    m_desc.minElevation = kEarthlikeMinElevation;
+    m_desc.maxElevation = kMaxElevation;
+    m_desc.minElevation = kMinElevation;
     m_desc.seaLevel = 0.0;
     m_desc.hasOcean = true;
     m_desc.atmosphereHeight = 60e3;
 
     // Planet scale: wavelengths follow the radius. Octave counts carry each field down to where the next one starts.
-    f.continentWarp = {{0.8 * r, 1}, 0.055 * r, seed.child("continent warp")};
-    f.continent = {{1.7 * r, 9, 2.0, 0.54}, seed.child("continents")};
-    f.belt = {{1.1 * r, 4, 2.2, 0.42}, seed.child("mountain belts")};
-    f.beltGate = {{1.3 * r, 1}, seed.child("mountain gate")};
-    f.roughness = {{0.35 * r, 2}, seed.child("roughness")};
-    f.mesaProvince = {{0.4 * r, 3}, seed.child("mesa provinces")};
-    f.volcanicProvince = {{0.45 * r, 3}, seed.child("volcanic provinces")};
-    f.temperature = {{0.6 * r, 3}, seed.child("temperature")};
-    f.moisture = {{0.5 * r, 4}, seed.child("moisture")};
+    m_continentWarp = {{0.8 * r, 1}, 0.055 * r, seed.child("continent warp")};
+    m_continent = {{1.7 * r, 9, 2.0, 0.54}, seed.child("continents")};
+    m_belt = {{1.1 * r, 4, 2.2, 0.42}, seed.child("mountain belts")};
+    m_beltGate = {{1.3 * r, 1}, seed.child("mountain gate")};
+    m_roughness = {{0.35 * r, 2}, seed.child("roughness")};
+    m_mesaProvince = {{0.4 * r, 3}, seed.child("mesa provinces")};
+    m_volcanicProvince = {{0.45 * r, 3}, seed.child("volcanic provinces")};
+    m_temperature = {{0.6 * r, 3}, seed.child("temperature")};
+    m_moisture = {{0.5 * r, 4}, seed.child("moisture")};
 
     // Landforms: real sizes in metres.
-    f.range = {{30e3, 10, 2.0, 0.45}, seed.child("mountain ridges")};
-    f.crest = {{52e3, 2}, seed.child("mountain crests")};
-    f.hills = {{9e3, 7, 2.0, 0.46}, seed.child("hills")};
-    f.mesa = {{16e3, 8, 2.1, 0.45}, seed.child("mesas")};
-    f.canyon = {{70e3, 7, 2.1, 0.45}, seed.child("canyons")};
-    f.volcanic = {{11e3, 8, 2.0, 0.47}, seed.child("volcanic ridges")};
-    f.duneWarp = {{2200, 2}, 95, seed.child("dune warp")};
-    f.duneLarge = {{950, 1}, seed.child("large dunes")};
-    f.duneSmall = {{260, 1}, seed.child("small dunes")};
-    f.patches = {{250, 2}, seed.child("ground patches")};
-    f.bumps = {{55, 5, 2.3, 0.42}, seed.child("ground bumps")};
-
-    int slots = f.continentWarp.assignSlots(0);
-    slots = f.duneWarp.assignSlots(slots);
-    for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.roughness, &f.hills,
-                                  &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall, &f.volcanicProvince,
-                                  &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
-        slots = field->assignSlots(slots);
-    EXO_ASSERT(slots <= noise::CornerCache::kSlots);
+    m_range = {{30e3, 10, 2.0, 0.45}, seed.child("mountain ridges")};
+    m_crest = {{52e3, 2}, seed.child("mountain crests")};
+    m_hills = {{9e3, 7, 2.0, 0.46}, seed.child("hills")};
+    m_mesa = {{16e3, 8, 2.1, 0.45}, seed.child("mesas")};
+    m_canyon = {{70e3, 7, 2.1, 0.45}, seed.child("canyons")};
+    m_volcanic = {{11e3, 8, 2.0, 0.47}, seed.child("volcanic ridges")};
+    m_duneWarp = {{2200, 2}, 95, seed.child("dune warp")};
+    m_duneLarge = {{950, 1}, seed.child("large dunes")};
+    m_duneSmall = {{260, 1}, seed.child("small dunes")};
+    m_patches = {{250, 2}, seed.child("ground patches")};
+    m_bumps = {{55, 5, 2.3, 0.42}, seed.child("ground bumps")};
 
     // A sphere holds only a few continents, so the field's average differs a lot between seeds. Measure it and put the
     // coastline at the requested quantile, or some planets would be all ocean and others have none.
@@ -73,86 +77,154 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
         d.z = random.range(-1, 1);
         const f64 lengthSquared = glm::dot(d, d);
         if (lengthSquared > 1.0 || lengthSquared < 0.01) continue;
-        const auto warped = f.continentWarp.apply(d * (r / std::sqrt(lengthSquared)));
-        values.push_back(f.continent.fbm(warped.position).value);
+        values.push_back(continent(d * (r / std::sqrt(lengthSquared)), 0.0).value);
     }
     std::sort(values.begin(), values.end());
     f64 mean = 0.0, square = 0.0;
     for (const f64 v : values) mean += v / kSamples;
     for (const f64 v : values) square += (v - mean) * (v - mean) / kSamples;
-    f.shore = values[static_cast<std::size_t>(recipe.oceanFraction * (kSamples - 1))];
-    f.continentScale = 1.0 / std::sqrt(square);
+    m_shore = values[static_cast<std::size_t>(recipe.oceanFraction * (kSamples - 1))];
+    m_continentScale = 1.0 / std::sqrt(square);
 }
 
-void EarthlikeSurface::selectKernel(Kernel kernel) {
-    EXO_ASSERT(kernel != Kernel::Avx2 || cpuHasAvx2());
-    const bool avx2 = kernel == Kernel::Avx2 || (kernel == Kernel::Best && cpuHasAvx2());
-    m_evaluate = avx2 ? evaluateAvx2 : evaluatePortable;
+Jet EarthlikeSurface::continent(const dvec3& p, f64 minWavelength) const {
+    const auto warped = m_continentWarp.apply(p, minWavelength);
+    return warped.pullBack(m_continent.fbm(warped.position, minWavelength));
 }
 
-Ground4 EarthlikeSurface::evaluateOne(const dvec3& direction, f64 minWavelength) const {
-    noise::CornerCache cache;
-    Ground4 g;
-    m_evaluate(m_fields, {direction, direction, direction, direction}, minWavelength, cache, g);
+// Warped sand ridges. Sampling y at half rate stretches crests north to south; deserts stay away from the poles, where
+// that direction would point out of the ground.
+Jet EarthlikeSurface::dunes(const dvec3& p, f64 minWavelength) const {
+    constexpr f64 kStretch = 0.47;
+    const auto warped = m_duneWarp.apply(p, minWavelength);
+    const dvec3 q{warped.position.x, warped.position.y * kStretch, warped.position.z};
+    const auto layer = [&](const noise::Fractal& f, f64 wavelength, f64 height) {
+        const f64 w = noise::detailWeight(wavelength, minWavelength);
+        if (w == 0.0) return Jet(0.0);
+        Jet n = f.fbm(q, 0.0);
+        n.gradient.y *= kStretch;
+        const Jet crest = smoothstep(1.7, 0.0, noise::softAbs(warped.pullBack(n), 0.004));
+        return crest * (height * w);
+    };
+    return layer(m_duneLarge, 950, 42) + layer(m_duneSmall, 260, 9);
+}
+
+EarthlikeSurface::Ground EarthlikeSurface::evaluate(const dvec3& direction, f64 minWavelength) const {
+    const f64 cut = minWavelength;
+    const dvec3 p = direction * m_recipe.radius;
+    Ground g;
+
+    // --- Continents. `inland` is 0 at the coast and grows by standard deviations.
+    const Jet inland = (continent(p, cut) - m_shore) * m_continentScale;
+    const Jet land = smoothstep(-0.06, 0.12, inland);
+    // Abyssal plain, continental slope, shelf, coastal plain, interior: the two-level shape of a real crust.
+    Jet height = -4000.0 + 3860.0 * smoothstep(-1.0, -0.12, inland) + 480.0 * smoothstep(-0.15, 0.25, inland) +
+                 800.0 * smoothstep(0.2, 1.9, inland);
+
+    // --- Mountain belts follow the zero lines of a slow field, so they are long, thin and connected.
+    const Jet nearBelt = smoothstep(0.55, 0.05, noise::softAbs(m_belt.fbm(p, cut), 0.0004));
+    Jet mountain(0.0);
+    if (nearBelt.value > 0.0 && land.value > 0.0)
+        mountain = nearBelt * smoothstep(-0.02, 0.3, inland) * smoothstep(-0.9, 0.2, m_beltGate.fbm(p, cut));
+
+    // --- Climate at the scale that shapes land. It must not depend on small relief, or dunes would follow bumps.
+    const Jet sinLatitude(direction.y, {0, 1.0 / m_recipe.radius, 0});
+    const Jet polar = noise::square(sinLatitude);
+    const Jet seaLevelTemperature = m_recipe.equatorTemperature +
+                                    (m_recipe.poleTemperature - m_recipe.equatorTemperature) * polar +
+                                    2.5 * m_temperature.fbm(p, cut);
+    // Wet tropics, dry subtropics, wet middle latitudes, dry poles; drier inland.
+    const Jet moisture = 0.24 + 0.46 * smoothstep(0.12, 0.004, polar) + 0.36 * smoothstep(0.27, 0.52, polar) -
+                         0.25 * smoothstep(0.7, 0.95, polar) - 0.14 * smoothstep(0.3, 1.6, inland) +
+                         0.16 * m_moisture.fbm(p, cut);
+    g.moisture = smoothstep(-0.35, 1.25, moisture);
+    const Jet broadTemperature = seaLevelTemperature - kLapseRate * (land * 500.0 + mountain * 2000.0);
+    const Jet arid = land * smoothstep(0.36, 0.22, g.moisture) * smoothstep(281, 289, broadTemperature);
+
+    // --- Volcanic provinces.
+    Jet volcanic(0.0);
+    if (land.value > 0.0) volcanic = land * smoothstep(1.35, 2.2, m_volcanicProvince.fbm(p, cut));
+
+    if (mountain.value > 0.0) {
+        // Uneven crest height breaks the closed loops that ridged noise forms.
+        const Jet crest = 0.45 + 0.75 * smoothstep(-1.4, 1.6, m_crest.fbm(p, cut));
+        const Jet ridge = crest * m_range.ridged(p, cut);
+        // A broad swell along the belt carries the ridges. Ridges alone would read as a web of cells from orbit.
+        const Jet swell = 0.4 * noise::square(mountain);
+        height += m_recipe.mountainHeight * (swell + mountain * (0.2 * ridge + 0.75 * noise::square(ridge)));
+    }
+    if (volcanic.value > 0.0) height += volcanic * (150.0 + 1500.0 * noise::square(m_volcanic.ridged(p, cut)));
+
+    // --- Hills, from near-flat plains to rugged country. The deep sea floor keeps gentle ones.
+    const Jet rugged = smoothstep(-0.9, 1.6, m_roughness.fbm(p, cut));
+    height += (0.25 + 0.75 * land) * (12.0 + 150.0 * rugged) * (1.0 - 0.75 * arid) * m_hills.fbm(p, cut);
+
+    if (arid.value > 0.0) {
+        const Jet province = m_mesaProvince.fbm(p, cut);
+        const Jet mesas = arid * smoothstep(0.1, 0.5, province);
+        const Jet flats = arid * smoothstep(-0.7, -1.1, province);
+        if (mesas.value > 0.0) {
+            // A narrow threshold on ragged noise gives cliff lines; two of them give a terrace.
+            const Jet m = m_mesa.fbm(p, cut);
+            height += mesas * (130.0 * smoothstep(0.55, 0.70, m) + 170.0 * smoothstep(0.95, 1.12, m));
+            const Jet gorge = noise::softAbs(m_canyon.fbm(p, cut), 0.0001);
+            height += mesas * smoothstep(0.35, 0.9, inland) *
+                      (-190.0 * smoothstep(0.10, 0.07, gorge) - 230.0 * smoothstep(0.055, 0.02, gorge));
+        }
+        const Jet sand = arid * (1.0 - smoothstep(-0.1, 0.2, province)) * (1.0 - flats) * (1.0 - mountain);
+        if (sand.value > 0.0) height += sand * dunes(p, cut);
+        g.saltBasin = flats.value;
+    }
+
+    // --- Ground detail, in patches so that smooth and rough ground alternate.
+    const Jet patches = 0.35 + 0.65 * smoothstep(-0.7, 1.15, m_patches.fbm(p, cut));
+    const Jet amplitude = (0.45 + 0.9 * rugged + 2.2 * mountain + 1.6 * volcanic) * (1.0 - 0.6 * arid);
+    height += (0.2 + 0.8 * land) * amplitude * patches * m_bumps.fbm(p, cut);
+
+    height = softLimit(height, 0.75 * kMaxElevation, kMaxElevation);
+    g.elevation = -softLimit(-height, -0.75 * kMinElevation, -kMinElevation);
+    g.temperature = seaLevelTemperature - kLapseRate * std::max(0.0, g.elevation.value);
+    g.mountain = mountain.value;
+    g.volcanic = volcanic.value;
     return g;
 }
 
-BiomeWeights EarthlikeSurface::classifyLane(const Ground4& g, int n) {
+BiomeWeights EarthlikeSurface::classifyGround(const Ground& g, const dvec3& slope) {
     BiomeInputs in;
-    in.elevation = g.elevation[n];
-    in.temperature = g.temperature[n];
-    in.moisture = g.moisture[n];
-    in.steepness = std::sqrt((g.slopeX[n] * g.slopeX[n] + g.slopeY[n] * g.slopeY[n]) + g.slopeZ[n] * g.slopeZ[n]);
-    in.mountain = g.mountain[n];
-    in.volcanic = g.volcanic[n];
-    in.saltBasin = g.saltBasin[n];
+    in.elevation = g.elevation.value;
+    in.temperature = g.temperature.value;
+    in.moisture = g.moisture.value;
+    in.steepness = std::sqrt(glm::dot(slope, slope));
+    in.mountain = g.mountain;
+    in.volcanic = g.volcanic;
+    in.saltBasin = g.saltBasin;
     return classify(in);
 }
 
-SurfaceSample EarthlikeSurface::toSample(const Ground4& g, int n) {
-    SurfaceSample s;
-    s.elevation = g.elevation[n];
-    s.slope = {g.slopeX[n], g.slopeY[n], g.slopeZ[n]};
-    s.temperature = static_cast<f32>(g.temperature[n]);
-    s.moisture = static_cast<f32>(g.moisture[n]);
-    strongestFour(classifyLane(g, n), s.biomes, s.weights);
-    return s;
+namespace {
+dvec3 tangential(const dvec3& gradient, const dvec3& direction) {
+    return gradient - direction * glm::dot(gradient, direction);
 }
+} // namespace
 
 f64 EarthlikeSurface::elevation(const dvec3& direction, f64 minWavelength) const {
-    return evaluateOne(direction, minWavelength).elevation[0];
+    return evaluate(direction, minWavelength).elevation.value;
 }
 
 SurfaceSample EarthlikeSurface::sample(const dvec3& direction, f64 minWavelength) const {
-    return toSample(evaluateOne(direction, minWavelength), 0);
+    const Ground g = evaluate(direction, minWavelength);
+    SurfaceSample s;
+    s.elevation = g.elevation.value;
+    s.slope = tangential(g.elevation.gradient, direction);
+    s.temperature = static_cast<f32>(g.temperature.value);
+    s.moisture = static_cast<f32>(g.moisture.value);
+    strongestFour(classifyGround(g, s.slope), s.biomes, s.weights);
+    return s;
 }
 
 BiomeWeights EarthlikeSurface::biomes(const dvec3& direction, f64 minWavelength) const {
-    return classifyLane(evaluateOne(direction, minWavelength), 0);
-}
-
-// Calls store(index, ground, lane) for every direction.
-template <typename Store>
-void EarthlikeSurface::evaluateAll(std::span<const dvec3> directions, f64 minWavelength, const Store& store) const {
-    noise::CornerCache cache;
-    for (size_t i = 0; i < directions.size(); i += 4) {
-        const size_t count = std::min<size_t>(4, directions.size() - i);
-        const auto at = [&](size_t n) { return directions[i + std::min(n, count - 1)]; };
-        Ground4 g;
-        m_evaluate(m_fields, {at(0), at(1), at(2), at(3)}, minWavelength, cache, g);
-        for (size_t n = 0; n < count; ++n) store(i + n, g, static_cast<int>(n));
-    }
-}
-
-void EarthlikeSurface::elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const {
-    EXO_ASSERT(out.size() >= directions.size());
-    evaluateAll(directions, minWavelength, [&](size_t i, const Ground4& g, int n) { out[i] = g.elevation[n]; });
-}
-
-void EarthlikeSurface::sampleBatch(std::span<const dvec3> directions, f64 minWavelength,
-                                   std::span<SurfaceSample> out) const {
-    EXO_ASSERT(out.size() >= directions.size());
-    evaluateAll(directions, minWavelength, [&](size_t i, const Ground4& g, int n) { out[i] = toSample(g, n); });
+    const Ground g = evaluate(direction, minWavelength);
+    return classifyGround(g, tangential(g.elevation.gradient, direction));
 }
 
 } // namespace exo::planet

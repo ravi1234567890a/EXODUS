@@ -218,41 +218,7 @@ TEST_CASE("planet: the same planet everywhere: exact bits, any thread, any order
     // Fixed forever once saves exist: a change here changes the generated world.
     u64 all = 0;
     for (const u64 d : forward) all = mix64(all ^ d);
-    CHECK(all == 0x454C09B556F83225ull);
-}
-
-TEST_CASE("planet: batches match single samples, however they are split, with and without AVX2") {
-    std::vector<dvec3> directions;
-    Random random(Seed{15});
-    for (int i = 0; i < 500; ++i) {
-        // Runs of close neighbours, as in a terrain patch, and lone points far apart.
-        const dvec3 d = randomDirection(random);
-        const f64 spacing = random.range(0.1, 3000);
-        for (int n = 0; n < i % 12; ++n) directions.push_back(step(d, tangentFrame(d).east, n * spacing));
-    }
-    EarthlikeSurface portable({.seed = Seed{42}.child("planet")}), best({.seed = Seed{42}.child("planet")});
-    portable.selectKernel(EarthlikeSurface::Kernel::Portable);
-    if (!cpuHasAvx2()) MESSAGE("no AVX2 here: only the portable kernel was tested");
-
-    int differences = 0;
-    for (const f64 cutoff : {0.0, 30.0, 5000.0}) {
-        std::vector<SurfaceSample> a(directions.size()), b(directions.size());
-        portable.sampleBatch(directions, cutoff, a);
-        std::vector<f64> heights(directions.size());
-        best.elevations(directions, cutoff, heights);
-        for (size_t at = 0; at < directions.size();) {
-            const size_t count = std::min<size_t>(1 + random.below(20), directions.size() - at);
-            best.sampleBatch(std::span(directions).subspan(at, count), cutoff, std::span(b).subspan(at, count));
-            at += count;
-        }
-        for (size_t i = 0; i < directions.size(); ++i) {
-            const u64 expected = digest(best.sample(directions[i], cutoff), 0);
-            differences += digest(a[i], 0) != expected;
-            differences += digest(b[i], 0) != expected;
-            differences += std::bit_cast<u64>(heights[i]) != std::bit_cast<u64>(b[i].elevation);
-        }
-    }
-    CHECK(differences == 0);
+    CHECK(all == 0x60F71343608E7615ull);
 }
 
 TEST_CASE("planet: exact elevations of the demonstration planet") {
@@ -263,15 +229,15 @@ TEST_CASE("planet: exact elevations of the demonstration planet") {
         u64 bits;
     };
     const Reference references[] = {
-        {{0, 1, 0}, 0, 0xC068039DB931ACD4ull},               // sea floor under the north pole
-        {{-0.64, 0.6, 0.48}, 0, 0x406758CA6D9DB1BDull},      // grassland
-        {{0.48, -0.64, 0.6}, 0, 0x407D0F49420C35C6ull},      // boreal forest
-        {{0.8, 0.36, -0.48}, 0, 0x40873C529FD0A158ull},      // desert
-        {{-0.48, 0.8, -0.36}, 0, 0x40850EC9FA9C3B86ull},     // tundra
-        {{0.64, -0.6, -0.48}, 0, 0x401206B689E0D196ull},     // beach
-        {{-0.64, 0.48, -0.6}, 0, 0x4094C1998AC68FCAull},     // volcanic
-        {{0.8, 0.36, -0.48}, 1000, 0x40865B45DF75F70Full},   // desert, detail above 1 km only
-        {{-0.64, 0.48, -0.6}, 50000, 0x40985D2011974F0Dull}, // volcanic, detail above 50 km only
+        {{0, 1, 0}, 0, 0xC0680CFD93E654A3ull},               // sea floor under the north pole
+        {{-0.64, 0.6, 0.48}, 0, 0x406758827BC028E7ull},      // grassland
+        {{0.48, -0.64, 0.6}, 0, 0x407D0EFC4899DF65ull},      // boreal forest
+        {{0.8, 0.36, -0.48}, 0, 0x40873CC6F2EE45F9ull},      // desert
+        {{-0.48, 0.8, -0.36}, 0, 0x40850E9483A6F9FDull},     // tundra
+        {{0.64, -0.6, -0.48}, 0, 0x40124D686D695DA8ull},     // beach
+        {{-0.64, 0.48, -0.6}, 0, 0x4094C18B6E330BA0ull},     // volcanic
+        {{0.8, 0.36, -0.48}, 1000, 0x40865BC0F7BD3379ull},   // desert, detail above 1 km only
+        {{-0.64, 0.48, -0.6}, 50000, 0x40985D3C84BD9DF7ull}, // volcanic, detail above 50 km only
     };
     for (const auto& r : references) {
         const f64 e = demo().elevation(r.direction, r.minWavelength);

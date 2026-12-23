@@ -14,6 +14,12 @@ constexpr f64 kRotation[9] = {
     4.0 / 30.0, -20.0 / 30.0, 22.0 / 30.0, 28.0 / 30.0, 10.0 / 30.0, 4.0 / 30.0, -10.0 / 30.0, 20.0 / 30.0, 20.0 / 30.0,
 };
 
+// The ridge profile was tuned for noise with this RMS (see the audit, 3.3).
+constexpr f64 kRidgeRms = 0.437;
+constexpr f64 kRidgeRounding = 0.006;
+// Mean of the ridge profile over simplex3, before the ridge feedback weight.
+constexpr f64 kRidgeMean = 0.46394;
+
 } // namespace
 
 Fractal::Fractal(const FractalDesc& desc, Seed seed) : m_count(std::clamp(desc.octaves, 1, kMaxOctaves)) {

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace exo::terrain {
 namespace {
@@ -90,24 +91,30 @@ std::vector<f64> estimateLevelErrors(const PlanetSurface& surface, const MeshSet
     const PlanetDesc& planet = surface.desc();
     const u32 n = settings.cells;
     std::vector<f64> errors(maxLevel + 1, 0.0), distances(samples);
+    std::vector<dvec3> ends(2 * size_t{samples}), middles(samples); // two mesh vertices per sample, and their middle
+    std::vector<f64> endElevations(ends.size()), truth(samples);
     for (u32 level = 0; level <= maxLevel; ++level) {
-        const f64 wavelength = levelWavelength(planet, n, level);
         Random random(Seed{level}.child("terrain level errors"));
-        for (f64& distance : distances) {
+        for (size_t k = 0; k < samples; ++k) {
             const u32 patches = 1u << level;
             const PatchId id{static_cast<u8>(random.below(6)), static_cast<u8>(level), random.below(patches),
                              random.below(patches)};
             // Middle of a cell's side or diagonal, where the flat mesh strays furthest from a curved surface.
             const u32 middle = random.below(3);
             const Ends e = parentEnds(2 * random.below(n) + (middle != 1), 2 * random.below(n) + (middle != 0));
-            const auto at = [&](u32 i, u32 j) {
-                const dvec3 d = patchDirection(id, i, j, 2 * n);
-                return d * (planet.radius + surface.elevation(d, wavelength));
-            };
-            const dvec3 mesh = 0.5 * (at(e.i0, e.j0) + at(e.i1, e.j1));
-            const f64 length = glm::length(mesh);
-            distance = std::abs(length - planet.radius - surface.elevation(mesh / length, 0.0));
+            ends[2 * k] = patchDirection(id, e.i0, e.j0, 2 * n);
+            ends[2 * k + 1] = patchDirection(id, e.i1, e.j1, 2 * n);
         }
+        surface.elevations(ends, levelWavelength(planet, n, level), endElevations);
+        for (size_t k = 0; k < samples; ++k) {
+            const dvec3 mesh = 0.5 * (ends[2 * k] * (planet.radius + endElevations[2 * k]) +
+                                      ends[2 * k + 1] * (planet.radius + endElevations[2 * k + 1]));
+            const f64 length = glm::length(mesh);
+            middles[k] = mesh / length;
+            distances[k] = length - planet.radius;
+        }
+        surface.elevations(middles, 0.0, truth);
+        for (size_t k = 0; k < samples; ++k) distances[k] = std::abs(distances[k] - truth[k]);
         const auto rank = static_cast<size_t>(std::ceil(quantile * samples)) - 1;
         std::nth_element(distances.begin(), distances.begin() + static_cast<std::ptrdiff_t>(rank), distances.end());
         errors[level] = distances[rank];
@@ -134,19 +141,25 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
     patch->vertices.resize(patchVertexCount(n));
 
     std::vector<Point> own(gridVertexCount(n)), parent(gridVertexCount(n));
-    for (u32 j = 0; j < side; ++j) {
+    std::vector<dvec3> directions(side);
+    std::vector<SurfaceSample> samples(side);
+    for (u32 j = 0; j < side; ++j) { // a row at a time: neighbours are cheaper together, and cancelling stays quick
         if (cancel.cancelled()) return nullptr;
+        for (u32 i = 0; i < side; ++i) directions[i] = patchDirection(id, i, j, n);
+        m_surface.sampleBatch(directions, wavelength, samples);
         for (u32 i = 0; i < side; ++i) {
             const u32 at = j * side + i;
-            const dvec3 direction = patchDirection(id, i, j, n);
-            const SurfaceSample s = m_surface.sample(direction, wavelength);
-            own[at] = surfacePoint(planet, direction, s);
+            own[at] = surfacePoint(planet, directions[i], samples[i]);
             TerrainVertex& v = patch->vertices[at];
-            v.elevation = static_cast<f32>(s.elevation);
-            packBiomes(s, v);
-            if (id.level > 0 && i % 2 == 0 && j % 2 == 0) // exactly what the parent has at this vertex
-                parent[at] = surfacePoint(planet, direction, m_surface.sample(direction, 2.0 * wavelength));
+            v.elevation = static_cast<f32>(samples[i].elevation);
+            packBiomes(samples[i], v);
         }
+        if (id.level == 0 || j % 2 != 0) continue;
+        // Every second vertex of every second row is a parent vertex: take exactly what the parent has there.
+        const u32 count = n / 2 + 1;
+        for (u32 k = 0; k < count; ++k) directions[k] = directions[2 * k];
+        m_surface.sampleBatch(std::span(directions).first(count), 2.0 * wavelength, std::span(samples).first(count));
+        for (u32 k = 0; k < count; ++k) parent[j * side + 2 * k] = surfacePoint(planet, directions[k], samples[k]);
     }
 
     patch->origin = own[(n / 2) * side + n / 2].position;

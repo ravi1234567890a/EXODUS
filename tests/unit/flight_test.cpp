@@ -1,0 +1,326 @@
+#include "flight/camera.h"
+#include "flight/controls.h"
+#include "flight/ship.h"
+#include "flight/ship_shape.h"
+#include "physics/environment.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace exo;
+using namespace exo::flight;
+
+namespace {
+
+constexpr f64 kStep = 1.0 / 60.0;
+
+// A smooth ball, optionally tilted around +X so that the ground there is a slope.
+class Ball final : public PlanetSurface {
+public:
+    explicit Ball(f64 slope = 0.0, bool ocean = false) : m_slope(slope) {
+        m_desc.radius = 1.5e6;
+        m_desc.maxElevation = 8000;
+        m_desc.minElevation = -8000;
+        m_desc.atmosphereHeight = 60e3;
+        m_desc.hasOcean = ocean;
+    }
+    const PlanetDesc& desc() const override { return m_desc; }
+    f64 elevation(const dvec3& d, f64) const override {
+        return std::clamp(m_slope * d.z * m_desc.radius, -2000.0, 2000.0) + (m_desc.hasOcean ? -100.0 : 0.0);
+    }
+    SurfaceSample sample(const dvec3& d, f64 w) const override {
+        SurfaceSample s;
+        s.elevation = elevation(d, w);
+        s.slope = (dvec3(0, 0, 1) - d * d.z) * m_slope;
+        return s;
+    }
+
+private:
+    PlanetDesc m_desc;
+    f64 m_slope;
+};
+
+struct World {
+    explicit World(f64 slope = 0.0, bool ocean = false)
+        : surface(slope, ocean), planet(PlanetFrames::create(tree, {}, surface.desc())), ship(surface, tree, planet) {
+        ship.placeAbove(dvec3(1, 0, 0), 0.0);
+    }
+    Ball surface;
+    FrameTree tree;
+    PlanetFrames planet;
+    Ship ship;
+    std::vector<ShipEvent> events;
+    f64 time = 0;
+
+    void run(f64 seconds, const ShipControls& c = {}) {
+        for (int i = 0; i < static_cast<int>(seconds / kStep); ++i) {
+            planet.setTime(tree, surface.desc(), time += kStep);
+            ship.step(c, kStep);
+            for (const auto& e : ship.takeEvents()) events.push_back(e);
+        }
+    }
+    int count(ShipEventType t) const {
+        return static_cast<int>(std::count_if(events.begin(), events.end(), [&](const auto& e) { return e.type == t; }));
+    }
+    f64 tilt() const {
+        const KinematicState s = ship.surfaceState();
+        return std::acos(std::clamp(glm::dot(s.orientation * dvec3(0, 1, 0), glm::normalize(s.position)), -1.0, 1.0));
+    }
+};
+
+ShipControls lift(f64 v) {
+    ShipControls c;
+    c.lift = v;
+    return c;
+}
+
+} // namespace
+
+TEST_CASE("flight: gravity falls with the square of distance and the air ends at the top") {
+    Ball ball;
+    const PlanetDesc& p = ball.desc();
+    CHECK(glm::length(physics::gravity(p, dvec3(p.radius, 0, 0))) == doctest::Approx(9.81));
+    CHECK(glm::length(physics::gravity(p, dvec3(0, 2 * p.radius, 0))) == doctest::Approx(9.81 / 4));
+    CHECK(physics::airDensity(p, 0) == doctest::Approx(1.225));
+    CHECK(physics::airDensity(p, 30e3) < 0.03);
+    CHECK(physics::airDensity(p, p.atmosphereHeight - 1) < 1e-6);
+    CHECK(physics::airDensity(p, p.atmosphereHeight) == 0.0);
+}
+
+TEST_CASE("flight: a parked ship stays exactly where it is while the planet turns") {
+    World w;
+    const dvec3 start = w.ship.surfaceState().position;
+    w.run(120);
+    CHECK(w.ship.landed());
+    CHECK(glm::length(w.ship.surfaceState().position - start) == 0.0);
+    const KinematicState inertial = w.tree.convert(w.ship.body(), w.planet.inertial);
+    CHECK(glm::length(inertial.velocity) == doctest::Approx(6.283185307179586 / 86400 * glm::length(start)));
+}
+
+TEST_CASE("flight: a short drop settles on the gear without harm") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 0.6);
+    w.ship.setPilot(false); // nobody holding the height
+    w.run(6);
+    CHECK(w.ship.landed());
+    CHECK(w.ship.hull() == 1.0);
+    CHECK(w.count(ShipEventType::Landed) == 1);
+    CHECK(std::abs(w.ship.telemetry().groundClearance) < 0.3);
+    CHECK(w.tilt() < 0.03);
+}
+
+TEST_CASE("flight: the gear holds the ship still on a slope") {
+    World w(0.12); // about 7 degrees
+    w.ship.placeAbove(dvec3(1, 0, 0), 0.5);
+    w.run(8, lift(-1));
+    const dvec3 settled = w.ship.surfaceState().position;
+    CHECK(w.ship.landed());
+    ShipState s = w.ship.state();
+    s.landed = false; // awake: only friction holds it now
+    w.ship.restore(s);
+    w.run(5);
+    CHECK(glm::length(w.ship.surfaceState().position - settled) < 0.3);
+    CHECK(w.ship.hull() == 1.0);
+}
+
+TEST_CASE("flight: take off, hover and land again") {
+    World w;
+    w.run(3, lift(1));
+    CHECK(w.count(ShipEventType::TookOff) == 1);
+    CHECK(w.ship.telemetry().groundClearance > 8);
+    w.run(8);
+    CHECK(std::abs(w.ship.telemetry().verticalSpeed) < 0.2); // assistance holds the height
+    w.run(60, lift(-1));
+    CHECK(w.ship.landed());
+    CHECK(w.ship.hull() == 1.0);
+    CHECK(w.count(ShipEventType::HardImpact) == 0);
+}
+
+TEST_CASE("flight: without the engine core the ship only hops") {
+    World w;
+    w.run(150, lift(1));
+    CHECK(w.ship.telemetry().groundClearance < Ship::kHopCeiling + 300);
+    CHECK(w.ship.telemetry().groundClearance > Ship::kHopCeiling - 300);
+    ShipControls go;
+    go.throttle = 1;
+    go.boost = true;
+    w.run(60, go);
+    CHECK(w.ship.telemetry().speed < Ship::kHopSpeed + 20);
+    CHECK(w.ship.telemetry().altitude < 10e3);
+    CHECK(w.count(ShipEventType::ReachedOrbit) == 0);
+}
+
+TEST_CASE("flight: with the engine core the ship reaches orbit and comes back down in one piece") {
+    World w;
+    w.ship.upgrades.engineCore = true;
+    w.run(2, lift(1));
+    f64 jump = 0;
+    dvec3 last = w.ship.surfaceState().position;
+    for (int i = 0; i < 600 && w.ship.telemetry().altitude < 75e3; ++i) {
+        w.run(1, lift(1));
+        const dvec3 now = w.ship.surfaceState().position;
+        jump = std::max(jump, glm::length(now - last));
+        last = now;
+    }
+    CHECK(w.count(ShipEventType::ReachedOrbit) == 1);
+    CHECK(w.ship.body().frame == w.planet.inertial);
+    CHECK(jump < 400); // no teleport where the simulation changes frames
+    for (int i = 0; i < 900 && !w.ship.landed(); ++i) w.run(1, lift(-1));
+    CHECK(w.count(ShipEventType::EnteredAtmosphere) == 1);
+    CHECK(w.ship.body().frame == w.planet.surface);
+    CHECK(w.ship.landed());
+    CHECK(w.ship.hull() == 1.0);
+}
+
+TEST_CASE("flight: dropping with assistance off damages the ship") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 12.0);
+    w.ship.setAssist(false);
+    w.run(6);
+    CHECK(w.ship.hull() < 1.0);
+    CHECK(w.ship.hull() > 0.0);
+    CHECK(w.count(ShipEventType::HardImpact) > 0);
+
+    World high;
+    high.ship.placeAbove(dvec3(1, 0, 0), 3000.0);
+    high.ship.setAssist(false);
+    high.run(60);
+    CHECK(high.ship.destroyed());
+    CHECK(high.count(ShipEventType::Destroyed) == 1);
+    CHECK(glm::length(high.ship.surfaceState().position) > high.surface.desc().radius);
+}
+
+TEST_CASE("flight: a steep, fast entry heats the hull") {
+    World w;
+    ShipState s = w.ship.state();
+    s.position = dvec3(w.surface.desc().radius + 30e3, 0, 0);
+    s.velocity = dvec3(0, 0, -3500);
+    s.landed = false;
+    s.assist = false;
+    w.ship.restore(s);
+    w.run(8);
+    CHECK(w.ship.telemetry().noseTemperature > 1400);
+    CHECK(w.ship.hull() < 1.0);
+    CHECK(w.ship.telemetry().speed < 3500);
+}
+
+TEST_CASE("flight: saving and restoring carries on identically") {
+    World a, b;
+    a.run(4, lift(1));
+    b.run(4, lift(1));
+    b.ship.restore(a.ship.state());
+    ShipControls c;
+    c.throttle = 0.5;
+    a.run(5, c);
+    b.run(5, c);
+    CHECK(glm::length(a.ship.surfaceState().position - b.ship.surfaceState().position) < 0.01);
+}
+
+TEST_CASE("flight: a save that lost the gear flag still restores a landed ship onto its feet") {
+    World w;
+    ShipState s = w.ship.state();
+    s.gearDown = false;
+    w.ship.restore(s);
+    CHECK(w.ship.gearDown());
+}
+
+TEST_CASE("flight: an overturned ship is not landed, and can be flown back upright") {
+    World w;
+    ShipState s = w.ship.state();
+    s.orientation = glm::angleAxis(1.5707963267948966, s.orientation * dvec3(0, 0, -1)) * s.orientation;
+    s.position += glm::normalize(s.position) * 3.0;
+    s.landed = false;
+    w.ship.restore(s);
+    w.ship.setPilot(false);
+    w.run(10);
+    CHECK_FALSE(w.ship.landed());
+    CHECK_FALSE(w.ship.canDisembark());
+    CHECK(w.count(ShipEventType::Landed) == 0);
+    w.ship.setPilot(true);
+    w.run(8, lift(1));
+    w.run(60, lift(-1));
+    CHECK(w.ship.landed());
+    CHECK(w.tilt() < 0.1);
+}
+
+TEST_CASE("flight: a wreck coming to rest is not a landing") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 500.0);
+    w.ship.setAssist(false);
+    w.run(40);
+    CHECK(w.ship.destroyed());
+    CHECK(w.count(ShipEventType::Landed) == 0);
+    CHECK_FALSE(w.ship.canDisembark());
+}
+
+TEST_CASE("flight: starting the engines is not taking off") {
+    World w;
+    ShipControls c;
+    c.lift = 0.1; // awake, too little to matter before it is released
+    w.run(0.05, c);
+    w.run(3);
+    CHECK(w.count(ShipEventType::TookOff) == 0);
+    CHECK(w.count(ShipEventType::Landed) == 0);
+}
+
+TEST_CASE("flight: a landing reports how hard it touched down") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 0.6);
+    w.ship.setPilot(false);
+    w.run(6);
+    REQUIRE(w.count(ShipEventType::Landed) == 1);
+    CHECK(w.events.back().speed == doctest::Approx(std::sqrt(2 * 9.81 * 0.6)).epsilon(0.15));
+}
+
+TEST_CASE("flight: the player steps out onto the ground beside the ship") {
+    World w;
+    CHECK(w.ship.canDisembark());
+    const KinematicState exit = w.ship.exitPoint();
+    CHECK(exit.frame == w.planet.surface);
+    CHECK(glm::length(exit.position) == doctest::Approx(w.surface.desc().radius));
+    CHECK(glm::length(exit.position - w.ship.hatchPosition()) < 6);
+    CHECK(glm::dot(exit.orientation * dvec3(0, 1, 0), glm::normalize(exit.position)) == doctest::Approx(1.0));
+    w.run(1, lift(1));
+    CHECK_FALSE(w.ship.canDisembark());
+
+    World sea(0.0, true);
+    CHECK_FALSE(sea.ship.canDisembark()); // water is not somewhere to step out
+}
+
+TEST_CASE("flight: the chase camera stays behind the ship and above the ground") {
+    World w;
+    FlightCamera camera;
+    const CameraPose pose = camera.update(w.ship.interpolated(1.0), w.surface, kStep);
+    const KinematicState s = w.ship.surfaceState();
+    CHECK(glm::dot(pose.position - s.position, s.orientation * dvec3(0, 0, 1)) > 15);
+    for (int i = 0; i < 60; ++i) {
+        const CameraPose low = camera.update(s, w.surface, kStep, {0.0, 0.1}); // look up, swinging the camera down
+        REQUIRE(glm::length(low.position) >= w.surface.desc().radius + 1.49);
+    }
+}
+
+TEST_CASE("flight: the throttle stays set and catches at zero") {
+    Input input;
+    FlightInput::bind(input, Config{});
+    FlightInput flight;
+    input.beginFrame();
+    input.setKey(26, true); // W
+    flight.update(input, 0.5);
+    CHECK(flight.controls().throttle == doctest::Approx(0.3));
+    input.setKey(26, false);
+    flight.update(input, 1.0);
+    CHECK(flight.controls().throttle == doctest::Approx(0.3));
+    input.setKey(22, true); // S
+    flight.update(input, 1.0);
+    CHECK(flight.controls().throttle == 0.0);
+}
+
+TEST_CASE("flight: the stand-in hull faces outward and matches the feet") {
+    const Shape up = makeShipShape(false), down = makeShipShape(true);
+    CHECK(down.indices.size() > up.indices.size());
+    f64 lowest = 0;
+    for (const auto& v : down.vertices) lowest = std::min<f64>(lowest, v.position.y);
+    CHECK(lowest == doctest::Approx(-Ship::kGearHeight));
+}
