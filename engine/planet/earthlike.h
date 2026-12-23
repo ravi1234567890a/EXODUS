@@ -6,11 +6,9 @@
 //
 // The result depends only on (recipe, direction, minWavelength). Later systems that reshape the ground, such as landing
 // sites, can wrap a PlanetSurface in another one: they query this one for height, slope and biome, then blend over it.
+#include "noise/fractal.h"
 #include "planet/biome.h"
-#include "planet/earthlike_fields.h"
 #include "world/planet.h"
-
-#include <span>
 
 namespace exo::planet {
 
@@ -34,25 +32,30 @@ public:
     // All biomes rather than the strongest four, for maps and tests.
     [[nodiscard]] BiomeWeights biomes(const dvec3& direction, f64 minWavelength) const;
 
-    // Cheaper than sampleBatch when biomes and slope are not needed.
-    void elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const override;
-    // Same results as sample(), several times faster per point.
-    void sampleBatch(std::span<const dvec3> directions, f64 minWavelength, std::span<SurfaceSample> out) const override;
-
-    enum class Kernel { Best, Portable, Avx2 };
-    void selectKernel(Kernel kernel); // for tests; Best is the default
-
 private:
-    using Evaluate = void (*)(const EarthlikeFields&, const dvec3 (&)[4], f64, noise::CornerCache&, Ground4&);
-    [[nodiscard]] Ground4 evaluateOne(const dvec3& direction, f64 minWavelength) const;
-    template <typename Store>
-    void evaluateAll(std::span<const dvec3> directions, f64 minWavelength, const Store& store) const;
-    [[nodiscard]] static BiomeWeights classifyLane(const Ground4& g, int lane);
-    [[nodiscard]] static SurfaceSample toSample(const Ground4& g, int lane);
+    struct Ground {
+        noise::Jet elevation; // gradient not yet projected onto the sphere
+        noise::Jet temperature, moisture;
+        f64 mountain = 0.0, volcanic = 0.0, saltBasin = 0.0;
+    };
+    [[nodiscard]] noise::Jet continent(const dvec3& p, f64 minWavelength) const;
+    [[nodiscard]] noise::Jet dunes(const dvec3& p, f64 minWavelength) const;
+    [[nodiscard]] Ground evaluate(const dvec3& direction, f64 minWavelength) const;
+    [[nodiscard]] static BiomeWeights classifyGround(const Ground& g, const dvec3& slope);
 
+    EarthlikeRecipe m_recipe;
     PlanetDesc m_desc;
-    EarthlikeFields m_fields;
-    Evaluate m_evaluate = nullptr;
+    f64 m_shore = 0.0;          // continent value at the coastline
+    f64 m_continentScale = 1.0; // brings this planet's continent field to unit deviation
+    noise::DomainWarp m_continentWarp;
+    noise::Fractal m_continent, m_belt, m_beltGate, m_range, m_crest;
+    noise::Fractal m_roughness, m_hills;
+    noise::Fractal m_mesaProvince, m_mesa, m_canyon;
+    noise::DomainWarp m_duneWarp;
+    noise::Fractal m_duneLarge, m_duneSmall;
+    noise::Fractal m_volcanicProvince, m_volcanic;
+    noise::Fractal m_patches, m_bumps;
+    noise::Fractal m_temperature, m_moisture;
 };
 
 } // namespace exo::planet

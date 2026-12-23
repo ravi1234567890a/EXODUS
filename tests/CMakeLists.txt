@@ -2,7 +2,7 @@
 file(GLOB unit CONFIGURE_DEPENDS unit/*.cpp)
 add_executable(exodus_tests main.cpp ${unit})
 target_link_libraries(exodus_tests PRIVATE exo_ecs exo_world exo_assets exo_jobs)
-foreach(module noise planet terrain streaming)
+foreach(module noise planet terrain streaming physics flight)
     if(TARGET exo_${module})
         target_link_libraries(exodus_tests PRIVATE exo_${module})
     endif()
