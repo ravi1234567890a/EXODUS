@@ -253,6 +253,7 @@ Status Device::createLogicalDevice() {
 
     VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, chain};
     f13.synchronization2 = f13.dynamicRendering = VK_TRUE;
+    f13.shaderDemoteToHelperInvocation = VK_TRUE; // what `discard` compiles to; every 1.3 device has it
     VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &f13};
     f12.bufferDeviceAddress = f12.timelineSemaphore = f12.drawIndirectCount = f12.scalarBlockLayout = VK_TRUE;
     f12.descriptorIndexing = f12.runtimeDescriptorArray = f12.descriptorBindingPartiallyBound = VK_TRUE;
