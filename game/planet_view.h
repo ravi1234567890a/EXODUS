@@ -31,6 +31,13 @@ public:
     void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
 
     [[nodiscard]] f64 altitude() const;
+    // For gameplay: the free camera stands in for the player until the ship and walking are in.
+    [[nodiscard]] const PlanetSurface& surface() const { return *m_surface; }
+    [[nodiscard]] dvec3 position() const { return m_position; } // planet surface frame
+    [[nodiscard]] dvec3 viewDirection() const { return orientation() * dvec3(0, 0, -1); }
+    [[nodiscard]] f64 yaw() const; // radians east of north
+    [[nodiscard]] f64 pitch() const { return m_pitch; }
+    void setPose(const dvec3& position, f64 yaw, f64 pitch);
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
 

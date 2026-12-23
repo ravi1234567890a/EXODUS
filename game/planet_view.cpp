@@ -83,6 +83,19 @@ f64 PlanetView::altitude() const {
     return radius - m_surface->desc().radius - ground;
 }
 
+f64 PlanetView::yaw() const {
+    const TangentFrame here = tangentFrame(glm::normalize(m_position));
+    return std::atan2(glm::dot(m_heading, here.east), glm::dot(m_heading, here.north));
+}
+
+void PlanetView::setPose(const dvec3& position, f64 yaw, f64 pitch) {
+    if (!(glm::length(position) > 1.0)) return; // a save from before the player had a place
+    m_position = position;
+    const TangentFrame here = tangentFrame(glm::normalize(position));
+    m_heading = here.north * std::cos(yaw) + here.east * std::sin(yaw);
+    m_pitch = glm::clamp(pitch, -1.55, 1.55);
+}
+
 dquat PlanetView::orientation() const {
     const dvec3 up = glm::normalize(m_position);
     const dvec3 right = glm::normalize(glm::cross(m_heading, up));
