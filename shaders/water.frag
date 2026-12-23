@@ -14,6 +14,7 @@ layout(location = 1) in vec3 inWrapped;
 layout(location = 2) in vec3 inUp;
 layout(location = 3) in float inDepth;
 layout(location = 4) flat in uint inInstance;
+layout(location = 5) in float inWaveDepth;
 
 layout(location = 0, index = 0) out vec4 outLight;
 layout(location = 0, index = 1) out vec4 outThrough; // of what is behind
@@ -29,7 +30,7 @@ void main() {
     vec3 up = normalize(inUp);
     float footprint = max(length(fwidth(inWrapped)), 1e-3); // metres under a pixel, roughly
     WaterWavesBuffer waves = pc.view.v.waves; // a copy, free of the block's readonly
-    WaterSurfacePoint wave = waterWaves(waves, inWrapped, up, inDepth, footprint);
+    WaterSurfacePoint wave = waterWaves(waves, inWrapped, up, inWaveDepth, footprint);
     vec3 normal = normalize(wave.normal * rows);
     vec3 worldUp = normalize(up * rows);
     vec3 v = normalize(-inPosition);

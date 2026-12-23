@@ -12,8 +12,8 @@ namespace exo::shader {
 
 struct WaterGpuVertex { // terrain::WaterVertex, as it is
     vec3 position, morphOffset, parentStep;
-    float depth;
-    vec2 parentDepths;
+    float level, depth, waveDepth;
+    vec2 parentWaveDepths;
 };
 
 #ifndef __cplusplus
@@ -41,7 +41,6 @@ struct WaterView {
     float planetRadius;
     float lodScale;
     float clearance;
-    float seaLevel; // metres relative to planetRadius
     uint cells;
 };
 

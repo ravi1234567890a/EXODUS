@@ -25,7 +25,6 @@ struct WaterScene {
     dvec3 center{0.0};
     dquat orientation{1.0, 0.0, 0.0, 0.0}; // planet surface frame -> camera's frame
     terrain::MorphFrame morph;             // of the water's own selector
-    f64 seaLevel = 0.0;                    // metres relative to morph.planetRadius
     shader::WaterWaves waves{};
     struct Item {
         WaterPatchHandle patch;
