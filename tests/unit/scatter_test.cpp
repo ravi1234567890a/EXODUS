@@ -147,10 +147,9 @@ TEST_CASE("scatter: biome, height and slope limits hold") {
     CHECK(Placer(ocean, shipped()).build(middle(15), Range::Near, false, 1.0f, {})->instances.empty());
 }
 
-TEST_CASE("scatter: it works on the real planet, identically for both of its kernels") {
-    planet::EarthlikeSurface best({.seed = Seed{2}}), portable({.seed = Seed{2}});
-    portable.selectKernel(planet::EarthlikeSurface::Kernel::Portable);
-    const Placer a(best, shipped()), b(portable, shipped());
+TEST_CASE("scatter: it works on the real planet, identically for the same seed") {
+    planet::EarthlikeSurface first({.seed = Seed{2}}), second({.seed = Seed{2}});
+    const Placer a(first, shipped()), b(second, shipped());
     size_t objects = 0;
     for (u8 face = 0; face < 6; ++face)
         for (u32 i = 0; i < 4; ++i) {

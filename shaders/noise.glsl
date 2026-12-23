@@ -34,11 +34,7 @@ vec3 noiseGradient(uvec2 h) {
     vec2 p = vec2(ivec2(h)) * (1.0 / 2147483648.0);
     float z = (1.0 - abs(p.x)) - abs(p.y);
     if (z < 0.0) p = mix(vec2(1.0), vec2(-1.0), lessThan(p, vec2(0.0))) * (1.0 - abs(p.yx));
-    // Inverse length as on the CPU: a fitted parabola and one Newton step.
-    vec3 g = vec3(p, z);
-    float q = dot(g, g);
-    float y = 2.479154 + q * (-2.724523 + q * 1.257685);
-    return g * (y * (1.5 - (0.5 * q) * (y * y)));
+    return normalize(vec3(p, z));
 }
 
 vec4 noiseCorner(vec3 d, ivec3 cell, uvec4 seed) {
