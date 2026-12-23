@@ -1,0 +1,56 @@
+# Whole-program tests: pictures against references, and window behaviour. See TESTING.md.
+add_library(exodus_image_compare STATIC image_compare.cpp image_compare.h)
+target_link_libraries(exodus_image_compare PUBLIC exo_platform PRIVATE SDL3::SDL3-static)
+add_executable(exodus_compare_images compare_images.cpp)
+target_link_libraries(exodus_compare_images PRIVATE exodus_image_compare)
+add_executable(exodus_integration_tests ../main.cpp image_compare_test.cpp)
+target_link_libraries(exodus_integration_tests PRIVATE exodus_image_compare)
+add_test(NAME image_compare COMMAND exodus_integration_tests)
+
+if(TARGET exo_planet AND TARGET exo_terrain AND TARGET exo_streaming)
+    add_executable(exodus_world_tests ../main.cpp planet_streaming_test.cpp)
+    target_link_libraries(exodus_world_tests PRIVATE exo_planet exo_terrain exo_streaming)
+    add_test(NAME planet_streaming COMMAND exodus_world_tests)
+    set_tests_properties(planet_streaming PROPERTIES TIMEOUT 300)
+endif()
+
+if(NOT EXODUS_GPU_TESTS)
+    return()
+endif()
+
+# The references were rendered on Mesa's software driver. Other drivers differ slightly along edges.
+add_test(NAME render_reference COMMAND exodus_compare_images
+         ${CMAKE_CURRENT_SOURCE_DIR}/references/smoke.png ${CMAKE_BINARY_DIR}/captures/smoke.png
+         ${CMAKE_BINARY_DIR}/captures/smoke-difference.png)
+set_tests_properties(render_reference PROPERTIES FIXTURES_REQUIRED smoke_picture)
+
+# In a directory of its own: the test damages the shaders next to it.
+add_executable(exodus_window_tests window_scenarios.cpp)
+target_link_libraries(exodus_window_tests PRIVATE exo_app exodus_image_compare SDL3::SDL3-static)
+set_target_properties(exodus_window_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/window_tests)
+set(flat ${CMAKE_CURRENT_BINARY_DIR}/flat_color.comp.spv)
+add_custom_command(OUTPUT ${flat}
+    COMMAND ${EXODUS_GLSLANG_COMMAND} -V --target-env vulkan1.3 -I${CMAKE_SOURCE_DIR}/shaders -o ${flat}
+            ${CMAKE_CURRENT_SOURCE_DIR}/shaders/flat_color.comp
+    DEPENDS shaders/flat_color.comp ${CMAKE_SOURCE_DIR}/shaders/shared/scene.h ${CMAKE_SOURCE_DIR}/shaders/common.glsl
+    VERBATIM)
+target_sources(exodus_window_tests PRIVATE ${flat})
+add_dependencies(exodus_window_tests shaders)
+
+set(arguments ${EXODUS_SHADER_OUT} ${flat} ${CMAKE_BINARY_DIR}/captures/window)
+find_program(OPENBOX openbox)
+if(WIN32)
+    add_test(NAME window_scenarios COMMAND exodus_window_tests ${arguments})
+elseif(XVFB_RUN AND OPENBOX)
+    add_test(NAME window_scenarios COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/run_with_window_manager.sh
+             $<TARGET_FILE:exodus_window_tests> ${arguments})
+elseif(XVFB_RUN)
+    add_test(NAME window_scenarios COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x800x24"
+             $<TARGET_FILE:exodus_window_tests> ${arguments} --no-window-manager)
+endif()
+if(TEST window_scenarios)
+    set_tests_properties(window_scenarios PROPERTIES TIMEOUT 180)
+    if(EXODUS_SANITIZER)
+        set_tests_properties(window_scenarios PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    endif()
+endif()
