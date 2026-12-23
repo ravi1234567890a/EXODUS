@@ -38,6 +38,11 @@ if(NOT MSVC)
         endif()
     endforeach()
 endif()
+# Visual Studio has no way to switch AVX2 on for part of a file, and without the switch it mixes old-style SSE
+# instructions into the AVX2 kernel. The processor then stalls between the two: terrain patches took five times as long.
+if(MSVC AND TARGET exo_planet)
+    set_source_files_properties(planet/earthlike_avx2.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX2)
+endif()
 # Terrain's water shares its wave description with the shaders.
 target_include_directories(exo_terrain PUBLIC ${CMAKE_SOURCE_DIR}/shaders)
 

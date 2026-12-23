@@ -48,19 +48,9 @@ jobs:
           /tmp/venv/bin/pip install -r tools/assets/requirements.txt
           /tmp/venv/bin/python -m unittest discover -s tools/assets -v
 
-  msvc-speed: # temporary: which MSVC settings make terrain slow
+  msvc-speed: # temporary: is forced inlining in the AVX2 kernel worth it
     runs-on: windows-2022
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: base, flags: "" }
-          - { name: portable, flags: "/DEXO_T_PORTABLE" }
-          - { name: force, flags: "/DEXO_T_FORCE" }
-          - { name: ob3, flags: "/Ob3" }
-          - { name: arch-avx2, flags: "/arch:AVX2" }
-          - { name: force-arch, flags: "/DEXO_T_FORCE /arch:AVX2" }
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
@@ -72,7 +62,7 @@ jobs:
       - run: cmake --preset windows
       - run: cmake --build --preset windows-release --parallel --target exodus_world_benchmark
         env:
-          _CL_: ${{ matrix.flags }}
+          _CL_: /DEXO_T_FORCE
       - run: build/windows/bin/Release/exodus_world_benchmark.exe
 
   windows:

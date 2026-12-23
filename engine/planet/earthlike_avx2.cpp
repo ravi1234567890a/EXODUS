@@ -1,6 +1,9 @@
-// The kernel for CPUs with AVX2, chosen at run time. Only the code between the pragmas may use AVX2 instructions. The
-// file must not be compiled with -mavx2 or /arch:AVX2: the linker could then keep its copies of ordinary inline
+// The kernel for CPUs with AVX2, chosen at run time. With GCC and Clang only the code between the pragmas may use AVX2
+// instructions; the file must not be compiled with -mavx2, or the linker could keep its copies of ordinary inline
 // functions for the whole program, which would no longer start on an older CPU.
+//
+// Visual Studio compiles the whole file with /arch:AVX2 (engine/CMakeLists.txt), because without it the kernel is
+// several times slower. That takes the risk above: a Windows build is only sure to run on a CPU with AVX2.
 #include "noise/simplex.h"
 #include "planet/earthlike_fields.h"
 
@@ -46,9 +49,7 @@ void evaluateAvx2(const EarthlikeFields& f, const dvec3 (&directions)[4], f64 mi
 namespace exo::planet {
 
 bool cpuHasAvx2() {
-#ifdef EXO_T_PORTABLE
-    return false;
-#elif defined(_MSC_VER) && !defined(__clang__)
+#if defined(_MSC_VER) && !defined(__clang__)
     static const bool has = [] {
         int info[4];
         __cpuid(info, 0);

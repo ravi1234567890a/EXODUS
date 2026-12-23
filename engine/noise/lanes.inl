@@ -20,7 +20,7 @@ using noise::CornerCache;
 #else
 #define EXO_LANE_INLINE inline
 #endif
-#ifdef EXO_T_FORCE
+#if defined(EXO_T_FORCE) && EXO_LANES_AVX2
 #define EXO_LANE_MATH __forceinline
 #else
 #define EXO_LANE_MATH inline
