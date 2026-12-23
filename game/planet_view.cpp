@@ -53,6 +53,10 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     if (Status s = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes); !s)
         return Error{s.error()};
 
+    auto creatures = CreatureView::create(renderer, *view->m_surface, assetDirectory);
+    if (!creatures) return Error{creatures.error()};
+    view->m_creatures = std::move(*creatures);
+
     view->m_executor = std::make_unique<streaming::JobSystemExecutor>(jobs);
     view->m_scheduler = std::make_unique<streaming::Scheduler>(
         *view->m_executor,
@@ -126,6 +130,10 @@ void PlanetView::update(const Input& input, f64 delta) {
     // Keep the heading level as the ground curves away underneath.
     const dvec3 newUp = glm::normalize(m_position);
     m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
+
+    // The free camera counts as a person on foot near the ground, and as something louder above it.
+    const bool low = altitude() < 4.0;
+    m_creatures->update(delta, {m_position, low ? 1.0 : 2.0, low}, {m_sun, false});
 }
 
 void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
@@ -145,6 +153,7 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     for (const terrain::DrawnPatch& d : lod.drawn)
         scene.terrain.items.push_back({unpack(m_terrain->uploaded(d.id)), d});
     m_drawn = static_cast<u32>(lod.drawn.size());
+    m_creatures->render(scene, m_position);
 }
 
 std::optional<u64> PlanetView::upload(const TerrainPatch& patch) {

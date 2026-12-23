@@ -1,5 +1,6 @@
 #pragma once
 // The planet in the game: its surface, the streamed terrain and a free camera that flies from orbit to the ground.
+#include "creature_view.h"
 #include "jobs/jobs.h"
 #include "landscape/planet_terrain.h"
 #include "planet/earthlike.h"
@@ -40,6 +41,7 @@ public:
     void setPose(const dvec3& position, f64 yaw, f64 pitch);
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
+    [[nodiscard]] CreatureView& creatures() { return *m_creatures; }
 
     std::optional<u64> upload(const TerrainPatch& patch) override;
     void remove(u64 handle) override;
@@ -58,6 +60,7 @@ private:
     std::unique_ptr<streaming::JobSystemExecutor> m_executor;
     std::unique_ptr<streaming::Scheduler> m_scheduler;
     std::unique_ptr<landscape::PlanetTerrain> m_terrain;
+    std::unique_ptr<CreatureView> m_creatures;
 
     dvec3 m_position{0.0};     // planet surface frame
     dvec3 m_heading{0, 0, -1}; // level with the ground
