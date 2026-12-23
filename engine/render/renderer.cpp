@@ -26,6 +26,7 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     std::unique_ptr<Renderer> r(new Renderer(device));
     r->m_meshes = std::make_unique<MeshPool>(device, kMaxVertices, kMaxIndices, kMaxMeshes);
     r->m_terrain = std::make_unique<TerrainRenderer>(device);
+    r->m_water = std::make_unique<WaterRenderer>(device);
     r->m_textures = std::make_unique<TextureStreamer>(device, jobs);
     if (device.caps().deviceLocalBytes > 0) // leave room for render targets and geometry on small cards
         r->m_textures->setBudget(std::min<u64>(u64{2048} << 20, device.caps().deviceLocalBytes / 4));
@@ -70,6 +71,13 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     terrain.name = "terrain wireframe";
     terrain.wireframe = true;
     r->m_terrainWire = take(device.createGraphicsPipeline(terrain));
+    gpu::GraphicsPipelineDesc water = mesh;
+    water.name = "water";
+    water.vertexShader = "water.vert";
+    water.fragmentShader = "water.frag";
+    water.wireframe = false;
+    water.blend = gpu::Blend::DualSource;
+    r->m_waterPipeline = take(device.createGraphicsPipeline(water));
 
     gpu::GraphicsPipelineDesc shadow;
     shadow.name = "mesh shadow";
@@ -263,6 +271,13 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     f.shadowAtlas = gpu::kNoTexture;
     computeCascades(scene.camera, aspect, f.sunDirection, shadowDistance, cascadeTexels, f.cascades);
 
+    const WaterRenderer::Prepared water = m_water->prepare(scene.water, scene.camera.position, f.viewProjection);
+    m_stats.waterPatches = water.count;
+    if (water.count > 0 && terrain.count == 0) { // the sea alone still has a horizon
+        f.planetCenter = vec3(scene.water.center - scene.camera.position);
+        f.planetRadius = static_cast<f32>(scene.water.morph.lodRadius);
+    }
+
     // --- atmosphere ---
     const AtmosphereDesc& desc = scene.atmosphere;
     f64 groundRadius = desc.groundRadius;
@@ -270,6 +285,9 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     if (groundRadius <= 0.0 && terrain.count > 0) {
         groundRadius = scene.terrain.morph.planetRadius;
         airCenter = scene.terrain.center;
+    } else if (groundRadius <= 0.0 && water.count > 0) {
+        groundRadius = scene.water.morph.planetRadius;
+        airCenter = scene.water.center;
     }
     const bool air = desc.enabled && groundRadius > 0.0;
     bool makeTables = false;
@@ -452,6 +470,23 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
             p.use(countOut, Access::TransferWrite);
         },
         [=](PassContext& c) { c.cmd.copy(c.buffer(drawCounts), c.buffer(countOut), 0, 0, kCounters * sizeof(u32)); });
+
+    // The sea goes over the land and its bed, and under the air.
+    if (water.count > 0)
+        m_graph.addPass(
+            "water", PassKind::Graphics,
+            [&](PassBuilder& p) {
+                p.color(hdr, LoadOp::Load);
+                p.depth(depth, LoadOp::Load);
+                if (shadows) p.use(shadowAtlas, Access::SampledGraphics);
+                if (air)
+                    for (const TextureRef t : tables) p.use(t, Access::SampledGraphics);
+            },
+            [=, this](PassContext& c) {
+                c.cmd.bind(m_waterPipeline);
+                c.cmd.push(shader::WaterPush{frameAddress, water.view});
+                m_water->draw(c.cmd, water);
+            });
 
     // The air goes over the finished surfaces; what follows draws over the result.
     TextureRef lit = hdr;
