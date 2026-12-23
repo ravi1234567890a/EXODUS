@@ -29,7 +29,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
          std::initializer_list<std::pair<const char*, const char*>>{{"foot.scan", "key:F, mouse:1, pad:2"},
                                                                     {"foot.collect", "key:R, pad:0"},
                                                                     {"foot.repair", "key:T, pad:3"},
-                                                                    {"foot.use", "key:V, pad:1"},
+                                                                    {"foot.use", "key:V, pad:10"},
                                                                     {"foot.save", "key:F6"},
                                                                     {"foot.load", "key:F9"}})
         defaults.set(std::string("bindings.") + action, keys);
