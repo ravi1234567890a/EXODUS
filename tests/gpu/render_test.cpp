@@ -330,6 +330,7 @@ TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air f
     RenderFixture f;
     constexpr f64 kRadius = 6.36e6;
     f.scene.atmosphere.groundRadius = kRadius;
+    f.scene.clouds.enabled = false; // the sky alone
     f.scene.atmosphere.center = {0.0, -kRadius, 0.0};
     const auto pixel = [&](const Picture& p, u32 x, u32 y) { return p.srgb(x, y); };
     const u32 middleX = kSize.x / 2, middleY = kSize.y / 2;
@@ -605,4 +606,57 @@ TEST_CASE("anti-aliasing: a still picture comes close to a supersampled one") {
         }
     MESSAGE("error against supersampled: anti-aliased ", smoothError, ", without ", hardError);
     CHECK(smoothError < 0.6 * hardError);
+}
+
+TEST_CASE("clouds: white against the sky, seen from below and from space, hidden by what is nearer, and can be off") {
+    RenderFixture f;
+    constexpr f64 kRadius = 1.5e6;
+    f.scene.atmosphere.groundRadius = kRadius;
+    f.scene.atmosphere.center = {0.0, -kRadius, 0.0};
+    f.scene.clouds.coverage = 1.0f; // overcast, so that it does not matter where one looks
+    f.scene.camera.position = {0.0, 100.0, 0.0};
+    f.scene.camera.orientation = glm::angleAxis(1.2, dvec3(1.0, 0.0, 0.0)); // up
+    f.scene.sunDirection = glm::normalize(vec3(0.3f, 0.8f, 0.5f));
+    const uvec2 size{64, 64};
+    const auto colour = [&](const Picture& p) {
+        vec3 sum(0.0f);
+        for (u32 y = 16; y < 48; ++y)
+            for (u32 x = 16; x < 48; ++x) sum += p.linear(x, y);
+        return sum / (32.0f * 32.0f);
+    };
+
+    f.renderer->settings.clouds = false;
+    const vec3 clear = colour(f.render(size));
+    f.renderer->settings.clouds = true;
+    const vec3 cloudy = colour(f.render(size, 16));
+    CHECK(clear.z > 2.0f * clear.x);           // blue sky
+    CHECK(cloudy.z < 1.4f * cloudy.x);         // grey to white cloud
+    CHECK(cloudy.x > 2.0f * clear.x);
+
+    // From 400 km up, looking down on black ground: only air and cloud.
+    f.scene.camera.position = {0.0, 4.0e5, 0.0};
+    f.scene.camera.orientation = glm::angleAxis(-glm::half_pi<f64>(), dvec3(1.0, 0.0, 0.0));
+    const vec3 above = colour(f.render(size, 4));
+    f.renderer->settings.clouds = false;
+    const vec3 below = colour(f.render(size));
+    CHECK(above.x > below.x + 0.2f);
+
+    // A wall below the clouds hides them.
+    f.scene.camera.position = {0.0, 100.0, 0.0};
+    f.scene.camera.orientation = dquat(1.0, 0.0, 0.0, 0.0);
+    MaterialDef def;
+    def.baseColor = vec3(0.5f);
+    render::MeshInstance wall;
+    f.frame([&] {
+        auto box = f.renderer->meshes().add(render::makeBox(vec3(20.0f, 20.0f, 0.5f)));
+        REQUIRE(box.ok());
+        wall.mesh = *box;
+        wall.material = f.renderer->addMaterial(def);
+    });
+    wall.position = dvec3(0.0, 100.0, -10.0);
+    f.scene.instances = {wall};
+    const vec3 wallClear = colour(f.render(size));
+    f.renderer->settings.clouds = true;
+    const vec3 wallCloudy = colour(f.render(size, 4));
+    CHECK(std::abs(wallCloudy.x - wallClear.x) < 0.02f);
 }

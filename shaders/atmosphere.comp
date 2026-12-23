@@ -10,6 +10,35 @@ layout(push_constant, scalar) uniform Push { AtmospherePush pc; };
 
 const float kBrightest = 64000.0; // the picture holds 16-bit floats
 
+// The half-size cloud picture at a full-size pixel. Its texel (x, y) was made for the full pixel (2x, 2y); of the four
+// around, those whose surface lies about as far away as this pixel's count, so that clouds behind a ridge do not leak
+// onto it.
+vec4 cloudsAt(FrameData frame, ivec2 pixel, float surface) {
+    ivec2 last = (ivec2(frame.renderSize) + 1) / 2 - 1;
+    ivec2 first = pixel / 2;
+    vec2 f = vec2(pixel - first * 2) * 0.5;
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 offset = ivec2(i & 1, i >> 1);
+        ivec2 texel = min(first + offset, last);
+        vec2 share = mix(1.0 - f, f, vec2(offset));
+        float depth = texelFetch(sampler2D(gTextures[pc.depth], gSamplers[SAMPLER_NEAREST_CLAMP]),
+                                 min(texel * 2, ivec2(frame.renderSize) - 1), 0).r;
+        float there = 1e30;
+        if (depth > 0.0) {
+            vec2 ndc = (vec2(texel * 2) + 0.5) / frame.renderSize * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+            vec4 p = frame.inverseViewProjection * vec4(ndc, depth, 1.0);
+            there = length(p.xyz / p.w);
+        }
+        float unlike = abs(there - surface) / min(there, surface);
+        float weight = (share.x * share.y + 1e-3) / (1e-3 + min(unlike, 1e3));
+        sum += weight * texelFetch(sampler2D(gTextures[pc.clouds], gSamplers[SAMPLER_NEAREST_CLAMP]), texel, 0);
+        total += weight;
+    }
+    return sum / total;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     FrameData frame = pc.frame.v;
@@ -53,6 +82,10 @@ void main() {
             float solidAngle = PI * frame.sunAngularRadius * frame.sunAngularRadius;
             light += frame.sunIlluminance / (solidAngle * 0.8) * limb * air.transmittance;
         }
+    }
+    if (pc.clouds != NO_TEXTURE) {
+        vec4 cloud = cloudsAt(frame, pixel, depth > 0.0 ? surface : 1e30);
+        light = light * cloud.a + cloud.rgb;
     }
     imageStore(gImages[pc.result], pixel, vec4(min(light, vec3(kBrightest)), 1.0));
 }
