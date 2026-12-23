@@ -48,23 +48,6 @@ jobs:
           /tmp/venv/bin/pip install -r tools/assets/requirements.txt
           /tmp/venv/bin/python -m unittest discover -s tools/assets -v
 
-  msvc-speed: # temporary: is forced inlining in the AVX2 kernel worth it
-    runs-on: windows-2022
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - shell: pwsh
-        run: |
-          choco install vulkan-sdk -y --no-progress
-          $sdk = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
-          "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
-          "$sdk\Bin" >> $env:GITHUB_PATH
-      - run: cmake --preset windows
-      - run: cmake --build --preset windows-release --parallel --target exodus_world_benchmark
-        env:
-          _CL_: /DEXO_T_FORCE
-      - run: build/windows/bin/Release/exodus_world_benchmark.exe
-
   windows:
     runs-on: windows-2022
     timeout-minutes: 45
