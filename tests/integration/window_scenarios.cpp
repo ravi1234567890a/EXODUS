@@ -120,6 +120,9 @@ private:
 
     Status onStart() override {
         m_frame = frames.create({});
+        // Pictures are compared with ones taken at other times. Anti-aliasing shifts every frame a little differently, so
+        // edges would differ; it has its own test among the GPU tests.
+        renderer->settings.antiAliasing = false;
         auto mesh = renderer->meshes().add(render::makeSphere(1.0f, 64, 128));
         if (!mesh) return Error{mesh.error()};
         m_mesh = *mesh;

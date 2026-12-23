@@ -119,6 +119,10 @@ struct FrameData {
     ShadowCascade cascades[SHADOW_CASCADES];
     Atmosphere atmosphere;
     uint transmittanceLut, multiScatteringLut, skyLightLut; // sampled
+    // For anti-aliasing. `viewProjection` above is shifted by a fraction of a pixel that changes every frame.
+    mat4 previousViewProjection; // of the last frame, not shifted
+    vec3 cameraMoved;            // metres since the last frame
+    vec2 jitter;                 // the shift, in texture coordinates
 };
 
 #ifdef __cplusplus
@@ -177,6 +181,14 @@ struct AtmospherePush {
     uint scene;  // sampled: the lit surfaces
     uint depth;  // sampled
     uint result; // storage
+};
+
+struct AntiAliasPush {
+    EXO_ADDRESS(FrameData) frame;
+    uint scene;        // sampled: this frame
+    uint depth;        // sampled
+    uint history;      // sampled: the last result; NO_TEXTURE when there is none
+    uint result;       // storage
 };
 
 struct LinePush {
