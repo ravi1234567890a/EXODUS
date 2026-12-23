@@ -104,7 +104,8 @@ void ShipMode::stepWalker(f64 step) {
 }
 
 void ShipMode::replaceWreck() {
-    const dvec3 where = m_ship.surfaceState().position;
+    // Someone on foot stays where they are; otherwise the new ship is parked near the wreck.
+    const dvec3 where = m_onFoot ? m_walker.feet() : m_ship.surfaceState().position;
     restore({}, where, m_onFoot);
     m_wrecked = 0.0;
 }
