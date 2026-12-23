@@ -115,8 +115,9 @@ public:
     [[nodiscard]] TextureStreamer& textures() { return *m_textures; }
     MaterialHandle addMaterial(const MaterialDef& def, const MaterialTextures& textures = {});
     // Loads the textures that `def` names, at the detail the view needs. Until they arrive, and if a file is missing,
-    // the surface is plain: `def.baseColor`, darkened to a middle grey because it was meant to multiply a photograph.
-    MaterialHandle addStreamedMaterial(const MaterialDef& def);
+    // the surface is plain: `fallbackColor` (linear) if given, else `def.baseColor` darkened to a middle grey because it
+    // was meant to multiply a photograph.
+    MaterialHandle addStreamedMaterial(const MaterialDef& def, const std::optional<vec3>& fallbackColor = {});
     void updateMaterial(MaterialHandle h, const MaterialDef& def, const MaterialTextures& textures = {});
     void removeMaterial(MaterialHandle h);
 
@@ -155,6 +156,7 @@ private:
         StreamedTextureId streamed[4]; // base colour, normal, orm, height
         f32 nearest = 0.0f;            // metres to the closest use this frame
         bool dirty = true;             // the GPU copy is out of date; written once per frame, in render()
+        std::optional<vec3> fallbackColor = {};
     };
     void uploadMaterials();
     void streamTextures(const RenderScene& scene, const TerrainRenderer::Prepared& terrain, f32 pixelsPerRadian);
@@ -177,6 +179,7 @@ private:
     FrameBuffer m_frameData, m_instances, m_lines;
     gpu::BufferHandle m_countReadback[gpu::kFramesInFlight];
     gpu::PipelineHandle m_cull, m_mesh, m_meshWire, m_meshShadow, m_line, m_tonemap;
+    gpu::PipelineHandle m_foliage, m_foliageShadow; // cut-out and two-sided meshes
     gpu::PipelineHandle m_transmittance, m_multiScattering, m_skyLight, m_atmosphere;
     gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
     shader::Atmosphere m_air{};        // what the tables were made for

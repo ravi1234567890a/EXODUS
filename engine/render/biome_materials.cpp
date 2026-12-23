@@ -14,7 +14,8 @@ Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config
         const std::string name = key.substr(dot == std::string::npos ? 0 : dot + 1);
         if (std::find(biomeNames.begin(), biomeNames.end(), section) == biomeNames.end())
             return Error{"no biome is called '" + section + "'"};
-        if (name != "flat" && name != "steep" && name != "slope") return Error{"unknown key '" + key + "'"};
+        if (name != "flat" && name != "steep" && name != "slope" && name != "color" && name != "steep_color")
+            return Error{"unknown key '" + key + "'"};
     }
     std::vector<BiomeMaterialNames> out;
     for (const std::string& biome : biomeNames) {
@@ -31,6 +32,22 @@ Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config
         if (first.ec != std::errc{} || last.ec != std::errc{} || last.ptr != end ||
             !(0 <= m.slopeStart && m.slopeStart < m.slopeEnd && m.slopeEnd <= 1))
             return Error{"biome '" + biome + "' needs slope = start end, with 0 <= start < end <= 1"};
+        for (const auto& [key, color] : {std::pair{".color", &m.flatColor}, {".steep_color", &m.steepColor}}) {
+            const std::string text = config.getString(biome + key);
+            if (text.empty()) continue;
+            vec3 c{0.0f};
+            const char* at = text.data();
+            const char* stop = at + text.size();
+            for (int i = 0; i < 3; ++i) {
+                while (at != stop && *at == ' ') ++at;
+                const auto read = std::from_chars(at, stop, c[i]);
+                if (read.ec != std::errc{} || !(c[i] >= 0.0f && c[i] <= 1.0f))
+                    return Error{"biome '" + biome + "' needs colours as three numbers from 0 to 1"};
+                at = read.ptr;
+            }
+            if (at != stop) return Error{"biome '" + biome + "' needs colours as three numbers from 0 to 1"};
+            *color = c;
+        }
         out.push_back(std::move(m));
     }
     return out;
@@ -56,11 +73,18 @@ Status loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory,
             definitions.emplace(name, *definition);
         }
     renderer.textures().setRoot(assetDirectory);
+    // Biomes may share a material but not a fallback colour, so there is one handle per pair.
     std::map<std::string, MaterialHandle> handles;
-    for (const auto& [name, definition] : definitions) handles.emplace(name, renderer.addStreamedMaterial(definition));
+    const auto handle = [&](const std::string& name, const std::optional<vec3>& color) {
+        std::string key = name;
+        if (color) key += " " + std::to_string(color->x) + " " + std::to_string(color->y) + " " + std::to_string(color->z);
+        auto [it, added] = handles.try_emplace(key);
+        if (added) it->second = renderer.addStreamedMaterial(definitions.at(name), color);
+        return it->second;
+    };
     std::vector<BiomeMaterials> table;
     for (const BiomeMaterialNames& n : *names)
-        table.push_back({handles.at(n.flat), handles.at(n.steep), n.slopeStart, n.slopeEnd});
+        table.push_back({handle(n.flat, n.flatColor), handle(n.steep, n.steepColor), n.slopeStart, n.slopeEnd});
     renderer.terrain().setBiomes(table);
     return Ok{};
 }

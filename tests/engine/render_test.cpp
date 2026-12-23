@@ -169,4 +169,10 @@ TEST_CASE("biome materials: the table must match the biomes exactly") {
     CHECK_FALSE(parse(beach + salt + "[moon]\nflat = dust\n").ok());
     CHECK_FALSE(parse(beach + "[salt flat]\nflat = mud\nsteep = rock\nslope = 0.3 0.2\n").ok());
     CHECK_FALSE(parse(beach + salt + "tint = 1\n").ok());
+    CHECK_FALSE((*good)[0].flatColor.has_value());
+    auto coloured = parse(beach + salt + "color = 0.5 0.25 1\n"); // belongs to the last section
+    REQUIRE_MESSAGE(coloured.ok(), coloured.error());
+    CHECK((*coloured)[1].flatColor == vec3(0.5f, 0.25f, 1.0f));
+    CHECK_FALSE(parse(beach + salt + "color = 0.5 0.25\n").ok());
+    CHECK_FALSE(parse(beach + salt + "steep_color = 2 0 0\n").ok());
 }
