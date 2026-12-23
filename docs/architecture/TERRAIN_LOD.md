@@ -50,7 +50,12 @@ against a finer one. A patch that arrives late starts fully blended and fades in
 
 A parent stays on screen until all four children are ready, so there is never a hole.
 
-Each patch also has a skirt, 2% of a cell deep. It only covers rounding of single-precision vertices on the GPU.
+Each patch also has a skirt that reaches 2% of a cell down and 2% outward, under its neighbour. The GPU keeps 16 bits
+per axis over a patch, so two patches round a shared vertex differently; the skirt covers the sliver between them,
+which a skirt hanging straight down cannot do when seen from above.
+
+While detail is on its way, a coarse mesh can lie above the true ground. A camera or ship near the ground must stay
+above `PlanetTerrain::drawnElevation`, or the player looks out from under the terrain.
 
 ## For the renderer
 

@@ -90,7 +90,25 @@ const terrain::LodFrame& PlanetTerrain::update(const terrain::LodView& view, f64
         m_requests.push_back(
             {.id = r.id.key(), .priority = r.priority, .bytes = m_patchBytes, .group = r.group, .inUse = r.inUse});
     m_scheduler.setWanted(m_layer, std::span<const streaming::Request>(m_requests));
+    m_frame = &frame;
     return frame;
+}
+
+std::optional<f64> PlanetTerrain::drawnElevation(const dvec3& direction) const {
+    if (!m_frame) return std::nullopt;
+    const FacePoint at = directionToFace(direction);
+    for (const terrain::DrawnPatch& d : m_frame->drawn) {
+        const f64 patches = static_cast<f64>(u64{1} << d.id.level);
+        if (d.id.face != at.face || std::min(static_cast<u64>(at.s * patches), (u64{1} << d.id.level) - 1) != d.id.x ||
+            std::min(static_cast<u64>(at.t * patches), (u64{1} << d.id.level) - 1) != d.id.y)
+            continue;
+        const f64 own = terrain::meshElevation(*m_surface, m_cells, d.id, direction);
+        // A patch that has just arrived is still drawn on its parent's surface.
+        const f64 blend = d.interior.lo;
+        if (blend <= 0 || d.id.level == 0) return own;
+        return own + (terrain::meshElevation(*m_surface, m_cells, d.id.parent(), direction) - own) * blend;
+    }
+    return std::nullopt;
 }
 
 std::shared_ptr<const TerrainPatch> PlanetTerrain::patch(const PatchId& id) const {

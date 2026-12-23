@@ -43,8 +43,8 @@ public:
     // Withdraws every request. The patches go when the scheduler next needs the memory, or with it.
     ~PlanetTerrain() override;
 
-    // Uploads what has arrived, chooses patches and tells the scheduler. The result is valid until the next call. It is empty until
-    // the six coarsest patches have been built.
+    // Uploads what has arrived, chooses patches and tells the scheduler. The result is valid until the next call. It is
+    // empty until the six coarsest patches have been built.
     const terrain::LodFrame& update(const terrain::LodView& view, f64 dt);
 
     // Never null for a patch of the last LodFrame::drawn. Without vertices if there is a sink.
@@ -52,6 +52,10 @@ public:
     // The sink's handle, for a patch of the last LodFrame::drawn.
     [[nodiscard]] u64 uploaded(const PatchId& id) const;
     [[nodiscard]] std::optional<Elevations> find(const PatchId& id) const override;
+
+    // Height of the drawn ground at `direction`, metres relative to the radius, as of the last update; far above or
+    // below the true ground while detail is still on its way. Empty before anything is drawn.
+    [[nodiscard]] std::optional<f64> drawnElevation(const dvec3& direction) const;
 
     [[nodiscard]] const PlanetSurface& surface() const { return *m_surface; }
     [[nodiscard]] const terrain::LodSelector& lod() const { return m_lod; }
@@ -73,6 +77,7 @@ private:
     u32 m_cells;
     size_t m_patchBytes;
     std::vector<streaming::Request> m_requests;
+    const terrain::LodFrame* m_frame = nullptr; // of the last update; owned by m_lod
 };
 
 } // namespace exo::landscape

@@ -10,7 +10,7 @@ namespace exo::terrain {
 namespace {
 
 constexpr f64 kHalfPi = 1.5707963267948966; // a cube face spans a quarter turn
-constexpr f64 kSkirtDepth = 0.02;           // of the vertex spacing
+constexpr f64 kSkirtSize = 0.02;            // of the vertex spacing, both down and outward
 
 struct Point {
     dvec3 position, normal;
@@ -113,6 +113,26 @@ std::vector<f64> estimateLevelErrors(const PlanetSurface& surface, const MeshSet
     return errors;
 }
 
+f64 meshElevation(const PlanetSurface& surface, u32 cells, const PatchId& id, const dvec3& direction) {
+    const PlanetDesc& planet = surface.desc();
+    const FacePoint at = directionToFace(direction);
+    const f64 patches = static_cast<f64>(u64{1} << id.level);
+    const f64 u = std::clamp(at.s * patches - id.x, 0.0, 1.0) * cells;
+    const f64 v = std::clamp(at.t * patches - id.y, 0.0, 1.0) * cells;
+    const u32 i = std::min(static_cast<u32>(u), cells - 1), j = std::min(static_cast<u32>(v), cells - 1);
+    // The cell's two triangles share the diagonal from (0, 0) to (1, 1).
+    const bool below = u - i >= v - j;
+    const dvec3 directions[3] = {patchDirection(id, i, j, cells), patchDirection(id, i + 1, j + 1, cells),
+                                 patchDirection(id, i + (below ? 1 : 0), j + (below ? 0 : 1), cells)};
+    f64 elevations[3];
+    surface.elevations(directions, levelWavelength(planet, cells, id.level), elevations);
+    dvec3 corner[3];
+    for (int k = 0; k < 3; ++k) corner[k] = directions[k] * (planet.radius + elevations[k]);
+    // Where the ray from the planet centre meets the triangle's plane.
+    const dvec3 normal = glm::cross(corner[1] - corner[0], corner[2] - corner[0]);
+    return glm::dot(normal, corner[0]) / glm::dot(normal, direction) - planet.radius;
+}
+
 PatchMesher::PatchMesher(const PlanetSurface& surface, const MeshSettings& settings, std::vector<f64> levelErrors)
     : m_surface(surface), m_settings(settings), m_errors(std::move(levelErrors)) {
     EXO_ASSERT(settings.cells >= 4 && settings.cells % 2 == 0);
@@ -172,12 +192,19 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
             patch->maxElevation = std::max(patch->maxElevation, v.elevation);
         }
 
-    const f64 skirt = kSkirtDepth * vertexSpacing(planet, n, id.level);
+    const f64 skirt = kSkirtSize * vertexSpacing(planet, n, id.level);
     for (u32 k = gridVertexCount(n); k < patchVertexCount(n); ++k) {
         const uvec2 p = gridPoint(k, n);
         TerrainVertex& v = patch->vertices[k];
         v = patch->vertices[p.y * side + p.x];
-        v.position -= vec3(glm::normalize(own[p.y * side + p.x].position) * skirt);
+        // Outward as well as down, so that it also covers a gap seen from straight above, under the neighbour.
+        const u32 inward = std::clamp(p.y, 1u, n - 1) * side + std::clamp(p.x, 1u, n - 1);
+        const dvec3 top = own[p.y * side + p.x].position, up = glm::normalize(top);
+        dvec3 out = top - own[inward].position;
+        if (p.x > 0 && p.x < n) out = top - own[(p.y == 0 ? 1 : n - 1) * side + p.x].position;
+        if (p.y > 0 && p.y < n) out = top - own[p.y * side + (p.x == 0 ? 1 : n - 1)].position;
+        out = glm::normalize(out - up * glm::dot(out, up));
+        v.position += vec3((out - up) * skirt);
     }
     for (const TerrainVertex& v : patch->vertices)
         patch->boundingRadius = std::max(

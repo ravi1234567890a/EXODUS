@@ -15,6 +15,7 @@ constexpr u64 kPatchStore = u64{768} << 20; // GPU memory for terrain patches
 constexpr u64 kStreamingBudget = u64{640} << 20; // below the store: removed patches linger while frames are in flight
 constexpr u32 kUploadsPerFrame = 24;
 constexpr f64 kLowestAltitude = 2.0;
+constexpr f64 kAboveDrawnGround = 0.5; // the camera must not slip under a coarse mesh that is still on screen
 
 u64 pack(render::TerrainPatchHandle h) { return (u64{h.generation} << 32) | h.index; }
 render::TerrainPatchHandle unpack(u64 h) { return {static_cast<u32>(h), static_cast<u32>(h >> 32)}; }
@@ -133,6 +134,12 @@ void PlanetView::update(const Input& input, f64 delta) {
 
     if (const f64 height = altitude(); height < kLowestAltitude)
         m_position += glm::normalize(m_position) * (kLowestAltitude - height);
+    // While terrain lags behind a descent, the coarse ground on screen can stand above the true ground.
+    const f64 distance = glm::length(m_position);
+    if (const auto drawn = m_terrain->drawnElevation(m_position / distance)) {
+        const f64 lowest = m_surface->desc().radius + *drawn + kAboveDrawnGround;
+        if (distance < lowest) m_position *= lowest / distance;
+    }
     // Keep the heading level as the ground curves away underneath.
     const dvec3 newUp = glm::normalize(m_position);
     m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
