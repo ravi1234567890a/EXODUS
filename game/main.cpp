@@ -69,7 +69,11 @@ private:
         return Ok{};
     }
 
-    void onStop() override { m_planet.reset(); }
+    void onStop() override {
+        // tests/CMakeLists.txt fails planet_smoke on this message: a run that never draws the planet proves nothing.
+        if (m_planet && m_planet->patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
+        m_planet.reset();
+    }
 
     // The source tree's assets when the program runs where it was built, else the copy beside the program.
     static std::string assetDirectory() {
@@ -106,6 +110,7 @@ private:
 
     void onRender(render::RenderScene& scene) override {
         if (m_planet) return m_planet->render(scene, viewportSize().y, m_delta);
+        if (options.scene.empty()) return; // the planet failed to start, and the program is about to exit
         scene.camera.frame = m_frame;
         scene.camera.position = m_position;
         scene.camera.orientation = orientation();

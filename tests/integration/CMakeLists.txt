@@ -57,3 +57,19 @@ if(TEST window_scenarios)
         set_tests_properties(window_scenarios PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
     endif()
 endif()
+
+# The game's planet, flown from orbit to the ground and back under validation. Not in instrumented builds: terrain
+# arrives there too slowly for a flight on a fixed clock, and the run takes over ten minutes. planet_smoke runs the game
+# under the sanitizers, and planet_streaming the streaming.
+if(EXODUS_SANITIZER)
+    return()
+endif()
+add_executable(exodus_descent_test planet_descent.cpp ${CMAKE_SOURCE_DIR}/game/planet_view.cpp)
+target_include_directories(exodus_descent_test PRIVATE ${CMAKE_SOURCE_DIR}/game)
+target_link_libraries(exodus_descent_test PRIVATE exo_app exo_landscape exo_planet SDL3::SDL3-static)
+target_compile_definitions(exodus_descent_test PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
+add_dependencies(exodus_descent_test shaders)
+# Its shaders are the ones beside the game.
+set_target_properties(exodus_descent_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:exodus>)
+add_test(NAME planet_descent COMMAND exodus_descent_test ${CMAKE_BINARY_DIR}/captures)
+set_tests_properties(planet_descent PROPERTIES TIMEOUT 900)
