@@ -146,3 +146,18 @@ TEST_CASE("universe: the sun direction agrees with the frames and goes round onc
     CHECK(glm::length(dvec3(evening.x + morning.x, evening.y - morning.y, evening.z + morning.z)) <
           1.2 * kTwoPi * 0.5 * home.desc.rotationPeriod / home.orbit.period);
 }
+
+TEST_CASE("universe: seed 7 gives the same bits with every compiler") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    CHECK(sys.star.name == "Mordoir");
+    REQUIRE(sys.bodies.size() == 13);
+    CHECK(sys.home == 2);
+    CHECK(sys.star.temperature == 0x1.3829be52bcd8dp+12);
+    CHECK(sys.star.radius == 0x1.cb7d0307153ffp+25);
+    CHECK(sys.star.mu == 0x1.41ffab49cbe76p+62);
+    CHECK(sys.state(0, 1.0e6).position == dvec3(-0x1.46f35040c815p+31, 0x1.5a3891d99dc63p+26, -0x1.e88ddb14cb726p+30));
+    CHECK(sys.state(12, 1.0e6).position ==
+          dvec3(0x1.814a473edf7f4p+35, -0x1.cd34d1c5e54efp+29, -0x1.40a6d1059525ep+34));
+    CHECK(sys.sunDirection(sys.home, 1.0e6) ==
+          dvec3(-0x1.c0a77815951bdp-1, 0x1.5d9bf7dd83d55p-7, -0x1.ed3fb00f0ae96p-2));
+}

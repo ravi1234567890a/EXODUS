@@ -19,9 +19,9 @@ std::string makeName(Seed seed) {
                                                             "do", "se", "mi", "ka",  "lo", "ne"};
     static constexpr std::array<const char*, 10> kEnd = {"n", "s", "x", "ris", "th", "a", "on", "ea", "ir", "um"};
     Random r(seed);
-    std::string name = kStart[r.below(kStart.size())];
-    name += kMiddle[r.below(kMiddle.size())];
-    name += kEnd[r.below(kEnd.size())];
+    std::string name = kStart[r.below(static_cast<u32>(kStart.size()))];
+    name += kMiddle[r.below(static_cast<u32>(kMiddle.size()))];
+    name += kEnd[r.below(static_cast<u32>(kEnd.size()))];
     return name;
 }
 
