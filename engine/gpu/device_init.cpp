@@ -57,6 +57,7 @@ std::string missingFeature(VkPhysicalDevice pd, bool needSwapchain) {
     if (!f.features.shaderStorageImageWriteWithoutFormat) return "storage writes without format";
     if (!f.features.samplerAnisotropy) return "samplerAnisotropy";
     if (!f.features.textureCompressionBC) return "BC texture compression";
+    if (!f.features.dualSrcBlend) return "dualSrcBlend";
     return {};
 }
 
@@ -262,6 +263,7 @@ Status Device::createLogicalDevice() {
     f11.shaderDrawParameters = VK_TRUE;
     VkPhysicalDeviceFeatures2 f{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f11};
     f.features.multiDrawIndirect = f.features.drawIndirectFirstInstance = VK_TRUE;
+    f.features.dualSrcBlend = VK_TRUE;
     f.features.shaderInt64 = f.features.samplerAnisotropy = f.features.textureCompressionBC = VK_TRUE;
     f.features.fillModeNonSolid = query.features.fillModeNonSolid;
     f.features.depthClamp = query.features.depthClamp;
