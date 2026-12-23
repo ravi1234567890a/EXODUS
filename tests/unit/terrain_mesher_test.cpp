@@ -169,6 +169,42 @@ TEST_CASE("mesher: repeatable, bounded and cancellable") {
     CHECK(PatchMesher(planet, {kCells}, std::vector<f64>(25, 1.0)).build(id, 1, cancel) == nullptr);
 }
 
+namespace {
+class Counting final : public PlanetSurface {
+public:
+    const PlanetDesc& desc() const override { return planet.desc(); }
+    f64 elevation(const dvec3& d, f64 wavelength) const override { return planet.elevation(d, wavelength); }
+    SurfaceSample sample(const dvec3& d, f64 wavelength) const override {
+        ++sampled;
+        return planet.sample(d, wavelength);
+    }
+    WavePlanet planet;
+    mutable size_t sampled = 0;
+};
+} // namespace
+
+TEST_CASE("mesher: a child of a patch just built reuses its samples and comes out the same") {
+    const Counting surface;
+    const PatchMesher mesher(surface, {kCells}, std::vector<f64>(25, 1.0));
+    const PatchId parent{2, 9, 100, 57};
+    REQUIRE(mesher.build(parent, 7, {}));
+    for (u8 child = 0; child < 4; ++child) {
+        const PatchId id{2, 10, 200u + (child & 1), 114u + (child >> 1)};
+        surface.sampled = 0;
+        const auto reused = mesher.build(id, 7, {});
+        CHECK(surface.sampled == gridVertexCount(kCells));
+        surface.sampled = 0;
+        const auto fresh = buildPatch(surface, id);
+        CHECK(surface.sampled == gridVertexCount(kCells) + gridVertexCount(kCells / 2));
+        REQUIRE(std::memcmp(reused->vertices.data(), fresh->vertices.data(),
+                            fresh->vertices.size() * sizeof(TerrainVertex)) == 0);
+    }
+    // All four children have had the parent's samples, so they were let go.
+    surface.sampled = 0;
+    REQUIRE(mesher.build({2, 10, 200, 114}, 7, {}));
+    CHECK(surface.sampled == gridVertexCount(kCells) + gridVertexCount(kCells / 2));
+}
+
 TEST_CASE("level errors hold for the promised share of the surface") {
     const WavePlanet planet;
     const auto errors = estimateLevelErrors(planet, {kCells}, 16, 0.95);

@@ -115,3 +115,21 @@ All are Poly Haven scans or models under CC0, downloaded as glTF with 2K texture
 | [stone_01](https://polyhaven.com/a/stone_01) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | rock | Pebble | 1K | 2026-12-23 |
 <!-- END GENERATED MODEL TABLE -->
 
+
+## External sounds
+
+Real recordings, all CC0, listed in `assets/external/sounds.json` and hashed in `sounds.lock.json`. The files
+are downloaded and converted by `tools/assets/sounds.py`; no audio is committed.
+
+<!-- BEGIN GENERATED SOUND TABLE -->
+| Sound | Recording | Author | License | Use | Checked |
+|---|---|---|---|---|---|
+| wind | [Wind blowing in a field in Texas, USA](https://freesound.org/s/217506/) | felix.blume | CC0-1.0 | Wind | 2026-12-23 |
+| engine_hum | [Mono 737 cabin noise at 10k feet](https://freesound.org/s/585510/) | itinerantmonk108 | CC0-1.0 | Ship engine, steady | 2026-12-23 |
+| engine_whine | [F16 taxi](https://freesound.org/s/276295/) | Sandermotions | CC0-1.0 | Ship engine under thrust | 2026-12-23 |
+| footstep_1 | [Footsteps_Gravel_Single_01](https://freesound.org/s/488073/) | BenDrain | CC0-1.0 | Footstep | 2026-12-23 |
+| footstep_2 | [Footsteps_Gravel_Single_02](https://freesound.org/s/488070/) | BenDrain | CC0-1.0 | Footstep | 2026-12-23 |
+| footstep_3 | [Footsteps_Gravel_Single_03](https://freesound.org/s/488071/) | BenDrain | CC0-1.0 | Footstep | 2026-12-23 |
+| scan | [Retail Scanner (1), one beep](https://freesound.org/s/529825/) | Beetlemuse | CC0-1.0 | Scanner | 2026-12-23 |
+| collect | [smallgrab2](https://freesound.org/s/702317/) | MMMaellon | CC0-1.0 | Picking something up | 2026-12-23 |
+<!-- END GENERATED SOUND TABLE -->

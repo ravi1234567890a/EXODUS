@@ -107,6 +107,11 @@ struct RenderSettings {
     // Ray-marched at half the width and height: one compute pass and one HDR image a quarter of the screen's size
     // (8 MiB at 2560x1600). Off in debug views.
     bool clouds = true;
+    // Ground-truth ambient occlusion: dims sky and ambient light in corners and under things. Traced at half the width
+    // and height: one compute pass and one 8-bit image a quarter of the screen's size (1 MiB at 2560x1600). Off in
+    // debug views.
+    bool ambientOcclusion = true;
+    f32 occlusionRadius = 2.0f; // metres
     ShadowSettings shadows;
 };
 
@@ -203,7 +208,7 @@ private:
     gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
     shader::Atmosphere m_air{};        // what the tables were made for
     bool m_airReady = false;
-    gpu::PipelineHandle m_antiAlias, m_clouds;
+    gpu::PipelineHandle m_antiAlias, m_clouds, m_occlusion;
     gpu::TextureHandle m_history[2];
     uvec2 m_historySize{0};
     u32 m_historyFrames = 0; // resolved in a row; 0 means the history holds nothing

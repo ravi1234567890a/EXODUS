@@ -10,9 +10,15 @@ add_library(exo_flight STATIC ${flight})
 target_include_directories(exo_flight PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(exo_flight PUBLIC exo_physics exo_platform)
 
+# What is heard when. No window or GPU code either.
+file(GLOB sound CONFIGURE_DEPENDS sound/*.cpp sound/*.h)
+add_library(exo_soundscape STATIC ${sound})
+target_include_directories(exo_soundscape PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(exo_soundscape PUBLIC exo_audio)
+
 file(GLOB srcs CONFIGURE_DEPENDS *.cpp *.h)
 add_executable(exodus ${srcs})
-target_link_libraries(exodus PRIVATE exo_app exo_gameplay exo_flight exo_landscape exo_planet exo_ecosystem exo_scatter)
+target_link_libraries(exodus PRIVATE exo_app exo_gameplay exo_flight exo_landscape exo_planet exo_ecosystem exo_scatter exo_soundscape)
 target_compile_definitions(exodus PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets"
     EXODUS_SOURCE_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 # The data the planet needs, beside the program. Textures are fetched separately and are not copied.

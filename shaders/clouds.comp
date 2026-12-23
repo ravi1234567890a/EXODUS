@@ -12,6 +12,7 @@ layout(push_constant, scalar) uniform Push { CloudPush pc; };
 
 const float kClimateSize = 450000.0; // wide belts and clear regions, seen from space
 const float kWeatherSize = 70000.0; // metres between the noise lattice points of the weather, the shapes and the edges
+const float kClumpSize = 24000.0; // groups of clouds and the gaps between them
 const float kShapeSize = 3500.0;
 const float kDetailSize = 500.0;
 const float kReach = 150000.0;      // metres of cloud layer a ray looks through at most
@@ -60,9 +61,12 @@ float density(Clouds c, vec3 p, float detail, float footprint) {
     // Weather: wide regions that are clearer or more overcast than the average.
     float climate = fractal(q / kClimateSize, 3, 1e6) - 0.5;
     float weather = fractal(q / kWeatherSize, 3, kWeatherSize / footprint) - 0.5;
-    float coverage = clamp(c.coverage + climate * 1.4 + weather * 1.2, 0.0, 1.0);
+    float clump = fractal(q / kClumpSize, 4, kClumpSize / (6.0 * footprint)) - 0.5;
+    // The variation shrinks towards the ends, so that a coverage of 0 is a clear sky and 1 an overcast one.
+    float room = min(4.0 * c.coverage * (1.0 - c.coverage), 1.0);
+    float coverage = clamp(c.coverage + room * (climate * 1.4 + weather * 1.2 + clump * 2.2), 0.0, 1.0);
     if (coverage <= 0.0) return 0.0;
-    float shape = clamp((fractal(q / kShapeSize, 4, kShapeSize / footprint) - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+    float shape = clamp((fractal(q / kShapeSize, 4, kShapeSize / (8.0 * footprint)) - 0.5) * 2.2 + 0.5, 0.0, 1.0);
     // Flat bases, rounded tops.
     float profile = smoothstep(0.0, 0.12, height) * smoothstep(1.0, 0.3, height);
     float d = (shape * profile - (1.0 - coverage)) * 3.0;

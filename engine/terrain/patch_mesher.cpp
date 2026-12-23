@@ -138,6 +138,35 @@ PatchMesher::PatchMesher(const PlanetSurface& surface, const MeshSettings& setti
     EXO_ASSERT(settings.cells >= 4 && settings.cells % 2 == 0);
 }
 
+std::shared_ptr<const std::vector<PatchMesher::Height>> PatchMesher::takeParent(const PatchId& id) const {
+    const std::lock_guard lock(m_mutex);
+    const auto found = m_cache.find(id.parent().key());
+    if (found == m_cache.end()) return nullptr;
+    Cached& entry = found->second;
+    auto grid = entry.grid;
+    entry.childrenServed = static_cast<u8>(entry.childrenServed | 1u << ((id.x & 1) + 2 * (id.y & 1)));
+    if (entry.childrenServed == 0xF) {
+        m_ages.erase(entry.age);
+        m_cache.erase(found);
+    } else {
+        m_ages.splice(m_ages.begin(), m_ages, entry.age);
+    }
+    return grid;
+}
+
+void PatchMesher::keep(const PatchId& id, std::vector<Height> grid) const {
+    auto shared = std::make_shared<const std::vector<Height>>(std::move(grid));
+    const std::lock_guard lock(m_mutex);
+    const auto [entry, isNew] = m_cache.try_emplace(id.key());
+    if (isNew) entry->second.age = m_ages.insert(m_ages.begin(), id.key());
+    entry->second.grid = std::move(shared);
+    entry->second.childrenServed = 0;
+    if (m_cache.size() > m_settings.cachedParents) {
+        m_cache.erase(m_ages.back());
+        m_ages.pop_back();
+    }
+}
+
 std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version, const CancelToken& cancel) const {
     EXO_ASSERT(id.level < m_errors.size(), "level {} has no error estimate", id.level);
     const PlanetDesc& planet = m_surface.desc();
@@ -153,6 +182,9 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
     std::vector<Point> own(gridVertexCount(n)), parent(gridVertexCount(n));
     std::vector<dvec3> directions(side);
     std::vector<SurfaceSample> samples(side);
+    const bool keeping = m_settings.cachedParents > 0;
+    std::vector<Height> heights(keeping ? gridVertexCount(n) : 0);
+    const auto cached = keeping && id.level > 0 ? takeParent(id) : nullptr;
     for (u32 j = 0; j < side; ++j) { // a row at a time: neighbours are cheaper together, and cancelling stays quick
         if (cancel.cancelled()) return nullptr;
         for (u32 i = 0; i < side; ++i) directions[i] = patchDirection(id, i, j, n);
@@ -163,10 +195,20 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
             TerrainVertex& v = patch->vertices[at];
             v.elevation = static_cast<f32>(samples[i].elevation);
             packBiomes(samples[i], v);
+            if (keeping) heights[at] = {samples[i].elevation, own[at].normal};
         }
         if (id.level == 0 || j % 2 != 0) continue;
         // Every second vertex of every second row is a parent vertex: take exactly what the parent has there.
         const u32 count = n / 2 + 1;
+        if (cached) {
+            // This patch covers one quarter of its parent's grid.
+            const u32 row = (id.y & 1) * (n / 2) + j / 2, column = (id.x & 1) * (n / 2);
+            for (u32 k = 0; k < count; ++k) {
+                const Height& h = (*cached)[row * side + column + k];
+                parent[j * side + 2 * k] = {directions[2 * k] * (planet.radius + h.elevation), h.normal};
+            }
+            continue;
+        }
         for (u32 k = 0; k < count; ++k) directions[k] = directions[2 * k];
         m_surface.sampleBatch(std::span(directions).first(count), 2.0 * wavelength, std::span(samples).first(count));
         for (u32 k = 0; k < count; ++k) parent[j * side + 2 * k] = surfacePoint(planet, directions[k], samples[k]);
@@ -209,6 +251,7 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
     for (const TerrainVertex& v : patch->vertices)
         patch->boundingRadius = std::max(
             {patch->boundingRadius, f64{glm::length(v.position)}, f64{glm::length(v.position + v.morphOffset)}});
+    if (keeping) keep(id, std::move(heights));
     return patch;
 }
 
