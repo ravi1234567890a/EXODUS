@@ -61,6 +61,8 @@ struct Telemetry {
     f64 airDensity = 0;     // kg/m^3
     f64 noseTemperature = 0; // kelvin
     f64 speedLimit = 0;     // what full throttle asks for, assisted
+    f64 slope = 0;          // rise over run of the ground under the gear; measured close to the ground only
+    bool tooSteep = false;  // close to ground the gear cannot rest on: assistance will not set down here
     bool onGround = false;
     bool onWater = false;
 };
@@ -71,6 +73,7 @@ public:
     static constexpr f64 kHopSpeed = 250.0;    // m/s
     static constexpr f64 kGearHeight = 2.2;    // centre of mass above the feet
     static constexpr f64 kUprightTilt = 0.6;   // radians from vertical beyond which the ship is not "landed"
+    static constexpr f64 kSteepestLanding = 0.35; // rise over run that assisted flight will still set down on
 
     Ship(const PlanetSurface& surface, FrameTree& frames, PlanetFrames planetFrames);
 

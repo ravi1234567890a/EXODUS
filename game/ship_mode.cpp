@@ -244,6 +244,8 @@ void ShipMode::debugUi() const {
             ImGui::Text("gear %s   assist %s   hull %.0f%%", m_ship.gearDown() ? "down" : "up",
                         m_ship.assist() ? "on" : "off", m_ship.hull() * 100.0);
             if (m_ship.canDisembark()) ImGui::TextUnformatted("B: get out");
+            if (t.tooSteep && m_ship.assist() && !m_ship.landed())
+                ImGui::TextUnformatted("too steep to land here: move to flatter ground");
             ImGui::Separator();
             ImGui::TextUnformatted("Space / Left Ctrl: up, down    W S: throttle    X: stop");
             ImGui::TextUnformatted("click: steer with the mouse (Esc frees it)    Q E: roll    A D: strafe");

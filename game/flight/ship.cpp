@@ -226,6 +226,19 @@ void Ship::measure() {
     if (!upgrades.engineCore) m_telemetry.speedLimit = std::min(m_telemetry.speedLimit, kHopSpeed);
     m_telemetry.onWater = planet.hasOcean && ground <= planet.radius + planet.seaLevel &&
                           m_telemetry.groundClearance < 1.0;
+
+    // The slope across the spread of the gear.
+    m_telemetry.slope = 0.0;
+    if (m_telemetry.groundClearance < 30.0) {
+        constexpr f64 kReach = 4.0; // metres either side
+        const TangentFrame t = tangentFrame(up);
+        const auto at = [&](const dvec3& offset) {
+            return physics::groundRadius(m_surface, glm::normalize(up * radius + offset * kReach));
+        };
+        const f64 east = at(t.east) - at(-t.east), north = at(t.north) - at(-t.north);
+        m_telemetry.slope = std::hypot(east, north) / (2.0 * kReach);
+    }
+    m_telemetry.tooSteep = m_telemetry.slope > kSteepestLanding;
 }
 
 // Assisted flight does not fly into hills: it lifts off before moving and climbs for what is coming.
@@ -321,7 +334,7 @@ void Ship::step(const ShipControls& input, f64 dt) {
         emit(ShipEventType::TookOff);
     }
 
-    const bool still = m_telemetry.onGround && m_telemetry.speed < 0.3 &&
+    const bool still = m_telemetry.onGround && !(m_assist && m_pilot && m_telemetry.tooSteep) && m_telemetry.speed < 0.3 &&
                        glm::length(m_body.angularVelocity) < 0.05 && !wantsToMove && tilt() < kUprightTilt;
     m_restTime = still ? m_restTime + dt : 0.0;
     if (m_restTime > 0.5) {
@@ -393,8 +406,9 @@ void Ship::substep(const ShipControls& c, f64 dt) {
     // --- thrusters ---
     const f64 boost = c.boost ? kBoost : 1.0;
     dvec3 thrust(0.0); // body axes, m/s^2
+    const bool holdOff = m_assist && m_telemetry.tooSteep; // it would slide or topple
     const bool idle = !m_pilot || destroyed() ||
-                      (touching && std::abs(m_throttle) <= 0.02 && c.lift <= 0.05); // settle onto the feet
+                      (touching && !holdOff && std::abs(m_throttle) <= 0.02 && c.lift <= 0.05); // settle onto the feet
     const f64 clearance = radius - physics::groundRadius(m_surface, up) - kGearHeight;
     if (!idle && m_assist) {
         const f64 limit = m_telemetry.speedLimit > 0.0 ? m_telemetry.speedLimit : assistedSpeedLimit(clearance);
@@ -407,6 +421,12 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         const f64 sink = std::max(2.0, std::max(0.0, clearance) * 0.2);
         const f64 vertical = glm::dot(wanted, up);
         if (vertical < -sink) wanted += up * (-sink - vertical);
+        // High enough that the nose, 7 m ahead of the centre, stays out of the slope.
+        const f64 hover = 7.0 * m_telemetry.slope;
+        if (holdOff && clearance < hover) {
+            const f64 rise = glm::dot(wanted, up), least = hover - clearance;
+            if (rise < least) wanted += up * (least - rise);
+        }
         if (!upgrades.engineCore && clearance > kHopCeiling) {
             const f64 rise = glm::dot(wanted, up);
             if (rise > 0.0) wanted -= up * rise;
