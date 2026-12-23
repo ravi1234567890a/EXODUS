@@ -1,0 +1,71 @@
+# Terrain, materials, textures and shadows
+
+What the renderer does today, and what it does not do yet. Interfaces are documented in the headers named below.
+
+## A frame
+
+`Renderer::render` turns a `RenderScene` into an image with these passes:
+
+1. **cull** (compute): tests every mesh and terrain patch against the camera and the four shadow cascades, and writes
+   indirect draw commands.
+2. **sun shadows**: draws the survivors into the four quarters of one 4096x4096 depth atlas.
+3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
+4. Scene hooks, debug lines, tone mapping, overlay, present.
+
+The CPU issues at most two indirect draws per view, ten in all, however many objects there are.
+
+## Terrain (`render/terrain_renderer.h`)
+
+- `upload` packs a `TerrainPatch` into 28 bytes per vertex instead of 60. A 64-cell patch takes 123 KiB, so the terrain
+  team's estimate of 2,300 resident patches needs about 275 MiB.
+- Positions keep 16 bits per axis over the patch's bounding radius. The rounding is far smaller than the skirts.
+- `shaders/terrain_vertex.glsl` is a port of `terrain::morphFactor`. `tests/gpu/terrain_vertex_test.cpp` runs both on
+  the same input. Change them together.
+- Patches behind the horizon are not drawn, but still cast shadows.
+- Removed patches are reused once no frame in flight reads them, and empty blocks go back to the driver.
+
+## Terrain materials (`shaders/terrain.frag`)
+
+`assets/terrain/earthlike.biomes` gives every biome a material for level and one for steep ground.
+
+- **Projection.** Textures are projected along the planet's three axes, so there are no seams or poles. Coordinates are
+  reduced modulo 4096 m in double precision, which keeps texels sharp far from the planet's centre. Tile sizes are
+  rounded (by at most 7 %) to repeat a whole number of times in that length.
+- **Blending.** Materials blend by height map: sand fills the gaps between stones. Far away, where stones are smaller
+  than a pixel, this turns into plain blending.
+- **Repetition.** Textures are enlarged four times, then again, as distance grows, and the sizes cross-fade.
+- **Cost.** Height maps are read first, and materials that do not show are skipped. How long this takes on a real GPU
+  is not known yet.
+
+From the audit: slope selection and axis projection were kept, and its second, larger texture copy became the
+enlargement with distance. Its albedo-only lighting was not.
+
+## Texture streaming (`render/texture_streamer.h`)
+
+- Every texture is first loaded at 128 pixels, then at the size its nearest use needs.
+- `planTextures` divides the budget (2 GiB, or a quarter of the GPU's memory if that is less). It is a plain function
+  with its own tests.
+- Changing size reads the file again on a worker and replaces the whole texture; old and new exist together briefly.
+- A missing file leaves the material a plain colour and logs one warning.
+- Size is chosen per material from distance, not measured by the GPU. A hidden object still counts as near.
+
+## Shadows (`render/shadows.h`)
+
+- Four cascades, 2048 texels each, out to 4 km. The distance grows with altitude, to about 500 km.
+- Cascades keep their size when the camera turns, and move in whole texels, so edges do not crawl.
+- Casters towards the sun are never cut off (depth clamp).
+- Night and the planet's own shadow in space come from the horizon angle, computed per pixel. Shadow maps cannot
+  provide them, because the far side of the planet is not drawn.
+
+## Not implemented
+
+- Sky, atmosphere and aerial perspective. `ambientLuminance` is a uniform stand-in for sky light.
+- Water, ambient occlusion (GTAO), reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
+- Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
+- Soft shadow edges that widen with distance from the caster.
+
+## Checking
+
+`exodus_gpu_tests` renders small pictures headlessly and checks pixels: where a shadow falls, that terrain has no holes
+from 2 m to 400 km up, that normal maps tilt the right way on all six sides of the planet, and streaming within its
+budget. They run on a software Vulkan driver, so they say nothing about speed.

@@ -67,9 +67,8 @@ public:
             frame(
                 [&] {
                     if (i + 1 == frames)
-                        renderer->requestCapture([&](uvec2 s, std::span<const u8> pixels) {
-                            out = {s, {pixels.begin(), pixels.end()}};
-                        });
+                        renderer->requestCapture(
+                            [&](uvec2 s, std::span<const u8> pixels) { out = {s, {pixels.begin(), pixels.end()}}; });
                 },
                 size);
         renderer->finishScreenshots(true);

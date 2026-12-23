@@ -451,8 +451,10 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
 void Renderer::requestScreenshot(std::string path) {
     requestCapture([path = std::move(path)](uvec2 size, std::span<const u8> pixels) {
         const Status saved = savePng(path, size, pixels);
-        if (saved.ok()) LOG_INFO("render", "saved {}", path);
-        else LOG_ERROR("render", "{}", saved.error());
+        if (saved.ok())
+            LOG_INFO("render", "saved {}", path);
+        else
+            LOG_ERROR("render", "{}", saved.error());
     });
 }
 

@@ -118,11 +118,13 @@ TEST_CASE("terrain vertices: unpacking returns the patch") {
             c.index = i % 100;
             cases.push_back(c);
         }
-        const auto answers = gpu.run<Answer>("tests/terrain_vertex.comp", std::span<const Case>(cases), cases.size(), 8);
+        const auto answers =
+            gpu.run<Answer>("tests/terrain_vertex.comp", std::span<const Case>(cases), cases.size(), 8);
         f32 worstPosition = 0.0f, worstNormal = 0.0f;
         for (size_t i = 0; i < cases.size(); ++i) {
             const TerrainVertex& v = patch.vertices[i];
-            worstPosition = std::max(worstPosition, glm::distance(answers[i].local, v.position + v.morphOffset * blend));
+            worstPosition =
+                std::max(worstPosition, glm::distance(answers[i].local, v.position + v.morphOffset * blend));
             worstNormal = std::max(worstNormal, glm::distance(answers[i].normal, blend > 0 ? v.morphNormal : v.normal));
         }
         CHECK(worstPosition < 5000.0f / 32767.0f); // under one storage step

@@ -22,8 +22,9 @@ void lookAt(Camera& c, const dvec3& from, const dvec3& direction, const dvec3& u
 
 // The pixel that shows a point given relative to the camera.
 uvec2 pixelOf(const Camera& c, const dvec3& point, uvec2 size) {
-    const vec4 clip = infiniteReversedProjection(c.verticalFov, static_cast<f32>(size.x) / static_cast<f32>(size.y), c.nearPlane) *
-                      cameraRelativeView(c.orientation) * vec4(vec3(point - c.position), 1.0f);
+    const vec4 clip =
+        infiniteReversedProjection(c.verticalFov, static_cast<f32>(size.x) / static_cast<f32>(size.y), c.nearPlane) *
+        cameraRelativeView(c.orientation) * vec4(vec3(point - c.position), 1.0f);
     const vec2 ndc = vec2(clip) / clip.w;
     REQUIRE(std::max(std::abs(ndc.x), std::abs(ndc.y)) < 1.0f);
     return uvec2((ndc.x * 0.5f + 0.5f) * static_cast<f32>(size.x), (0.5f - ndc.y * 0.5f) * static_cast<f32>(size.y));
@@ -74,7 +75,8 @@ TEST_CASE("shadows: fall where they should, 1 AU from the origin, and surfaces d
     };
     CHECK(visibility(with, -2.0, 0.0) < 0.02f);
     CHECK(visibility(with, -2.6, 0.6) < 0.02f);
-    for (const vec2 lit : {vec2(-4.5f, 0), vec2(0.5f, 0), vec2(-2, 1.6f), vec2(-2, -1.6f), vec2(8, 5), vec2(-8, -5), vec2(-8, 5)})
+    for (const vec2 lit :
+         {vec2(-4.5f, 0), vec2(0.5f, 0), vec2(-2, 1.6f), vec2(-2, -1.6f), vec2(8, 5), vec2(-8, -5), vec2(-8, 5)})
         CHECK(visibility(with, lit.x, lit.y) > 0.98f);
 
     // A low sun is the hardest case for self-shadowing.

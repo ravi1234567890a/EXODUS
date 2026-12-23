@@ -89,10 +89,12 @@ TEST_CASE("cascades: cover the view, snap to texels and nest") {
             bool covered = false;
             for (const auto& s : c) {
                 const vec3 q = place(s, p);
-                const bool inside = std::abs(q.x) <= 1.001f && std::abs(q.y) <= 1.001f && q.z >= -0.001f && q.z <= 1.001f;
+                const bool inside =
+                    std::abs(q.x) <= 1.001f && std::abs(q.y) <= 1.001f && q.z >= -0.001f && q.z <= 1.001f;
                 covered = covered || inside;
                 if (inside)
-                    for (const vec4& plane : s.planes) CHECK(glm::dot(vec3(plane), p) + plane.w > -0.01f * s.texelMetres * 2048);
+                    for (const vec4& plane : s.planes)
+                        CHECK(glm::dot(vec3(plane), p) + plane.w > -0.01f * s.texelMetres * 2048);
             }
             REQUIRE(covered);
         }
@@ -109,7 +111,8 @@ TEST_CASE("cascades: cover the view, snap to texels and nest") {
     const dvec3 shift(3.21, 0.4, -1.7);
     other.position += shift;
     computeCascades(other, aspect, sun, distance, 2048, moved);
-    const vec3 before = place(c[2], vec3(5, 5, 5)) * 1024.0f, after = place(moved[2], vec3(dvec3(5, 5, 5) - shift)) * 1024.0f;
+    const vec3 before = place(c[2], vec3(5, 5, 5)) * 1024.0f,
+               after = place(moved[2], vec3(dvec3(5, 5, 5) - shift)) * 1024.0f;
     for (int i = 0; i < 2; ++i) CHECK(std::abs((after[i] - before[i]) - std::round(after[i] - before[i])) < 0.02f);
 }
 
