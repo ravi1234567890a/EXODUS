@@ -98,4 +98,5 @@ jobs:
             build/windows/bin/Release/Exodus.exe
             build/windows/bin/Release/shaders
             build/windows/bin/Release/assets
+            build/windows/bin/Release/data
             build/windows/captures
