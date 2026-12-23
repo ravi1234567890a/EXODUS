@@ -2,6 +2,7 @@
 #include "flight/controls.h"
 #include "flight/ship.h"
 #include "flight/ship_shape.h"
+#include "flight/walker.h"
 #include "physics/environment.h"
 
 #include <doctest.h>
@@ -334,4 +335,78 @@ TEST_CASE("flight: parking never fails, even where nothing is level") {
     parkNear(steep.ship, steep.surface, dvec3(1, 0, 0));
     steep.run(5.0);
     CHECK_FALSE(steep.ship.destroyed());
+}
+
+namespace {
+void walk(Walker& walker, const WalkInput& input, f64 seconds, std::span<const Obstacle> obstacles = {}) {
+    for (int i = 0; i < static_cast<int>(seconds / kStep); ++i) walker.step(input, obstacles, kStep);
+}
+f64 height(const Walker& walker, const PlanetSurface& surface) {
+    return glm::length(walker.feet()) - surface.desc().radius - surface.elevation(glm::normalize(walker.feet()), 1.0);
+}
+} // namespace
+
+TEST_CASE("walk: walks and runs along the ground, and comes down from a jump") {
+    Ball ball;
+    Walker walker(ball);
+    walker.place(dvec3(ball.desc().radius, 0, 0), dvec3(0, 1, 0));
+    const dvec3 start = walker.feet();
+    walk(walker, {.forward = 1}, 5.0);
+    CHECK(glm::distance(walker.feet(), start) == doctest::Approx(5.0 * Walker::kWalkSpeed).epsilon(0.05));
+    CHECK(height(walker, ball) == doctest::Approx(0.0).epsilon(0.001));
+    walk(walker, {}, 1.0);
+    const dvec3 stopped = walker.feet();
+    walk(walker, {}, 1.0);
+    CHECK(glm::distance(walker.feet(), stopped) < 0.001);
+
+    walker.step({.jump = true}, {}, kStep);
+    f64 highest = 0;
+    for (int i = 0; i < 120; ++i) {
+        walker.step({}, {}, kStep);
+        highest = std::max(highest, height(walker, ball));
+    }
+    CHECK(highest > 0.6);
+    CHECK(highest < 1.5);
+    CHECK(walker.grounded());
+}
+
+TEST_CASE("walk: climbs a gentle slope but not a cliff") {
+    for (const f64 slope : {0.3, 2.0}) {
+        CAPTURE(slope);
+        Ball ball(slope);
+        Walker walker(ball);
+        walker.place(dvec3(ball.desc().radius, 0, 0), dvec3(0, 0, 1)); // uphill
+        walk(walker, {.forward = 1}, 3.0);
+        const f64 climbed = glm::length(walker.feet()) - ball.desc().radius;
+        if (slope < 1.0)
+            CHECK(climbed > 2.0);
+        else
+            CHECK(climbed < 0.5);
+    }
+}
+
+TEST_CASE("walk: a rock stops the walker, who can stand on a low one") {
+    Ball ball;
+    Walker walker(ball);
+    walker.place(dvec3(ball.desc().radius, 0, 0), dvec3(0, 1, 0));
+    const f64 r = ball.desc().radius;
+    const Obstacle tall{glm::normalize(dvec3(r, 5.0, 0)) * r, 1.0, 2.0};
+    walk(walker, {.forward = 1}, 3.0, std::span(&tall, 1));
+    CHECK(glm::distance(walker.feet(), tall.base) == doctest::Approx(1.0 + Walker::kRadius).epsilon(0.02));
+
+    walker.place(dvec3(r, 0, 0), dvec3(0, 1, 0));
+    const Obstacle step{glm::normalize(dvec3(r, 5.0, 0)) * r, 1.0, 0.3};
+    walk(walker, {.forward = 1}, 5.0 / Walker::kWalkSpeed, std::span(&step, 1));
+    CHECK(height(walker, ball) == doctest::Approx(0.3).epsilon(0.02));
+}
+
+TEST_CASE("walk: the sea is waded into but not walked under") {
+    Ball ball(0.3, true); // the ground falls towards -Z, into water
+    Walker walker(ball);
+    const dvec3 shore = glm::normalize(dvec3(1, 0, 110.0 / (0.3 * ball.desc().radius)));
+    walker.place(shore * ball.desc().radius, dvec3(0, 0, -1));
+    walk(walker, {.forward = 1}, 20.0);
+    const f64 depth = ball.desc().radius + ball.desc().seaLevel - glm::length(walker.feet());
+    CHECK(depth <= Walker::kWadeDepth + 0.01);
+    CHECK(depth > 0.5);
 }

@@ -79,6 +79,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "pip failed" }
           python tools/assets/biome_textures.py
           if ($LASTEXITCODE -ne 0) { throw "textures failed" }
+      # The ship and the wrecks are built from code, not downloaded.
+      - name: Build the craft models
+        shell: pwsh
+        run: |
+          python -m pip install -r tools/assets/requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip failed" }
+          python tools/assets/build_craft.py
+          if ($LASTEXITCODE -ne 0) { throw "models failed" }
       - run: cmake --preset windows "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
       - run: cmake --build --preset windows-release --parallel
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
@@ -117,6 +125,7 @@ jobs:
           $out = "build/windows/bin/Release/assets/textures"
           New-Item $out -ItemType Directory -Force | Out-Null
           foreach ($id in $ids) { Copy-Item "assets/textures/$id" $out -Recurse }
+          Copy-Item assets/models build/windows/bin/Release/assets -Recurse -Force
           Copy-Item ASSET_LICENSES.md build/windows/bin/Release/assets
       - uses: actions/upload-artifact@v4
         if: always()

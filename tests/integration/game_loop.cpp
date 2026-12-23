@@ -1,9 +1,10 @@
 // Plays the first loop of the game with keys and mouse only, as a player would: take off from the start, land, scan and
 // collect minerals, repair the scanner, take off again, save and load. It uses the game's own planet, ship and play
-// classes, wired as game/main.cpp wires them. "On foot" is the free camera (F2), because walking is not in the game.
+// classes, wired as game/main.cpp wires them. The player out of the ship is the free camera (F2); walking is not played here.
 // Pictures of the key moments are written beside the save; the test does not judge them.
 #include "app/application.h"
 #include "play_view.h"
+#include "story_sites.h"
 
 #include <SDL3/SDL_scancode.h>
 
@@ -38,16 +39,20 @@ private:
             defaults.set(std::string("bindings.") + action, keys);
             input.loadBindings(defaults);
         }
+        auto content = gameplay::Content::load(EXODUS_SOURCE_DATA);
+        if (!content) return Error{content.error()};
         const FrameId inertial = frames.create({});
         const flight::PlanetFrames planetFrames{inertial, frames.create(inertial)};
-        auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, EXODUS_SOURCE_ASSETS, {});
+        auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, EXODUS_SOURCE_ASSETS,
+                                               {.sites = game::siteRequests(*content)});
         if (!planet) return Error{planet.error()};
         m_planet = std::move(*planet);
         auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
         if (!ship) return Error{ship.error()};
         m_ship = std::move(*ship);
         std::filesystem::remove(m_out + "/slot.sav");
-        auto play = game::PlayView::create(input, settings, *m_planet, EXODUS_SOURCE_DATA, m_out + "/slot.sav");
+        auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
+                                           EXODUS_SOURCE_ASSETS, m_out + "/slot.sav");
         if (!play) return Error{play.error()};
         m_play = std::move(*play);
         m_play->session().useShip();
@@ -69,7 +74,7 @@ private:
         if (!m_play) return;
         m_planet->render(scene, viewportSize().y, m_delta);
         m_ship->render(scene);
-        m_play->drawMarkers(scene);
+        m_play->render(scene, viewportSize().y);
         // Drawing the ground takes a second a frame on a software driver, and nothing here reads the picture: the game
         // runs as usual, but the scene is only drawn when a picture is wanted.
         if (m_picture.empty()) return scene.clear();
@@ -152,7 +157,7 @@ private:
             tap(SDL_SCANCODE_F2);
             if (m_inStep > 1) {
                 m_picture = "2-out";
-                finish(!m_ship->flying(), Step::Gather, "leave the ship (F2: free camera, no walking yet)");
+                finish(!m_ship->flying(), Step::Gather, "leave the ship (F2: free camera; walking is not played here)");
             }
             break;
         case Step::Gather: gather(); break;

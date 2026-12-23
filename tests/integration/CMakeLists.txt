@@ -61,7 +61,8 @@ endif()
 # The first loop of the game, played with keys and mouse.
 set(game ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_game_loop game_loop.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp ${game}/scenery.cpp
-    ${game}/ship_mode.cpp ${game}/play_view.cpp)
+    ${game}/ship_mode.cpp ${game}/play_view.cpp
+    ${game}/model_mesh.cpp ${game}/wreck_view.cpp)
 target_include_directories(exodus_game_loop PRIVATE ${game})
 target_link_libraries(exodus_game_loop PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay
     exo_flight SDL3::SDL3-static)
@@ -82,7 +83,8 @@ if(EXODUS_SANITIZER)
     return()
 endif()
 add_executable(exodus_descent_test planet_descent.cpp ${CMAKE_SOURCE_DIR}/game/planet_view.cpp
-    ${CMAKE_SOURCE_DIR}/game/creature_view.cpp ${CMAKE_SOURCE_DIR}/game/scenery.cpp)
+    ${CMAKE_SOURCE_DIR}/game/creature_view.cpp ${CMAKE_SOURCE_DIR}/game/scenery.cpp
+    ${CMAKE_SOURCE_DIR}/game/model_mesh.cpp)
 target_include_directories(exodus_descent_test PRIVATE ${CMAKE_SOURCE_DIR}/game)
 target_link_libraries(exodus_descent_test PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter
     SDL3::SDL3-static)
