@@ -28,6 +28,7 @@ public:
     void render(render::RenderScene& scene, u32 viewportHeight);
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
+    [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
 private:

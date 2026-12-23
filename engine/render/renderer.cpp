@@ -55,6 +55,7 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     r->m_atmosphere = take(device.createComputePipeline("atmosphere.comp"));
     r->m_antiAlias = take(device.createComputePipeline("antialias.comp"));
     r->m_clouds = take(device.createComputePipeline("clouds.comp"));
+    r->m_occlusion = take(device.createComputePipeline("occlusion.comp"));
     r->m_transmittance = take(device.createComputePipeline("atmosphere_transmittance.comp"));
     r->m_multiScattering = take(device.createComputePipeline("atmosphere_multiscatter.comp"));
     r->m_skyLight = take(device.createComputePipeline("atmosphere_skylight.comp"));
@@ -548,6 +549,27 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         },
         [=](PassContext& c) { c.cmd.copy(c.buffer(drawCounts), c.buffer(countOut), 0, 0, kCounters * sizeof(u32)); });
 
+    const bool occluded = settings.ambientOcclusion && settings.debugView == DebugView::Off && count + terrain.count > 0;
+    TextureRef occlusion;
+    if (occluded) {
+        const uvec2 half = (size + 1u) / 2u;
+        occlusion =
+            m_graph.createTexture({.width = half.x, .height = half.y, .format = Format::R8Unorm, .name = "occlusion"});
+        const f32 radius = settings.occlusionRadius;
+        const u32 dither = antiAlias ? static_cast<u32>(m_device.frameNumber() % 64) : 0u;
+        m_graph.addPass(
+            "ambient occlusion", PassKind::Compute,
+            [&](PassBuilder& p) {
+                p.use(depth, Access::SampledCompute);
+                p.use(occlusion, Access::StorageWrite);
+            },
+            [=, this](PassContext& c) {
+                c.cmd.bind(m_occlusion);
+                c.cmd.push(shader::OcclusionPush{frameAddress, c.sampled(depth), c.storage(occlusion), radius, dither});
+                c.cmd.dispatchPixels(half.x, half.y);
+            });
+    }
+
     // The sea goes over the land and its bed, and under the air.
     if (water.count > 0)
         m_graph.addPass(
@@ -567,10 +589,10 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
 
     // The air goes over the finished surfaces; what follows draws over the result.
     TextureRef lit = hdr;
-    if (air && settings.debugView == DebugView::Off) {
+    if ((air || occluded) && settings.debugView == DebugView::Off) {
         lit = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "lit"});
         TextureRef clouds;
-        const bool cloudy = f.clouds.bottomRadius > 0.0f;
+        const bool cloudy = f.clouds.bottomRadius > 0.0f; // only with air
         if (cloudy) {
             const uvec2 half = (size + 1u) / 2u;
             clouds = m_graph.createTexture({.width = half.x, .height = half.y, .format = kHdrFormat, .name = "clouds"});
@@ -592,14 +614,17 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
             [&](PassBuilder& p) {
                 p.use(hdr, Access::SampledCompute);
                 p.use(depth, Access::SampledCompute);
-                for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                if (air)
+                    for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                if (occluded) p.use(occlusion, Access::SampledCompute);
                 if (cloudy) p.use(clouds, Access::SampledCompute);
                 p.use(lit, Access::StorageWrite);
             },
             [=, this](PassContext& c) {
                 c.cmd.bind(m_atmosphere);
                 c.cmd.push(shader::AtmospherePush{frameAddress, c.sampled(hdr), c.sampled(depth), c.storage(lit),
-                                                  cloudy ? c.sampled(clouds) : gpu::kNoTexture});
+                                                  cloudy ? c.sampled(clouds) : gpu::kNoTexture,
+                                                  occluded ? c.sampled(occlusion) : gpu::kNoTexture});
                 c.cmd.dispatchPixels(size.x, size.y);
             });
     }

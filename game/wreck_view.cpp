@@ -89,6 +89,13 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
             }
             handles.push_back(materials.at(name));
         }
+        const std::string boxes = assetDirectory + "/collision/" + site.model + ".ini";
+        if (auto colliders = physics::loadColliders(boxes); !colliders)
+            LOG_WARN("story", "{} is not solid: {}", site.id, colliders.error());
+        else if (const auto found = colliders->find(model->variants.at(0).name); found != colliders->end())
+            wreck.collider = std::move(found->second);
+        else
+            LOG_WARN("story", "{} is not solid: {} has no {}", site.id, boxes, model->variants.at(0).name);
         for (const ModelLod& lod : model->variants.at(0).lods) {
             Level level{lod.error, {}};
             for (const ModelSubmesh& submesh : lod.submeshes) {
@@ -101,6 +108,13 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
         view->m_wrecks.push_back(std::move(wreck));
     }
     return view;
+}
+
+std::vector<flight::Hull> WreckView::hulls() const {
+    std::vector<flight::Hull> hulls;
+    for (const Wreck& wreck : m_wrecks)
+        if (!wreck.collider.boxes.empty()) hulls.push_back({&wreck.collider, wreck.position, wreck.orientation});
+    return hulls;
 }
 
 void WreckView::render(render::RenderScene& scene, u32 viewportHeight) const {

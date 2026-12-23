@@ -81,6 +81,19 @@ std::string measureWorld() {
         out += std::format("build a patch of {} x {} cells, level {}: {:.2f} ms\n", kCells, kCells, level, ms);
     }
 
+    // In the game a patch is usually built soon after its parent, whose samples the mesher then reuses.
+    f64 childMs = 0.0;
+    for (u32 i = 0; i < 6; ++i) {
+        const FacePoint p = directionToFace(directions[100 + i]);
+        const PatchId parent{p.face, 14, static_cast<u32>(p.s * 16383.0), static_cast<u32>(p.t * 16383.0)};
+        sink = sink + mesher.build(parent, 1, {})->boundingRadius;
+        childMs += 1e-3 * microsecondsEach(4, [&](u32 c) {
+                       const PatchId child{p.face, 15, 2 * parent.x + (c & 1), 2 * parent.y + (c >> 1)};
+                       sink = sink + mesher.build(child, 1, {})->boundingRadius;
+                   });
+    }
+    out += std::format("the same after its parent, level 15: {:.2f} ms\n", childMs / 6);
+
     // Over the sea, the ground is kilometres below the camera and little detail is wanted.
     dvec3 place = directions[0];
     while (surface.elevation(place, 0.0) < 200.0) place = randomDirection(random);

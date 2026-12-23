@@ -181,5 +181,5 @@ void main() {
     Instance instance = view.instances.v[inInstance];
     mat3 toWorldRows = mat3(instance.row0.xyz, instance.row1.xyz, instance.row2.xyz);
     s.normal = normalize(s.normal) * toWorldRows; // rows, so vector times matrix
-    outColor = vec4(shadeScene(pc.frame.v, s, normal * toWorldRows, inPosition), 1.0);
+    outColor = shadeScene(pc.frame.v, s, normal * toWorldRows, inPosition);
 }

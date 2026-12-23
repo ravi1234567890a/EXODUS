@@ -99,7 +99,7 @@ void ShipMode::stepWalker(f64 step) {
         const dvec3 up = glm::normalize(middle);
         m_obstacles.push_back({middle - up * 1.2, 1.2, 2.6}); // belly to back
     }
-    m_walker.step(m_walk, m_obstacles, step);
+    m_walker.step(m_walk, m_obstacles, step, m_hulls);
     m_walk.jump = false;
 }
 

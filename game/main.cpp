@@ -63,6 +63,7 @@ private:
             if (!play) return Error{play.error()};
             m_play = std::move(*play);
             m_play->session().useShip();
+            m_ship->setHulls(m_play->hulls());
             return Ok{};
         }
         if (options.scene != "materials") return Error{"unknown scene " + options.scene};

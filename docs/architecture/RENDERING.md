@@ -10,7 +10,7 @@ What the renderer does today, and what it does not do yet. Interfaces are docume
    indirect draw commands.
 2. **sun shadows**: draws the survivors into the four quarters of one 4096x4096 depth atlas.
 3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
-4. **water**: draws the sea over the land and its bed.
+4. **ambient occlusion** (compute, half size), then **water**: draws the sea over the land and its bed.
 5. **clouds** (compute, half size), then **atmosphere** (compute): puts the sky, haze and clouds over the picture.
 6. Scene hooks.
 7. **anti-aliasing** (compute): blends the picture with the frames before it.
@@ -100,7 +100,8 @@ colours now around the pixel, which removes what has newly appeared.
 ## Clouds (`shaders/clouds.comp`)
 
 A layer around the planet, 1.5 to 4.5 km up by default (`RenderScene::clouds`, `CloudDesc`), in scenes that have air.
-Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, cloud
+Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, groups of
+clouds over about 24 km, cloud
 shapes over kilometres and eroded edges nearby. No textures are used, made or shipped; the shapes are computed like the
 terrain's. Each ray takes up to 80 steps, with 5 more towards the sun from each step inside a cloud. Light scattered
 many times is a stand-in (an even glow that fades with depth as diffusion does), and the sky light comes from the
@@ -112,11 +113,28 @@ atmosphere's table. The air between camera and cloud hazes it. Octaves finer tha
 - The time on a real GPU has not been measured. The pass is probably the most expensive one added so far.
 - Not yet: cloud shadows on the ground, weather that follows biomes.
 
+## Ambient occlusion (`shaders/occlusion.comp`)
+
+Ground-truth ambient occlusion (Jimenez et al. 2016): two slices of six samples each side per pixel at half size, with
+normals rebuilt from the depth buffer. The sample pattern repeats every 4x4 pixels and moves every frame; the air pass
+averages over it, weighted by depth, as it enlarges the result. Surface shaders leave in the HDR image's alpha the share
+of each pixel's light that came from the surroundings, and only that share is dimmed, so sunlight is not. Because it is
+a share of brightness, the small difference in colour between sun and sky light is not kept apart.
+
+- `RenderSettings::ambientOcclusion` turns it off and `occlusionRadius` (2 m) sets how far it looks; the debug overlay
+  has the checkbox. It is off in debug views, and the sea takes none.
+- Memory: one 8-bit image at half size, 1 MiB at 2560x1600. Not timed on a real GPU.
+- Screen space only: what is off screen or behind the nearest surface does not occlude.
+
+The anti-aliasing, cloud and occlusion switches are read from `settings.ini` (`graphics.anti_aliasing`,
+`graphics.clouds`, `graphics.ambient_occlusion`) and saved there when changed in the overlay.
+
 ## Not implemented
 
 - Stars, cloud shadows, and volumetric shadows in the air.
 
-- Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, upscaling.
+- Bounced light: the ground does not light the undersides and shaded sides of things, so shadows are dark.
+- Screen-space reflections, global illumination, ray tracing, upscaling.
 - Motion vectors of moving objects (see Anti-aliasing).
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
 - Soft shadow edges that widen with distance from the caster.
