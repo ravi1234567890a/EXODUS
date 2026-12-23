@@ -2,6 +2,8 @@
 
 #include <doctest.h>
 
+#include <algorithm>
+
 using namespace exo;
 using namespace exo::gameplay;
 
@@ -99,4 +101,54 @@ TEST_CASE("wardens: getting away loses the Heat, and they go back to their posts
     CHECK(g.heat() == 0);
     CHECK(g.state.cargo.at("ferrite") == 5);
     CHECK(g.wardens.all().front().mode == Warden::Mode::Watching);
+}
+
+TEST_CASE("wardens: the chase grows with the Heat and ends with it") {
+    Guarded g;
+    const auto count = [&](Warden::Kind kind) {
+        return std::count_if(g.wardens.all().begin(), g.wardens.all().end(),
+                             [&](const Warden& w) { return w.kind == kind; });
+    };
+    const dvec3 away = at(500);
+    g.run(away, 1.0);
+    CHECK(g.wardens.all().size() == 1);
+    g.rules.alarm(1);
+    g.run(away, 0.1);
+    CHECK(count(Warden::Kind::Drone) == 1);
+    g.rules.alarm(3);
+    g.run(away, 0.1);
+    CHECK(count(Warden::Kind::Drone) == 3);
+    CHECK(count(Warden::Kind::Air) == 1);
+    g.state.heat.level = 0;
+    g.run(away, 0.1);
+    CHECK(g.wardens.all().size() == 1);
+}
+
+TEST_CASE("wardens: the air hunter keeps a ship in sight until it is outrun") {
+    Guarded g;
+    g.rules.alarm(3);
+    for (int i = 0; i < 100; ++i) g.wardens.update(g.rules, at(100, 0, 60), false, false, 0.05, true);
+    CHECK(g.wardens.seen());
+    CHECK(g.heat() == 3);
+    // Faster than it can follow, and far.
+    for (int i = 0; i < 600; ++i) g.wardens.update(g.rules, at(100 + 200.0 * i * 0.05, 0, 60), false, false, 0.05, true);
+    CHECK(g.heat() == 0);
+}
+
+TEST_CASE("wardens: a faction that hunts the player sends someone, who can be shut out") {
+    Guarded g;
+    g.state.standing["cutters"] = -80;
+    g.state.cargo["ferrite"] = 3;
+    const dvec3 away = at(2000); // nowhere near the guard
+    const auto bounty = [&] {
+        return std::any_of(g.wardens.all().begin(), g.wardens.all().end(),
+                           [](const Warden& w) { return w.kind == Warden::Kind::Bounty; });
+    };
+    g.run(away, g.content.tuning.hunterEvery + 1.0);
+    REQUIRE(bounty());
+    g.run(away, 0.1, false); // into the ship
+    CHECK_FALSE(bounty());
+    g.run(away, g.content.tuning.hunterEvery + 30.0); // standing still
+    CHECK(g.state.cargo.empty());
+    CHECK(g.heat() == 0);
 }

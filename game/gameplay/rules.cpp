@@ -1,6 +1,7 @@
 #include "gameplay/rules.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace exo::gameplay {
 namespace {
@@ -168,6 +169,7 @@ void Rules::apply(const std::vector<Effect>& effects) {
                 notify(Notice::Type::Offer, e.subject);
             break;
         case Effect::Type::Heat: alarm(e.amount); break;
+        case Effect::Type::ClearHeat: setHeat(0); break;
         case Effect::Type::Debt: m_state.debt = std::max<i64>(0, m_state.debt + e.amount); break;
         }
     }
@@ -349,6 +351,75 @@ bool Rules::choose(const std::string& choice, const std::string& option) {
         return true;
     }
     return false;
+}
+
+// Credits in `effects`, bettered by the standing: `sign` -1 takes the bonus off a price, +1 adds it to earnings.
+std::vector<Effect> Rules::priced(const std::vector<Effect>& effects, const std::string& faction, f64 sign) const {
+    const Standing where = standing(faction);
+    const f64 bonus = where == Standing::Family    ? m_content.tuning.familyBonus
+                      : where == Standing::Trusted ? m_content.tuning.trustedBonus
+                                                   : 0.0;
+    std::vector<Effect> out = effects;
+    for (Effect& e : out)
+        if (e.type == Effect::Type::Credits)
+            e.amount = static_cast<i64>(std::llround(static_cast<f64>(e.amount) * (1.0 + sign * bonus)));
+    return out;
+}
+
+std::string Rules::refusal(const Service& s) const {
+    if (static_cast<int>(standing(s.faction)) < s.atLeast)
+        return m_content.factions.at(s.faction).name + " will not deal with you";
+    for (const Effect& e : priced(s.cost, s.faction, -1.0)) {
+        if (e.type == Effect::Type::Take && count(e.subject) < e.amount)
+            return "needs " + std::to_string(e.amount) + " " + m_content.items.at(e.subject).name;
+        if (e.type == Effect::Type::Credits && m_state.credits < e.amount) return "not enough credits";
+    }
+    return {};
+}
+
+std::vector<Offer> Rules::services(bool atShip) const {
+    std::vector<Offer> out;
+    for (const auto& [id, s] : m_content.services) {
+        if (s.where == Service::Where::Ship ? !atShip : m_state.heat.level <= 0) continue;
+        if (static_cast<int>(standing(s.faction)) > s.atMost) continue;
+        std::string text = s.label;
+        for (const Effect& e : priced(s.cost, s.faction, -1.0))
+            if (e.type == Effect::Type::Credits) text += " for " + std::to_string(e.amount) + " cr";
+        for (const Effect& e : priced(s.effects, s.faction, 1.0))
+            if (e.type == Effect::Type::Credits) text += " (+" + std::to_string(e.amount) + " cr)";
+        out.push_back({id, std::move(text), refusal(s)});
+    }
+    return out;
+}
+
+bool Rules::buy(const std::string& service, bool atShip) {
+    const auto offers = services(atShip);
+    const auto offer = std::find_if(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == service; });
+    if (offer == offers.end() || !offer->refusal.empty()) return false;
+    const Service& s = m_content.services.at(service);
+    // Priced before anything changes, so that a service which raises standing charges the old price.
+    const std::vector<Effect> cost = priced(s.cost, s.faction, -1.0);
+    const std::vector<Effect> effects = priced(s.effects, s.faction, 1.0);
+    for (const Effect& e : cost) {
+        if (e.type == Effect::Type::Credits)
+            m_state.credits -= e.amount;
+        else
+            apply({e});
+    }
+    apply(effects);
+    updateObjectives();
+    return true;
+}
+
+std::string Rules::hunter() const {
+    for (const auto& [id, f] : m_content.factions)
+        if (standing(id) == Standing::Hunted) return id;
+    return {};
+}
+
+void Rules::ambushed() {
+    loseCargo();
+    notify(Notice::Type::Caught, {});
 }
 
 void Rules::setHeat(i64 level) {
