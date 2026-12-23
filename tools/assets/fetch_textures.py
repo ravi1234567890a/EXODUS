@@ -236,7 +236,7 @@ def license_table(assets):
 
 def with_license_table(text, assets):
     before, rest = text.split(TABLE_BEGIN)
-    _, after = rest.split(TABLE_END)
+    _, _, after = rest.partition(TABLE_END)  # later tables have their own markers
     return f"{before}{TABLE_BEGIN}\n{license_table(assets)}\n{TABLE_END}{after}"
 
 

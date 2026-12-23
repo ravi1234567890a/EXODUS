@@ -1,0 +1,8 @@
+# Craft material (tools/assets/build_craft.py). Rusty replacement panels.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+metallic = 1
+[textures]
+base_color = textures/metal_plate_02/albedo.ktx2
+normal = textures/metal_plate_02/normal.ktx2
+orm = textures/metal_plate_02/orm.ktx2
