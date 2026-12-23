@@ -300,6 +300,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         shift[3][0] = ndc.x;
         shift[3][1] = ndc.y;
         f.viewProjection = shift * f.viewProjection;
+        // Positions are rebuilt from the depth buffer, which was drawn shifted.
+        f.inverseViewProjection = glm::inverse(f.viewProjection);
         f.jitter = ndc * vec2(0.5f, -0.5f);
     }
     f.sunDirection = glm::normalize(scene.sunDirection);

@@ -565,3 +565,44 @@ TEST_CASE("anti-aliasing: a still picture gets smooth edges, and nothing trails 
         if (std::abs(int{again.pixels[i]} - int{reference.pixels[i]}) > 1) ++changed;
     CHECK(changed == 0);
 }
+
+// The test above passes even if the history is read a fraction of a pixel off, which only blurs. This one compares with
+// the average of many points in every pixel, which is what anti-aliasing is after.
+TEST_CASE("anti-aliasing: a still picture comes close to a supersampled one") {
+    RenderFixture f;
+    MaterialDef def;
+    def.baseColor = vec3(0.8f);
+    render::MeshInstance instance;
+    f.frame([&] {
+        auto box = f.renderer->meshes().add(render::makeBox(vec3(1.0f)));
+        REQUIRE(box.ok());
+        instance.mesh = *box;
+        instance.material = f.renderer->addMaterial(def);
+    });
+    f.scene.sunDirection = glm::normalize(vec3(0.2f, 0.3f, 1.0f));
+    for (int y = -3; y <= 3; ++y)
+        for (int x = -3; x <= 3; ++x) { // boxes a few pixels wide, each turned differently
+            instance.position = dvec3(0.5 * x, 0.5 * y, -6.0);
+            instance.orientation = glm::angleAxis(0.3f * static_cast<f32>(x + 7 * y), glm::normalize(vec3(0.3f, 0.2f, 1.0f)));
+            instance.scale = vec3(0.12f);
+            f.scene.instances.push_back(instance);
+        }
+    constexpr u32 kSide = 128, kFactor = 8;
+    f.renderer->settings.antiAliasing = false;
+    const Picture fine = f.render({kSide * kFactor, kSide * kFactor}, 1);
+    const Picture hard = f.render({kSide, kSide}, 1);
+    f.renderer->settings.antiAliasing = true;
+    const Picture smooth = f.render({kSide, kSide}, 48);
+    f64 hardError = 0.0, smoothError = 0.0; // in linear light
+    for (u32 y = 0; y < kSide; ++y)
+        for (u32 x = 0; x < kSide; ++x) {
+            f64 truth = 0.0;
+            for (u32 v = 0; v < kFactor; ++v)
+                for (u32 u = 0; u < kFactor; ++u) truth += fine.linear(x * kFactor + u, y * kFactor + v).x;
+            truth /= kFactor * kFactor;
+            hardError += std::abs(hard.linear(x, y).x - truth);
+            smoothError += std::abs(smooth.linear(x, y).x - truth);
+        }
+    MESSAGE("error against supersampled: anti-aliased ", smoothError, ", without ", hardError);
+    CHECK(smoothError < 0.6 * hardError);
+}
