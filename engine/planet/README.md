@@ -17,7 +17,8 @@
 ## Speed
 
 Terrain samples planets in batches, and noise is nearly all of the cost. `noise/lanes.inl` evaluates four points at once.
-It is compiled twice, for AVX2 and portably, and the planet picks one at run time. `CornerCache` keeps the gradients of
+It is compiled twice, for AVX2 and portably, and the planet picks one at run time. Visual Studio builds the AVX2 file with `/arch:AVX2`: without it, each patch took
+about five times as long. A Windows build therefore expects a CPU with AVX2 (2013 or later). `CornerCache` keeps the gradients of
 the last noise cell per octave, because neighbouring vertices share a cell in every coarse octave. None of this may change
 a result: tests compare the kernels, the batch splits and the one-point functions bit for bit.
 

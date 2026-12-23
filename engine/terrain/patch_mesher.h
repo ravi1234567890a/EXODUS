@@ -3,12 +3,17 @@
 #include "world/patch.h"
 #include "world/planet.h"
 
+#include <list>
+#include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace exo::terrain {
 
 struct MeshSettings {
     u32 cells = 64; // quads along a side; even
+    // Patches whose samples PatchMesher keeps for their children, about 135 KiB each with 64 cells; 0 keeps none.
+    u32 cachedParents = 512;
 };
 
 // Vertices are (cells + 1)^2 grid points, row by row in t, then 4 (cells + 1) skirt points: the edges in Edge order.
@@ -55,6 +60,23 @@ public:
                                                       const CancelToken& cancel) const override;
 
 private:
+    // What a child needs of its parent: a child's parent vertices are exactly grid points of the parent patch, so a
+    // parent that was built recently does not have to be sampled again. The meshes are the same bit for bit either way.
+    struct Height {
+        f64 elevation = 0.0;
+        dvec3 normal{0.0};
+    };
+    struct Cached {
+        std::shared_ptr<const std::vector<Height>> grid;
+        std::list<u64>::iterator age;
+        u8 childrenServed = 0; // one bit each; an entry is dropped once all four have had it
+    };
+    [[nodiscard]] std::shared_ptr<const std::vector<Height>> takeParent(const PatchId& id) const;
+    void keep(const PatchId& id, std::vector<Height> grid) const;
+
+    mutable std::mutex m_mutex;
+    mutable std::list<u64> m_ages; // most recently used first
+    mutable std::unordered_map<u64, Cached> m_cache;
     const PlanetSurface& m_surface;
     MeshSettings m_settings;
     std::vector<f64> m_errors;
