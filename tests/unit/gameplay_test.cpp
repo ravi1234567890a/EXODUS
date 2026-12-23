@@ -3,6 +3,7 @@
 #include "gameplay/deposits.h"
 #include "gameplay/rules.h"
 #include "gameplay/save.h"
+#include "planet/biome.h"
 
 #include <doctest.h>
 
@@ -10,10 +11,6 @@
 #include <array>
 #include <filesystem>
 #include <limits>
-
-#if __has_include("planet/biome.h")
-#include "planet/biome.h"
-#endif
 
 using namespace exo;
 using namespace exo::gameplay;
@@ -86,13 +83,11 @@ TEST_CASE("gameplay data: loads, and mistakes are refused with a reason") {
     refused("[thing.a]\nx = 1\n", "unknown kind");
 }
 
-#if __has_include("planet/biome.h")
 TEST_CASE("gameplay data: biome names match the planet's table") {
     REQUIRE(kBiomeNameCount == planet::kBiomeCount);
     for (int i = 0; i < kBiomeNameCount; ++i)
         CHECK(std::string(kBiomeNames[i]) == planet::biomeName(static_cast<planet::Biome>(i)));
 }
-#endif
 
 TEST_CASE("gameplay: the first planet can be finished with the sites in any order") {
     std::array<std::string, 3> sites = {"bow_manifest", "core_engine", "habitat_recorder"};
