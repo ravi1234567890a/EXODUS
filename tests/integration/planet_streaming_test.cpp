@@ -20,14 +20,26 @@ using terrain::LodFrame;
 
 namespace {
 
+// Sanitizer builds are many times slower. They do the same things with less of them: their job is to catch bad memory
+// use, and the ordinary builds judge the planet at full size.
+#ifdef EXO_TEST_SANITIZED
+constexpr f64 kStillPixelError = 32.0;
+constexpr u32 kErrorSamples = 2000;
+constexpr u32 kCells = 8;
+constexpr u32 kMaxLevel = 14;
+#else
+constexpr f64 kStillPixelError = 8.0; // coarser than the game, to settle within seconds
+constexpr u32 kErrorSamples = 20000;
 constexpr u32 kCells = 16; // a quarter of the game's, so that a whole flight takes seconds
+constexpr u32 kMaxLevel = terrain::LodSettings{}.maxLevel;
+#endif
 constexpr f64 kPixelsPerRadian = 1000.0;
 
 struct World {
     explicit World(f64 pixelError = terrain::LodSettings{}.pixelError) { lodSettings.pixelError = pixelError; }
     planet::EarthlikeSurface surface{{.seed = Seed{2026}, .radius = 1.5e6}};
     terrain::MeshSettings mesh{kCells};
-    terrain::LodSettings lodSettings;
+    terrain::LodSettings lodSettings{.maxLevel = kMaxLevel};
     std::vector<f64> errors = terrain::estimateLevelErrors(surface, mesh, lodSettings.maxLevel);
     std::shared_ptr<const TerrainPatchBuilder> mesher = std::make_shared<terrain::PatchMesher>(surface, mesh, errors);
     dvec3 landing = findLand();
@@ -197,7 +209,7 @@ TEST_CASE("planet streaming: from orbit to the ground without holes, cracks or r
 }
 
 TEST_CASE("planet streaming: a still camera settles, on the same patches with the same bits however jobs are run") {
-    const World world(8.0); // coarser than the game, to settle within seconds
+    const World world(kStillPixelError);
     const dvec3 camera = cameraAt(world, 1000, 1000);
     std::vector<std::shared_ptr<const TerrainPatch>> first;
     for (const u32 workers : {1u, 3u}) {
@@ -208,7 +220,8 @@ TEST_CASE("planet streaming: a still camera settles, on the same patches with th
         int frames = 0;
         size_t drawn = 0;
         f64 mainThreadMs = 0.0;
-        for (int still = 0; still < 60 && frames < 20000; ++frames) {
+        const auto began = Clock::now();
+        for (int still = 0; still < 60 && millisecondsSince(began) < 240e3; ++frames) {
             const auto start = Clock::now();
             f = &streamer.frame(camera, 1.0 / 60.0);
             mainThreadMs = std::max(mainThreadMs, millisecondsSince(start));
@@ -216,7 +229,7 @@ TEST_CASE("planet streaming: a still camera settles, on the same patches with th
             drawn = f->drawn.size();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        REQUIRE(frames < 20000);
+        REQUIRE(millisecondsSince(began) < 240e3);
         std::vector<std::shared_ptr<const TerrainPatch>> patches;
         u8 deepest = 0;
         for (const auto& d : f->drawn) {
@@ -249,7 +262,7 @@ TEST_CASE("planet streaming: estimated level errors cover 98% of the real planet
     for (u32 level = 0; level <= world.lodSettings.maxLevel; level += 3) {
         f64 worst = 0.0;
         u32 above = 0;
-        constexpr u32 kSamples = 20000;
+        constexpr u32 kSamples = kErrorSamples;
         const f64 wavelength = terrain::levelWavelength(planet, kCells, level);
         for (u32 k = 0; k < kSamples; ++k) {
             const PatchId id{static_cast<u8>(random.below(6)), static_cast<u8>(level), random.below(1u << level),
