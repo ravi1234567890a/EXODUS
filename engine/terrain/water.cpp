@@ -11,8 +11,11 @@ namespace {
 
 constexpr f64 kTau = 6.283185307179586;
 const f64 kPeriod = shader::WATER_PERIOD;
-constexpr f64 kSkirtDepth = 0.02; // of the vertex spacing, as for land
-constexpr f64 kDryMargin = 0.5;   // of the vertex spacing: land this high above the sea cannot hide an inlet
+constexpr f64 kSkirtDepth = 0.02;  // of the vertex spacing, as for land
+constexpr f64 kDryMargin = 0.5;    // of the vertex spacing: ground this high above the water cannot hide an inlet
+constexpr f64 kNoWater = -1e8;     // below this, elevationsAndWater means there is none
+constexpr f64 kInlandDepth = 0.35; // metres: how deep inland water is to the waves
+constexpr f64 kInlandRise = 1.0;   // metres above sea level by which water counts as inland
 
 struct Wave {
     f64 x, y, z;   // cycles per period
@@ -101,24 +104,30 @@ f64 waveReach() {
     return sum;
 }
 
+f64 waveDepth(const PlanetDesc& planet, f64 level, f64 depth) {
+    const f64 inland = planet.hasOcean ? ramp(0.0, kInlandRise, level - planet.seaLevel) : 1.0;
+    return depth + (std::min(depth, kInlandDepth) - depth) * inland;
+}
+
 std::optional<WaterPoint> waterAt(const PlanetSurface& surface, const dvec3& direction, f64 seconds) {
     const PlanetDesc& planet = surface.desc();
-    if (!planet.hasOcean) return std::nullopt;
-    const f64 depth = planet.seaLevel - surface.elevation(direction, 0.0);
-    if (depth <= 0) return std::nullopt;
+    f64 ground = 0, level = 0;
+    surface.elevationsAndWater({&direction, 1}, 0.0, {&ground, 1}, {&level, 1});
+    const f64 depth = level - ground;
+    if (level < kNoWater || depth <= 0) return std::nullopt;
 
     const shader::WaterWaves waves = waterWaves(seconds, planet.surfaceGravity);
-    const f64 sea = planet.radius + planet.seaLevel;
-    // Waves move water sideways, so find the point of the flat sea that ends up above `direction`. The steepness sum
+    const f64 flat = planet.radius + level, felt = waveDepth(planet, level, depth);
+    // Waves move water sideways, so find the point of the flat water that ends up above `direction`. The steepness sum
     // is well below 1, so each step closes most of the remaining gap.
     dvec3 from = direction;
     Shape<f64> s{};
     dvec3 point{};
     for (int k = 0; k < 12; ++k) {
-        s = shape<f64>(waves, wrap(from * sea), from, depth, 0.0);
-        point = from * sea + s.offset;
+        s = shape<f64>(waves, wrap(from * flat), from, felt, 0.0);
+        point = from * flat + s.offset;
         const dvec3 miss = direction - glm::normalize(point);
-        if (glm::dot(miss, miss) * sea * sea < 1e-8) break; // 0.1 mm
+        if (glm::dot(miss, miss) * flat * flat < 1e-8) break; // 0.1 mm
         from = glm::normalize(from + miss);
     }
     return WaterPoint{glm::length(point) - planet.radius, depth, s.normal};
@@ -133,58 +142,82 @@ std::unique_ptr<WaterPatch> WaterMesher::build(const PatchId& id, u32 version, c
     const PlanetDesc& planet = m_surface.desc();
     const u32 n = m_settings.cells, side = n + 1;
     const f64 wavelength = levelWavelength(planet, n, id.level);
-    const f64 sea = planet.radius + planet.seaLevel;
 
     auto patch = std::make_unique<WaterPatch>();
     patch->id = id;
     patch->version = version;
     patch->spacing = vertexSpacing(planet, n, id.level);
-    patch->origin = patchDirection(id, n / 2, n / 2, n) * sea;
-    if (!planet.hasOcean) return patch;
 
     std::vector<dvec3> directions(gridVertexCount(n));
-    std::vector<f64> depth(directions.size()), parent(directions.size(), 0.0);
-    std::vector<dvec3> coarse(side);
-    std::vector<f64> elevations(side);
+    std::vector<f64> ground(directions.size()), level(directions.size()), depth(directions.size());
+    f64 lowest = 1e30, highest = -1e30, shallowest = 1e30, deepest = -1e30;
+    bool water = false;
     for (u32 j = 0; j < side; ++j) {
         if (cancel.cancelled()) return nullptr;
-        const std::span row = std::span(directions).subspan(size_t{j} * side, side);
+        const size_t first = size_t{j} * side;
+        const std::span row = std::span(directions).subspan(first, side);
         for (u32 i = 0; i < side; ++i) row[i] = patchDirection(id, i, j, n);
-        m_surface.elevations(row, wavelength, elevations);
-        for (u32 i = 0; i < side; ++i) depth[j * side + i] = planet.seaLevel - elevations[i];
+        m_surface.elevationsAndWater(row, wavelength, std::span(ground).subspan(first, side),
+                                     std::span(level).subspan(first, side));
+        for (size_t at = first; at < first + side; ++at) {
+            water = water || level[at] >= kNoWater;
+            // Where there is no water at all, keep a flat level below the ground.
+            if (level[at] < kNoWater) level[at] = std::min(planet.seaLevel, ground[at] - 1.0);
+            depth[at] = level[at] - ground[at];
+            const f64 seen = std::max(level[at], ground[at]);
+            lowest = std::min(lowest, seen);
+            highest = std::max(highest, seen);
+            shallowest = std::min(shallowest, depth[at]);
+            deepest = std::max(deepest, depth[at]);
+        }
     }
-    const auto [low, high] = std::minmax_element(depth.begin(), depth.end());
-    patch->minDepth = static_cast<f32>(*low);
-    patch->maxDepth = static_cast<f32>(*high);
-    if (*high < -kDryMargin * patch->spacing) return patch; // dry land all over
+    patch->minSurface = static_cast<f32>(lowest);
+    patch->maxSurface = static_cast<f32>(highest);
+    patch->minDepth = static_cast<f32>(shallowest);
+    patch->maxDepth = static_cast<f32>(deepest);
+    const size_t centre = size_t{n / 2} * side + n / 2;
+    patch->origin = directions[centre] * (planet.radius + level[centre]);
+    if (!water || deepest < -kDryMargin * patch->spacing) return patch; // dry all over
 
     // What the parent has at its vertices: every second point of every second row.
+    std::vector<f64> parentLevel = level, parentDepth = depth;
+    std::vector<dvec3> coarse(side);
+    std::vector<f64> coarseGround(side), coarseLevel(side);
     for (u32 j = 0; id.level > 0 && j < side; j += 2) {
         if (cancel.cancelled()) return nullptr;
         const u32 count = n / 2 + 1;
         for (u32 k = 0; k < count; ++k) coarse[k] = directions[j * side + 2 * k];
-        m_surface.elevations(std::span(coarse).first(count), 2.0 * wavelength, std::span(elevations).first(count));
-        for (u32 k = 0; k < count; ++k) parent[j * side + 2 * k] = planet.seaLevel - elevations[k];
+        m_surface.elevationsAndWater(std::span(coarse).first(count), 2.0 * wavelength,
+                                     std::span(coarseGround).first(count), std::span(coarseLevel).first(count));
+        for (u32 k = 0; k < count; ++k) {
+            const size_t at = j * side + 2 * k;
+            parentLevel[at] =
+                coarseLevel[k] < kNoWater ? std::min(planet.seaLevel, coarseGround[k] - 1.0) : coarseLevel[k];
+            parentDepth[at] = parentLevel[at] - coarseGround[k];
+        }
     }
 
     patch->vertices.resize(patchVertexCount(n));
     for (u32 j = 0; j < side; ++j)
         for (u32 i = 0; i < side; ++i) {
             const u32 at = j * side + i;
-            const dvec3 position = directions[at] * sea;
+            const dvec3 position = directions[at] * (planet.radius + level[at]);
             WaterVertex& v = patch->vertices[at];
             v.position = vec3(position - patch->origin);
+            v.level = static_cast<f32>(level[at]);
             v.depth = static_cast<f32>(depth[at]);
+            v.waveDepth = static_cast<f32>(waveDepth(planet, level[at], depth[at]));
             v.morphOffset = v.parentStep = vec3(0);
-            v.parentDepths[0] = v.parentDepths[1] = v.depth;
+            v.parentWaveDepths[0] = v.parentWaveDepths[1] = v.waveDepth;
             if (id.level == 0) continue;
             const ParentEnds e = parentEnds(i, j);
             const u32 a = e.j0 * side + e.i0, b = e.j1 * side + e.i1;
-            const dvec3 pa = directions[a] * sea, pb = directions[b] * sea;
+            const dvec3 pa = directions[a] * (planet.radius + parentLevel[a]);
+            const dvec3 pb = directions[b] * (planet.radius + parentLevel[b]);
             v.morphOffset = vec3(0.5 * (pa + pb) - position);
             v.parentStep = vec3(0.5 * (pb - pa));
-            v.parentDepths[0] = static_cast<f32>(parent[a]);
-            v.parentDepths[1] = static_cast<f32>(parent[b]);
+            v.parentWaveDepths[0] = static_cast<f32>(waveDepth(planet, parentLevel[a], parentDepth[a]));
+            v.parentWaveDepths[1] = static_cast<f32>(waveDepth(planet, parentLevel[b], parentDepth[b]));
         }
 
     const f64 skirt = kSkirtDepth * patch->spacing;
@@ -195,7 +228,8 @@ std::unique_ptr<WaterPatch> WaterMesher::build(const PatchId& id, u32 version, c
         v.position -= vec3(directions[p.y * side + p.x] * skirt);
     }
     for (const WaterVertex& v : patch->vertices)
-        patch->boundingRadius = std::max(patch->boundingRadius, f64{glm::length(v.position)});
+        patch->boundingRadius = std::max(
+            {patch->boundingRadius, f64{glm::length(v.position)}, f64{glm::length(v.position + v.morphOffset)}});
     patch->boundingRadius += waveReach() * (1.0 + shader::WATER_STEEPNESS);
     return patch;
 }
@@ -203,7 +237,7 @@ std::unique_ptr<WaterPatch> WaterMesher::build(const PatchId& id, u32 version, c
 PlanetDesc waterPlanet(const PlanetDesc& planet) {
     PlanetDesc sea = planet;
     sea.minElevation = planet.seaLevel - waveReach();
-    sea.maxElevation = planet.seaLevel + waveReach();
+    sea.maxElevation = std::max(planet.maxElevation, planet.seaLevel) + waveReach();
     return sea;
 }
 
@@ -236,11 +270,11 @@ WaterSurfacePoint waterVertexShape(const shader::WaterWaves& waves, const vec3& 
     const auto at = [&](const vec3& position, f32 depth, f32 gap) {
         return waterWaveShape(waves, wrappedOrigin + position, glm::normalize(origin + position), depth, gap);
     };
-    WaterSurfacePoint p = at(v.position, v.depth, spacing);
+    WaterSurfacePoint p = at(v.position, v.waveDepth, spacing);
     if (morph > 0.0f) {
         const vec3 middle = v.position + v.morphOffset;
-        const WaterSurfacePoint a = at(middle - v.parentStep, v.parentDepths[0], 2.0f * spacing);
-        const WaterSurfacePoint b = at(middle + v.parentStep, v.parentDepths[1], 2.0f * spacing);
+        const WaterSurfacePoint a = at(middle - v.parentStep, v.parentWaveDepths[0], 2.0f * spacing);
+        const WaterSurfacePoint b = at(middle + v.parentStep, v.parentWaveDepths[1], 2.0f * spacing);
         p.offset = glm::mix(p.offset, 0.5f * (a.offset + b.offset), morph);
         p.normal = glm::normalize(glm::mix(p.normal, glm::normalize(a.normal + b.normal), morph));
     }

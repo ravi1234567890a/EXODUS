@@ -41,7 +41,8 @@ private:
             const game::PlanetViewSettings view{
                 .seed = static_cast<u64>(settings.getInt("game.seed", 7)),
                 .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
-                .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5)};
+                .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5),
+                .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000))};
             // The planet's inertial frame and the surface that turns with it. The scene is built in the latter.
             const FrameId inertial = frames.create({});
             const flight::PlanetFrames planetFrames{inertial, frames.create(inertial)};
@@ -112,6 +113,7 @@ private:
             ImGui::Text("altitude %.0f m", m_planet->altitude());
             ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
                         s.residentBytes >> 20, s.refused);
+            ImGui::Text("scenery: %zu objects", m_planet->objectsDrawn());
             if (!m_ship->flying())
                 ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
         }

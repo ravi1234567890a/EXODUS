@@ -81,6 +81,7 @@ int Application::run(int argc, char** argv) {
         code = 1;
     } else {
         loop();
+        if (m_startFailed) code = 1;
         if (Status b = writeBenchmark(); !b) {
             LOG_ERROR("app", "{}", b.error());
             code = 1;
@@ -197,19 +198,20 @@ void Application::loop() {
             if (Status s = onStart(); !s) {
                 LOG_ERROR("app", "{}", s.error());
                 m_exit = true;
+                m_startFailed = true;
             }
         }
         m_scene.clear();
         m_scene.time += delta;
         {
             PROFILE_ZONE("build scene");
-            onRender(m_scene);
+            if (!m_startFailed) onRender(m_scene); // the game is only half made if it failed to start
         }
         if (m_ui) {
             m_ui->beginFrame();
             if (m_showOverlay) {
                 drawOverlay();
-                onDebugUi();
+                if (!m_startFailed) onDebugUi();
             }
         }
         ++rendered;

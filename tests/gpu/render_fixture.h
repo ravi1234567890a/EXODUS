@@ -78,9 +78,9 @@ public:
     }
 
     // A one-colour texture. Test input only; the game's materials are photographs.
-    gpu::TextureHandle solid(u8 r, u8 g, u8 b, Format format = Format::RGBA8Unorm) {
+    gpu::TextureHandle solid(u8 r, u8 g, u8 b, Format format = Format::RGBA8Unorm, u8 a = 255) {
         const auto t = device->createTexture({.width = 1, .height = 1, .format = format, .name = "test"});
-        const u8 pixel[4] = {r, g, b, 255};
+        const u8 pixel[4] = {r, g, b, a};
         device->upload(t, 0, 0, std::as_bytes(std::span(pixel)));
         return t;
     }
@@ -155,14 +155,15 @@ private:
 class WaterStand final : public terrain::ResidentPatches {
 public:
     WaterStand(RenderFixture& f, const PlanetSurface& surface, u32 cells = 32)
-        : m_fixture(f), m_sea(static_cast<f32>(surface.desc().seaLevel)), m_mesher(surface, {cells}),
+        : m_fixture(f), m_mesher(surface, {cells}),
           m_lod(terrain::waterPlanet(surface.desc()),
                 terrain::waterLevelErrors(surface.desc(), cells, terrain::waterMaxLevel(surface.desc(), cells)),
                 {.maxLevel = terrain::waterMaxLevel(surface.desc(), cells), .fadeSeconds = 0.0}) {
         f.frame([&] { f.renderer->water().setTopology(cells); });
     }
     std::optional<Elevations> find(const PatchId& id) const override {
-        return m_resident.contains(id.key()) ? std::optional(Elevations{m_sea, m_sea}) : std::nullopt;
+        const auto it = m_resident.find(id.key());
+        return it != m_resident.end() ? std::optional(it->second.surface) : std::nullopt;
     }
     void settle(const dvec3& position, f64 pixelsPerRadian) {
         size_t lastDrawn = 0;
@@ -176,24 +177,29 @@ public:
             if (missing.empty()) continue;
             m_fixture.scene.water.items.clear();
             m_fixture.frame([&] {
-                for (const PatchId& id : missing)
-                    m_resident[id.key()] = m_fixture.renderer->water().upload(*m_mesher.build(id, 1, {}));
+                for (const PatchId& id : missing) {
+                    const auto patch = m_mesher.build(id, 1, {});
+                    m_resident[id.key()] = {m_fixture.renderer->water().upload(*patch),
+                                            {patch->minSurface, patch->maxSurface}};
+                }
             });
         }
         const auto& f = m_lod.update({position, pixelsPerRadian}, *this, 1.0);
         auto& w = m_fixture.scene.water;
         w.morph = f.morph;
-        w.seaLevel = m_sea;
         w.items.clear();
-        for (const auto& d : f.drawn) w.items.push_back({m_resident.at(d.id.key()), d});
+        for (const auto& d : f.drawn) w.items.push_back({m_resident.at(d.id.key()).patch, d});
     }
 
 private:
     RenderFixture& m_fixture;
-    f32 m_sea;
     terrain::WaterMesher m_mesher;
     terrain::LodSelector m_lod;
-    std::map<u64, render::WaterPatchHandle> m_resident;
+    struct Resident {
+        render::WaterPatchHandle patch;
+        Elevations surface;
+    };
+    std::map<u64, Resident> m_resident;
 };
 
 } // namespace exo::test

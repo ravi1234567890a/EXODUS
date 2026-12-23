@@ -29,7 +29,11 @@ public:
     }
     const PlanetDesc& desc() const override { return m_desc; }
     f64 elevation(const dvec3& d, f64 minWavelength) const override { return m_land.elevation(d, minWavelength); }
-    SurfaceSample sample(const dvec3& d, f64 minWavelength) const override { return m_land.sample(d, minWavelength); }
+    SurfaceSample sample(const dvec3& d, f64 minWavelength) const override {
+        SurfaceSample s = m_land.sample(d, minWavelength);
+        if (m_desc.hasOcean) s.waterElevation = m_desc.seaLevel;
+        return s;
+    }
 
 private:
     test::WavePlanet m_land{1.5e6, 1.0e6, 50.0};
@@ -123,9 +127,11 @@ TEST_CASE("water: patches carry depth, and dry ones carry nothing") {
             const dvec3 d = patchDirection(id, i, j, kCells);
             REQUIRE(glm::distance(patch->origin + dvec3(v.position), d * testPlanet().desc().radius) < 1e-4);
             REQUIRE(v.depth == static_cast<f32>(-testPlanet().elevation(d, wavelength)));
+            REQUIRE(v.level == 0.0f);
+            REQUIRE(v.waveDepth == v.depth); // the sea
             if (i % 2 == 0 && j % 2 == 0) {
                 REQUIRE(v.parentStep == vec3(0));
-                REQUIRE(v.parentDepths[0] == static_cast<f32>(-testPlanet().elevation(d, 2.0 * wavelength)));
+                REQUIRE(v.parentWaveDepths[0] == static_cast<f32>(-testPlanet().elevation(d, 2.0 * wavelength)));
             }
         }
 
@@ -186,7 +192,7 @@ class Store final : public ResidentPatches {
 public:
     std::optional<Elevations> find(const PatchId& id) const override {
         if (!m_patches.contains(id.key())) return {};
-        return Elevations{0.0f, 0.0f};
+        return Elevations{get(id).minSurface, get(id).maxSurface};
     }
     const WaterPatch& get(const PatchId& id) const { return *m_patches.at(id.key()); }
     void serve(const LodFrame& f) {
@@ -235,7 +241,7 @@ TEST_CASE("water: the selected patches meet without cracks, waves included") {
                 const auto place = [&](u32 i, u32 j) {
                     const WaterVertex& v = p.vertices[j * (kCells + 1) + i];
                     const f32 distance = static_cast<f32>(glm::distance(p.origin + dvec3(v.position), view.position));
-                    const f32 morph = morphFactor(f.morph, d, i, j, kCells, distance, 0.0f);
+                    const f32 morph = morphFactor(f.morph, d, i, j, kCells, distance, v.level);
                     return p.origin + dvec3(waterVertexShape(waves, waterWrap(p.origin), vec3(p.origin), v,
                                                              static_cast<f32>(p.spacing), morph)
                                                 .offset);
@@ -288,10 +294,15 @@ TEST_CASE("water benchmark on the Earth-like planet (run with --no-skip)" * doct
     }
 
     struct Built final : ResidentPatches {
-        std::map<u64, bool> patches;
+        struct Seen {
+            bool wet;
+            std::pair<f32, f32> surface;
+        };
+        std::map<u64, Seen> patches;
         std::optional<Elevations> find(const PatchId& id) const override {
             if (!patches.contains(id.key())) return {};
-            return Elevations{0.0f, 0.0f};
+            const auto [low, high] = patches.at(id.key()).surface;
+            return Elevations{low, high};
         }
     };
     for (const f64 height : {2.0, 1000.0, 3.0e5}) {
@@ -305,14 +316,96 @@ TEST_CASE("water benchmark on the Earth-like planet (run with --no-skip)" * doct
                 const auto start = Clock::now();
                 const auto patch = mesher.build(r.id, 0, {});
                 ms += std::chrono::duration<f64, std::milli>(Clock::now() - start).count();
-                built.patches[r.id.key()] = !patch->vertices.empty();
+                built.patches[r.id.key()] = {!patch->vertices.empty(), {patch->minSurface, patch->maxSurface}};
             }
         const LodFrame& f = lod.update(view, built, 1.0);
         size_t drawn = 0, visible = 0;
         for (const DrawnPatch& d : f.drawn)
-            if (built.patches.at(d.id.key())) ++drawn, visible += d.aboveHorizon;
+            if (built.patches.at(d.id.key()).wet) ++drawn, visible += d.aboveHorizon;
         MESSAGE("camera ", height, " m: ", built.patches.size(), " patches built, ", ms / built.patches.size(),
                 " ms each; ", drawn, " wet drawn, ", visible, " above the horizon, ",
                 static_cast<f64>(visible * 2 * cells * cells) / 1e6, " M triangles");
     }
+}
+
+TEST_CASE("water: rivers and lakes of the Earth-like planet stand above the sea, calm, and have no cracks") {
+    const planet::EarthlikeSurface earth({.seed = Seed{42}.child("planet")});
+    const PlanetDesc& desc = earth.desc();
+
+    // Water well above sea level, found by trying random places.
+    Random random(Seed{4}.child("inland"));
+    dvec3 river{0};
+    f64 level = 0, depth = 0;
+    for (int tries = 0; tries < 2'000'000 && river == dvec3(0); ++tries) {
+        const dvec3 d = glm::normalize(dvec3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1)));
+        const SurfaceSample s = earth.sample(d, 0.0);
+        if (s.waterElevation > 50.0 && s.waterElevation - s.elevation > 1.0)
+            river = d, level = s.waterElevation, depth = s.waterElevation - s.elevation;
+    }
+    REQUIRE(river != dvec3(0));
+
+    const auto found = waterAt(earth, river, 10.0);
+    REQUIRE(found);
+    CHECK(found->depth == doctest::Approx(depth));
+    CHECK(std::abs(found->height - level) < 0.15); // ripples, no swell
+    CHECK(waveDepth(desc, level, depth) <= 0.35);
+    CHECK(waveDepth(desc, desc.seaLevel, 40.0) == 40.0);
+
+    const PlanetDesc waters = waterPlanet(desc);
+    CHECK(waters.maxElevation >= desc.maxElevation);
+    const u32 maxLevel = waterMaxLevel(waters, kCells);
+    const auto waves = waterWaves(10.0, desc.surfaceGravity);
+
+    struct Built final : ResidentPatches {
+        std::map<u64, std::unique_ptr<WaterPatch>> patches;
+        std::optional<Elevations> find(const PatchId& id) const override {
+            const auto it = patches.find(id.key());
+            if (it == patches.end()) return {};
+            return Elevations{it->second->minSurface, it->second->maxSurface};
+        }
+    } built;
+    const WaterMesher mesher(earth, {kCells});
+    LodSelector lod(waters, waterLevelErrors(waters, kCells, maxLevel), {.pixelError = 4, .maxLevel = maxLevel});
+    const LodView view{river * (desc.radius + level + 2.0), kPixels};
+    for (int i = 0; i < 60; ++i)
+        for (const PatchRequest& r : lod.update(view, built, 1.0).requests)
+            if (!built.patches.contains(r.id.key())) built.patches[r.id.key()] = mesher.build(r.id, 0, {});
+    const LodFrame& f = lod.update(view, built, 1.0);
+
+    u32 finest = 0;
+    std::unordered_map<dvec3, dvec3, DirectionHash> seen;
+    f64 worst = 0;
+    for (const DrawnPatch& d : f.drawn) {
+        const WaterPatch& p = *built.patches.at(d.id.key());
+        if (p.vertices.empty()) continue;
+        finest = std::max<u32>(finest, d.id.level);
+        const auto place = [&](u32 i, u32 j) {
+            const WaterVertex& v = p.vertices[j * (kCells + 1) + i];
+            const f32 distance = static_cast<f32>(glm::distance(p.origin + dvec3(v.position), view.position));
+            const f32 morph = morphFactor(f.morph, d, i, j, kCells, distance, v.level);
+            return p.origin + dvec3(waterVertexShape(waves, waterWrap(p.origin), vec3(p.origin), v,
+                                                     static_cast<f32>(p.spacing), morph)
+                                        .offset);
+        };
+        const f64 size = 1.5e6 * maxPatchDiameter(d.id.level);
+        for (u32 k = 0; k < gridVertexCount(kCells); ++k) {
+            const uvec2 g = gridPoint(k, kCells);
+            const bool sSide = g.x == 0 || g.x == kCells, tSide = g.y == 0 || g.y == kCells;
+            if (!sSide && !tSide) continue;
+            const dvec3 at = place(g.x, g.y);
+            const u32 along = sSide ? g.y : g.x;
+            const size_t edge = sSide ? (g.x ? 1 : 0) : (g.y ? 3 : 2);
+            if (along % 2 == 1 && d.edges[edge].lo == 1 && d.edges[edge].hi == 1) {
+                const u32 ds = sSide ? 0 : 1, dt = sSide ? 1 : 0;
+                const dvec3 middle = 0.5 * (place(g.x - ds, g.y - dt) + place(g.x + ds, g.y + dt));
+                worst = std::max(worst, glm::distance(middle, at) / (1e-3 + 3e-7 * size));
+            }
+            const auto [it, isNew] = seen.try_emplace(patchDirection(d.id, g.x, g.y, kCells), at);
+            if (!isNew) worst = std::max(worst, glm::distance(it->second, at) / (1e-3 + 3e-7 * size));
+        }
+    }
+    MESSAGE("water at ", level, " m: ", f.drawn.size(), " patches, finest level ", finest, ", worst gap ", worst,
+            " of the allowance");
+    CHECK(finest == maxLevel); // full detail next to a river high above the sea
+    CHECK(worst < 1.0);
 }

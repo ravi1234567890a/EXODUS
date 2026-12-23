@@ -24,3 +24,9 @@ A world position is `cell.origin + instance.position`.
   lower density is a subset of a higher one.
 - Collected objects are filtered when read, so collecting one rebuilds nothing. Saving the set to disk is not done yet.
 - Priorities are on the terrain's scale (pixels of error), so near scenery ranks below coarse terrain.
+
+## Drawing
+
+`visible.h` picks what to draw and at which level of detail. The game (`game/scenery.cpp`) draws it with the models
+named in `assets/scatter/earthlike.models`. Models are built locally with `tools/assets/fetch_models.py` and
+`build_models.py`; without them the planet is drawn bare. Broadleaf and pine trees have no model yet.
