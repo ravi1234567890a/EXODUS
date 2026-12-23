@@ -45,7 +45,8 @@ protected:
     // `alpha` is how far real time is into the next fixed step, for interpolating motion.
     virtual void onUpdate(f64 /*delta*/, f64 /*alpha*/) {}
     virtual void onRender(render::RenderScene& /*scene*/) {}
-    virtual void onDebugUi() {}
+    virtual void onDebugUi() {} // developer panels: only while they are shown (F1)
+    virtual void onHud() {}     // the game's own display: every frame that has a window
     virtual void onStop() {} // the GPU is idle, and everything still exists
 
     void requestExit() { m_exit = true; }
@@ -75,7 +76,7 @@ private:
     FrameStats m_recent{240}, m_all;
     std::vector<f64> m_gpuTotals;
     f64 m_workerMs = 0;
-    bool m_started = false, m_exit = false, m_showOverlay = true;
+    bool m_started = false, m_exit = false, m_showOverlay = false;
     bool m_startFailed = false;
 };
 
