@@ -52,7 +52,8 @@ private:
                                                {.sites = game::siteRequests(*content)});
         if (!planet) return Error{planet.error()};
         m_planet = std::move(*planet);
-        auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
+        auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings,
+                                                  EXODUS_SOURCE_ASSETS);
         if (!ship) return Error{ship.error()};
         m_ship = std::move(*ship);
         std::filesystem::remove(m_out + "/slot.sav");

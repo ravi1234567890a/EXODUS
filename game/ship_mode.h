@@ -37,7 +37,7 @@ public:
     // Between Device::beginFrame and endFrame.
     static Result<std::unique_ptr<ShipMode>> create(render::Renderer& renderer, FrameTree& frames,
                                                     flight::PlanetFrames planetFrames, PlanetView& view, Input& input,
-                                                    const Config& settings);
+                                                    const Config& settings, const std::string& assetDirectory);
 
     // The hover bike's model. Without it the bike works but is not drawn. Between Device::beginFrame and endFrame.
     [[nodiscard]] Status loadBike(render::Renderer& renderer, const std::string& assetDirectory);
@@ -98,8 +98,18 @@ private:
     flight::FlightInput m_input;
     flight::FlightCamera m_camera;
     KinematicState m_drawn; // the ship between two steps, as this frame shows it
-    render::MeshHandle m_hull, m_hullWithGear;
-    render::MaterialHandle m_paint;
+    // What is drawn for the ship: assets/models/ship.emodel, or a plain stand-in when it has not been built.
+    struct Part {
+        render::MeshHandle mesh;
+        render::MaterialHandle material;
+    };
+    struct Level {
+        f32 error = 0.0f; // metres from the finest level
+        std::vector<Part> parts;
+    };
+    [[nodiscard]] Status loadShipModel(render::Renderer& renderer, const std::string& assetDirectory);
+    std::vector<Level> m_hull, m_gear; // finest first; gear is drawn only when it is down
+    bool m_standIn = false;            // the plain shape, whose mesh with gear includes the hull
     flight::Walker m_walker;
     flight::WalkInput m_walk;
     flight::Bike m_bike;
