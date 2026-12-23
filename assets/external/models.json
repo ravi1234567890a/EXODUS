@@ -240,6 +240,106 @@
       "license": "CC0-1.0",
       "url": "https://polyhaven.com/a/tree_stump_01",
       "inspected": "2026-12-23"
+    },
+    {
+      "id": "island_tree_02",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "temperate forest",
+      "intended_use": "Broadleaf tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/island_tree_02",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "drop": [
+        "island_tree_02_branches"
+      ]
+    },
+    {
+      "id": "jacaranda_tree",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "rainforest",
+      "intended_use": "Large broadleaf tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/jacaranda_tree",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "merge": {
+        "jacaranda_tree_branches": "jacaranda_tree_trunk"
+      }
+    },
+    {
+      "id": "fir_sapling_medium",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "boreal forest",
+      "intended_use": "Pine or fir tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/fir_sapling_medium",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "merge": {
+        "fir_sapling_medium_branches_dead": "fir_sapling_medium_branches"
+      }
+    },
+    {
+      "id": "namaqualand_stones_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Pebbles",
+      "author": "Greg Zaal, Jenelle van Heerden",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_stones_01",
+      "inspected": "2026-12-23",
+      "triangles": [
+        500,
+        150,
+        64
+      ]
+    },
+    {
+      "id": "stone_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "rock",
+      "biome": "rock",
+      "intended_use": "Pebble",
+      "author": "Dario Barresi, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/stone_01",
+      "inspected": "2026-12-23",
+      "triangles": [
+        600,
+        200,
+        64
+      ]
     }
   ]
 }
