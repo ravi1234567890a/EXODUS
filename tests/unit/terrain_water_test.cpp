@@ -1,3 +1,4 @@
+#include "planet/earthlike.h"
 #include "terrain/lod.h"
 #include "terrain/water.h"
 #include "terrain_test_surface.h"
@@ -5,6 +6,7 @@
 #include <doctest.h>
 
 #include <bit>
+#include <chrono>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -34,7 +36,7 @@ private:
     PlanetDesc m_desc;
 };
 
-const SeaPlanet& planet() {
+const SeaPlanet& testPlanet() {
     static const SeaPlanet p;
     return p;
 }
@@ -45,11 +47,11 @@ dvec3 seaOfDepth(f64 depth, u64 seed) {
     dvec3 wet{0}, dry{0};
     while (wet == dvec3(0) || dry == dvec3(0)) {
         const dvec3 d = glm::normalize(dvec3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1)));
-        (-planet().elevation(d, 0) > depth ? wet : dry) = d;
+        (-testPlanet().elevation(d, 0) > depth ? wet : dry) = d;
     }
     for (int i = 0; i < 60; ++i) {
         const dvec3 middle = glm::normalize(wet + dry);
-        (-planet().elevation(middle, 0) > depth ? wet : dry) = middle;
+        (-testPlanet().elevation(middle, 0) > depth ? wet : dry) = middle;
     }
     return wet;
 }
@@ -103,7 +105,7 @@ TEST_CASE("water: the normal is that of the displaced surface") {
 }
 
 TEST_CASE("water: patches carry depth, and dry ones carry nothing") {
-    const WaterMesher mesher(planet(), {kCells});
+    const WaterMesher mesher(testPlanet(), {kCells});
     const dvec3 coast = seaOfDepth(0.0, 1);
     const FacePoint f = directionToFace(coast);
     const u8 level = 14;
@@ -114,23 +116,23 @@ TEST_CASE("water: patches carry depth, and dry ones carry nothing") {
     REQUIRE(patch->vertices.size() == patchVertexCount(kCells));
     CHECK(patch->minDepth < 0.0f); // the coast runs through it
     CHECK(patch->maxDepth > 0.0f);
-    const f64 wavelength = levelWavelength(planet().desc(), kCells, level);
+    const f64 wavelength = levelWavelength(testPlanet().desc(), kCells, level);
     for (u32 j = 0; j <= kCells; ++j)
         for (u32 i = 0; i <= kCells; ++i) {
             const WaterVertex& v = patch->vertices[j * (kCells + 1) + i];
             const dvec3 d = patchDirection(id, i, j, kCells);
-            REQUIRE(glm::distance(patch->origin + dvec3(v.position), d * planet().desc().radius) < 1e-4);
-            REQUIRE(v.depth == static_cast<f32>(-planet().elevation(d, wavelength)));
+            REQUIRE(glm::distance(patch->origin + dvec3(v.position), d * testPlanet().desc().radius) < 1e-4);
+            REQUIRE(v.depth == static_cast<f32>(-testPlanet().elevation(d, wavelength)));
             if (i % 2 == 0 && j % 2 == 0) {
                 REQUIRE(v.parentStep == vec3(0));
-                REQUIRE(v.parentDepths[0] == static_cast<f32>(-planet().elevation(d, 2.0 * wavelength)));
+                REQUIRE(v.parentDepths[0] == static_cast<f32>(-testPlanet().elevation(d, 2.0 * wavelength)));
             }
         }
 
     // Far inland there is nothing to draw, but the patch still exists, so the selector does not ask again.
     Random random(Seed{5}.child("land"));
     dvec3 land{0};
-    while (planet().elevation(land, 0) < 200.0 || land == dvec3(0))
+    while (testPlanet().elevation(land, 0) < 200.0 || land == dvec3(0))
         land = glm::normalize(dvec3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1)));
     const FacePoint g = directionToFace(land);
     const auto dry = mesher.build(
@@ -141,16 +143,16 @@ TEST_CASE("water: patches carry depth, and dry ones carry nothing") {
     const SeaPlanet airless(false);
     CHECK(WaterMesher(airless, {kCells}).build(id, 0, {})->vertices.empty());
     CHECK_FALSE(waterAt(airless, seaOfDepth(100.0, 2), 0.0));
-    CHECK_FALSE(waterAt(planet(), land, 0.0));
+    CHECK_FALSE(waterAt(testPlanet(), land, 0.0));
     CancelToken cancel;
     cancel.cancel();
     CHECK(mesher.build(id, 0, cancel) == nullptr);
 }
 
 TEST_CASE("water: the height query is the surface the finest patches draw") {
-    const u32 maxLevel = waterMaxLevel(planet().desc(), kCells);
-    CHECK(vertexSpacing(planet().desc(), kCells, maxLevel) <= 4.5 / 4);
-    const WaterMesher mesher(planet(), {kCells});
+    const u32 maxLevel = waterMaxLevel(testPlanet().desc(), kCells);
+    CHECK(vertexSpacing(testPlanet().desc(), kCells, maxLevel) <= 4.5 / 4);
+    const WaterMesher mesher(testPlanet(), {kCells});
     f64 worst = 0, highest = 0;
     for (u64 k = 0; k < 40; ++k) {
         const dvec3 sea = seaOfDepth(20.0 + static_cast<f64>(k), 10 + k);
@@ -160,14 +162,14 @@ TEST_CASE("water: the height query is the surface the finest patches draw") {
         const auto patch = mesher.build(id, 0, {});
         REQUIRE_FALSE(patch->vertices.empty());
         const f64 time = 37.5 * static_cast<f64>(k);
-        const auto waves = waterWaves(time, planet().desc().surfaceGravity);
+        const auto waves = waterWaves(time, testPlanet().desc().surfaceGravity);
         for (const u32 at : {10u, 31u, 58u}) {
             const WaterSurfacePoint drawn =
                 waterVertexShape(waves, waterWrap(patch->origin), vec3(patch->origin), patch->vertices[at], 0.0f, 0.0f);
             const dvec3 point = patch->origin + dvec3(drawn.offset);
-            const auto found = waterAt(planet(), glm::normalize(point), time);
+            const auto found = waterAt(testPlanet(), glm::normalize(point), time);
             REQUIRE(found);
-            worst = std::max(worst, std::abs(found->height - (glm::length(point) - planet().desc().radius)));
+            worst = std::max(worst, std::abs(found->height - (glm::length(point) - testPlanet().desc().radius)));
             highest = std::max(highest, std::abs(found->height));
             CHECK(glm::distance(found->normal, dvec3(drawn.normal)) < 0.02);
             CHECK(found->depth > 0);
@@ -193,7 +195,7 @@ public:
     }
 
 private:
-    WaterMesher m_mesher{planet(), {kCells}};
+    WaterMesher m_mesher{testPlanet(), {kCells}};
     std::map<u64, std::unique_ptr<WaterPatch>> m_patches;
 };
 
@@ -206,7 +208,7 @@ struct DirectionHash {
 } // namespace
 
 TEST_CASE("water: the selected patches meet without cracks, waves included") {
-    const PlanetDesc sea = waterPlanet(planet().desc());
+    const PlanetDesc sea = waterPlanet(testPlanet().desc());
     const u32 maxLevel = waterMaxLevel(sea, kCells);
     const auto errors = waterLevelErrors(sea, kCells, maxLevel);
     for (u32 l = 1; l <= maxLevel; ++l) CHECK(errors[l] <= errors[l - 1]);
@@ -263,4 +265,54 @@ TEST_CASE("water: the selected patches meet without cracks, waves included") {
             if (height <= 2.0) CHECK(finest == maxLevel); // full waves next to a swimmer, however deep the sea
             CHECK(f.drawn.size() < 6000);
         }
+}
+
+TEST_CASE("water benchmark on the Earth-like planet (run with --no-skip)" * doctest::skip()) {
+    using Clock = std::chrono::steady_clock;
+    const planet::EarthlikeSurface earth({.seed = Seed{42}.child("planet")});
+    constexpr u32 cells = 32;
+    const PlanetDesc sea = waterPlanet(earth.desc());
+    const u32 maxLevel = waterMaxLevel(sea, cells);
+    const WaterMesher mesher(earth, {cells});
+
+    // Off a coast: walk from a land point towards a sea point until the water is 5 m deep.
+    Random random(Seed{8}.child("coast"));
+    dvec3 wet{0}, dry{0};
+    while (wet == dvec3(0) || dry == dvec3(0)) {
+        const dvec3 d = glm::normalize(dvec3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1)));
+        (earth.elevation(d, 0) < -5 ? wet : dry) = d;
+    }
+    for (int i = 0; i < 60; ++i) {
+        const dvec3 middle = glm::normalize(wet + dry);
+        (earth.elevation(middle, 0) < -5 ? wet : dry) = middle;
+    }
+
+    struct Built final : ResidentPatches {
+        std::map<u64, bool> patches;
+        std::optional<Elevations> find(const PatchId& id) const override {
+            if (!patches.contains(id.key())) return {};
+            return Elevations{0.0f, 0.0f};
+        }
+    };
+    for (const f64 height : {2.0, 1000.0, 3.0e5}) {
+        LodSelector lod(sea, waterLevelErrors(sea, cells, maxLevel), {.maxLevel = maxLevel});
+        Built built;
+        const LodView view{wet * (sea.radius + height), kPixels};
+        f64 ms = 0;
+        for (int i = 0; i < 60; ++i)
+            for (const PatchRequest& r : lod.update(view, built, 1.0).requests) {
+                if (built.patches.contains(r.id.key())) continue;
+                const auto start = Clock::now();
+                const auto patch = mesher.build(r.id, 0, {});
+                ms += std::chrono::duration<f64, std::milli>(Clock::now() - start).count();
+                built.patches[r.id.key()] = !patch->vertices.empty();
+            }
+        const LodFrame& f = lod.update(view, built, 1.0);
+        size_t drawn = 0, visible = 0;
+        for (const DrawnPatch& d : f.drawn)
+            if (built.patches.at(d.id.key())) ++drawn, visible += d.aboveHorizon;
+        MESSAGE("camera ", height, " m: ", built.patches.size(), " patches built, ", ms / built.patches.size(),
+                " ms each; ", drawn, " wet drawn, ", visible, " above the horizon, ",
+                static_cast<f64>(visible * 2 * cells * cells) / 1e6, " M triangles");
+    }
 }

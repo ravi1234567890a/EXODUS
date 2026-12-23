@@ -1,0 +1,45 @@
+# Spaceflight
+
+`engine/physics` is one rigid body, a planet's gravity and air, and contact with its terrain. `game/flight` is the ship:
+how it flies, lands, takes off and breaks, its camera and its controls. Neither touches a window or a GPU.
+
+**Not yet in the running game.** The ship is exercised by `tests/unit/flight_test.cpp`. It joins `game/main.cpp` once
+the terrain is drawn there.
+
+## How it flies
+
+- Assisted (the default): the throttle sets a share of a speed limit that rises with height, 150 m/s at the ground to
+  4500 m/s high up. With no input the ship holds still. It never sinks faster than the ground below allows.
+- Assist off (Z): the controls are the engines. Gravity and air do the rest.
+- Without the engine core the drive cannot lift the ship past 2 km of ground clearance or 250 m/s level speed.
+- "Orbit" means above the atmosphere, not a real orbit: arcade-style, as in No Man's Sky.
+- The simulation runs in the planet's inertial frame high up and in its rotating surface frame near the ground.
+- A landed ship sleeps, so it cannot creep while the player is away.
+
+## Controls
+
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Throttle / stop | W, S / X | left stick / B |
+| Strafe | A, D | left stick |
+| Up, down | Space, Left Ctrl | triggers |
+| Pitch, yaw | mouse, arrows | right stick |
+| Roll | Q, E | shoulders |
+| Boost / gear / assist / view | Shift / G / Z / C | |
+| Look around | hold right mouse button | |
+
+Rebind any `ship.*` action under `[bindings]` in `settings.ini`.
+
+## Decisions
+
+- **No physics library.** The ship is one body against a height function. Jolt has no height-function shape, so it
+  would need a collision mesh streamed under the ship. Revisit when hulls must hit wrecks, bases or other ships. The
+  state is a plain `KinematicState`, so a swap stays local.
+- **Simulation is not bit-exact across machines**, unlike generation: it uses `std::sin` and `exp`. Saves store the
+  ship's state, not inputs.
+
+## Not done
+
+- Lakes and rivers: contact uses the sea level until `SurfaceSample::waterElevation` lands.
+- Water is a solid surface you cannot step out onto.
+- The hull is a stand-in shape. Tuning numbers have not been play-tested.
