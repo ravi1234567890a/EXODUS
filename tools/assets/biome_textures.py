@@ -17,6 +17,8 @@ def texture_ids(assets_dir=ASSETS):
     materials = set()
     for path in sorted((assets_dir / "terrain").glob("*.biomes")):
         materials.update(re.findall(r"^\s*(?:flat|steep)\s*=\s*(\S+)", path.read_text(encoding="utf-8"), re.M))
+    # The wrecks are made of the craft materials (tools/assets/build_craft.py).
+    materials.update(path.stem for path in (assets_dir / "materials").glob("craft_*.material"))
     ids = set()
     for name in materials:
         text = (assets_dir / "materials" / f"{name}.material").read_text(encoding="utf-8")

@@ -1,8 +1,11 @@
 #pragma once
-// The ship in the planet scene: steps the flight model, reads the controls, places the camera and draws the ship.
-// The flying itself is in game/flight, which knows nothing about the renderer.
+// The player in the planet scene, flying the ship or on foot: reads the controls, steps the flight model or the
+// walker, places the camera and draws the ship. Flying and walking themselves are in game/flight, which knows nothing
+// about the renderer.
 #include "flight/camera.h"
 #include "flight/controls.h"
+#include "flight/walker.h"
+#include "gameplay/rules.h"
 #include "gameplay/state.h"
 #include "planet_view.h"
 #include "platform/window.h"
@@ -20,21 +23,33 @@ public:
                                                     const Config& settings);
 
     void fixedUpdate(f64 step);
-    // `window` may be null. Switches between the ship and the free camera, which freezes the ship.
+    // `window` may be null. Handles getting in and out, and the free camera, which freezes ship and walker.
     void update(const Input& input, Window* window, f64 delta, f64 alpha);
     void render(render::RenderScene& scene) const;
     void debugUi() const;
 
-    [[nodiscard]] bool flying() const { return m_flying; }
-    // For missions and saves. restore() parks a new ship near `near` if the record holds none.
-    [[nodiscard]] std::vector<flight::ShipEvent> takeEvents() { return m_ship.takeEvents(); }
+    [[nodiscard]] bool flying() const { return !m_free && !m_onFoot; } // at the ship's controls
+    [[nodiscard]] bool onFoot() const { return m_onFoot; }
+    [[nodiscard]] bool freeCamera() const { return m_free; }
+    // The missions fit the engine core. `game.engine_core = 1` fits it from the start.
+    void setEngineCore(bool fitted) { m_ship.upgrades.engineCore = fitted || m_coreFromStart; }
+    // For missions and saves. restore() parks a new ship near `player` if the record holds none, and puts the player
+    // back on foot there if `onFoot` and the ship is on the ground.
+    [[nodiscard]] std::vector<gameplay::ShipEvent> takeEvents();
     [[nodiscard]] gameplay::ShipRecord record() const;
-    void restore(const gameplay::ShipRecord& record, const dvec3& near);
+    void restore(const gameplay::ShipRecord& record, const dvec3& player, bool onFoot);
 
 private:
     ShipMode(FrameTree& frames, flight::PlanetFrames planetFrames, PlanetView& view)
         : m_frames(frames), m_planetFrames(planetFrames), m_view(view), m_surface(view.sharedSurface()),
-          m_ship(*m_surface, frames, planetFrames) {}
+          m_ship(*m_surface, frames, planetFrames), m_walker(*m_surface) {}
+
+    static constexpr f64 kBoardReach = 4.0;   // metres from the hatch
+    static constexpr f64 kWreckSeconds = 4.0; // a wreck is left to be seen before it is replaced
+
+    [[nodiscard]] bool canBoard() const;
+    void stepWalker(f64 step);
+    void replaceWreck();
 
     FrameTree& m_frames;
     flight::PlanetFrames m_planetFrames;
@@ -46,8 +61,17 @@ private:
     KinematicState m_drawn; // the ship between two steps, as this frame shows it
     render::MeshHandle m_hull, m_hullWithGear;
     render::MaterialHandle m_paint;
+    flight::Walker m_walker;
+    flight::WalkInput m_walk;
+    std::vector<scatter::Solid> m_solids;    // reused every step
+    std::vector<flight::Obstacle> m_obstacles;
+    std::vector<gameplay::ShipEvent> m_boarding; // events the flight model does not know of
     f64 m_time = 0.0;
-    bool m_flying = true;
+    bool m_coreFromStart = false;
+    f64 m_wrecked = 0.0; // seconds
+    f64 m_alpha = 1.0;
+    bool m_onFoot = false;
+    bool m_free = false;
     bool m_captured = false;
 };
 
