@@ -15,6 +15,7 @@ struct PlayerView {
     dvec3 position{0.0}; // metres from the planet's centre
     dvec3 forward{0.0, 0.0, -1.0};
     f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
+    bool onFoot = true;         // only stored in the save
 };
 
 struct PlayerButtons {

@@ -188,6 +188,10 @@ void PlanetView::update(const Input& input, f64 delta) {
     updateCreatures(delta, m_position, low ? 1.0 : 2.0, low);
 }
 
+void PlanetView::solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const {
+    m_scenery->solidsNear(position, radius, out);
+}
+
 void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
     m_creatures->update(delta, {position, loudness, low}, {m_sun, false});
 }

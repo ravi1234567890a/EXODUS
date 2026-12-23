@@ -20,6 +20,9 @@ public:
     // After it. Positions are in the planet surface frame, which must be the camera's frame.
     void draw(render::RenderScene& scene, f64 pixelsPerRadian);
 
+    // Adds the solid objects within `radius` metres of `position`, of those that have streamed in.
+    void solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const;
+
     [[nodiscard]] size_t objectsDrawn() const { return m_visible.size(); }
 
     // Circles kept clear of rocks and plants, for what the story puts down.
@@ -32,6 +35,8 @@ public:
     scatter::CollectedSet collected;
 
 private:
+    [[nodiscard]] bool inClearing(const dvec3& position) const;
+
     struct Part {
         render::MeshHandle mesh;
         render::MaterialHandle material;
@@ -44,6 +49,7 @@ private:
     std::unique_ptr<scatter::ScatterStreamer> m_streamer;
     std::vector<scatter::KindShapes> m_shapes;          // by kind
     std::vector<std::vector<Lods>> m_parts;             // by kind, then variant
+    std::vector<std::vector<vec2>> m_solid;             // by kind, then variant: radius and height; empty if passable
     std::vector<scatter::Visible> m_visible;            // reused every frame
     std::vector<std::shared_ptr<const scatter::ScatterCell>> m_held;
     std::vector<const scatter::ScatterCell*> m_cells;

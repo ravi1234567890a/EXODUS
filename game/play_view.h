@@ -20,7 +20,7 @@ public:
                                                     render::Renderer& renderer, gameplay::Content content,
                                                     const std::string& assetDirectory, const std::string& savePath);
 
-    // After the ship's update. Passes its events and state on; the foot.* buttons act only with the free camera,
+    // After the ship's update. Passes its events and state on; the foot.* buttons act only out of the pilot's seat,
     // since some of them steer the ship too.
     void update(const Input& input, f64 delta, ShipMode& ship);
     // The wrecks, and the markers. After the planet has set the camera.

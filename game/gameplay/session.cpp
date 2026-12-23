@@ -40,7 +40,7 @@ void Session::shipEvent(ShipEvent event) {
 void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
                      const std::optional<ScanTarget>& creature) {
     m_rules.advance(seconds);
-    m_state.player = {true, view.position, view.yaw, view.pitch};
+    m_state.player = {view.onFoot, view.position, view.yaw, view.pitch};
     refreshNearby(view.position);
 
     const f64 radius = glm::length(view.position);
@@ -263,6 +263,7 @@ Result<PlayerView> Session::load() {
     view.position = m_state.player.position;
     view.yaw = m_state.player.yaw;
     view.pitch = m_state.player.pitch;
+    view.onFoot = m_state.player.onFoot;
     return view;
 }
 

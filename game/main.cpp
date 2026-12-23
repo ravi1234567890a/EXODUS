@@ -121,7 +121,7 @@ private:
             ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
                         s.residentBytes >> 20, s.refused);
             ImGui::Text("scenery: %zu objects", m_planet->objectsDrawn());
-            if (!m_ship->flying())
+            if (m_ship->freeCamera())
                 ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
         }
         ImGui::End();
@@ -132,8 +132,8 @@ private:
         m_delta = delta;
         const bool look = input.down("look.enable");
         if (m_planet) {
-            // Flying, the ship captures the mouse itself; with the free camera, the right button looks around.
-            const bool looking = look && !m_ship->flying();
+            // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
+            const bool looking = look && m_ship->freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
             m_ship->update(input, window.get(), delta, alpha);
             return m_play->update(input, delta, *m_ship);

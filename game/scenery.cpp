@@ -37,12 +37,14 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
     std::unique_ptr<Scenery> scenery(new Scenery(scheduler));
     scenery->m_shapes.resize(rules->kinds.size());
     scenery->m_parts.resize(rules->kinds.size());
+    scenery->m_solid.resize(rules->kinds.size());
     size_t vertices = 0, indices = 0;
     std::map<std::string, render::MaterialHandle> materials;
 
     for (size_t k = 0; k < rules->kinds.size(); ++k) {
         const std::string& kind = rules->kinds[k].name;
         scenery->m_shapes[k].scale = mapping->getFloat(kind + ".scale", 1.0);
+        const bool solid = mapping->getBool(kind + ".solid", false);
         for (const std::string& name : list(mapping->getString(kind + ".models"))) {
             auto model = loadModel(assetDirectory + "/models/" + name + ".emodel");
             if (!model) {
@@ -82,6 +84,11 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                     shape.lodParts.push_back(static_cast<u32>(parts.size()));
                     lods.push_back(std::move(parts));
                 }
+                if (solid) {
+                    const vec3 reach = glm::max(glm::abs(variant.boundsMin), glm::abs(variant.boundsMax));
+                    // A little inside the widest point: rocks are not cylinders.
+                    scenery->m_solid[k].push_back(vec2(0.8f * std::max(reach.x, reach.z), variant.boundsMax.y));
+                }
                 scenery->m_shapes[k].variants.push_back(std::move(shape));
                 scenery->m_parts[k].push_back(std::move(lods));
             }
@@ -105,10 +112,7 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
             }
     scatter::selectVisible(m_cells, collected, m_shapes, scene.camera.position, pixelsPerRadian, view, m_visible);
     for (const scatter::Visible& object : m_visible) {
-        if (std::any_of(clearings.begin(), clearings.end(), [&](const Clearing& c) {
-                return glm::distance(object.position, c.centre) < c.radius;
-            }))
-            continue;
+        if (inClearing(object.position)) continue;
         for (const Part& part : m_parts[object.kind][object.variant][object.lod]) {
             render::MeshInstance i;
             i.mesh = part.mesh;
@@ -119,6 +123,24 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
             scene.instances.push_back(i);
         }
     }
+}
+
+bool Scenery::inClearing(const dvec3& position) const {
+    return std::any_of(clearings.begin(), clearings.end(),
+                       [&](const Clearing& c) { return glm::distance(position, c.centre) < c.radius; });
+}
+
+void Scenery::solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const {
+    for (const scatter::ScatterCell* cell : m_cells)
+        for (const scatter::Instance& instance : cell->instances) {
+            const std::vector<vec2>& variants = m_solid[instance.kind];
+            if (variants.empty() || collected.contains(instance.id)) continue;
+            const dvec3 at = cell->origin + dvec3(instance.position);
+            if (inClearing(at)) continue; // not drawn, so not there to walk into
+            const size_t variant = mix64(instance.id) % variants.size(); // as selectVisible picks it
+            const vec2 size = variants[variant] * static_cast<f32>(m_shapes[instance.kind].scale) * instance.scale;
+            if (glm::distance(at, position) < radius + size.x) out.push_back({at, size.x, size.y});
+        }
 }
 
 } // namespace exo::game
