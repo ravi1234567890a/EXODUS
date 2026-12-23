@@ -353,6 +353,7 @@ Result<VkPipeline> Device::buildGraphics(const GraphicsPipelineDesc& d) const {
         if (d.blend == Blend::DualSource) {
             attachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
             attachment.dstColorBlendFactor = VK_BLEND_FACTOR_SRC1_COLOR;
+            attachment.srcAlphaBlendFactor = attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
         }
     }
     const std::vector<VkPipelineColorBlendAttachmentState> attachments(d.colorFormats.size(), attachment);
