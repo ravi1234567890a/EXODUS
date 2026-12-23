@@ -2,3 +2,4 @@
 numpy>=2.0
 Pillow>=11.0
 etcpak==0.9.15  # MIT. Its BC7 encoder is bc7enc. Pinned so that rebuilt textures stay identical.
+meshoptimizer==0.2.30a0  # MIT. Simplifies models for build_models.py. Built from source by pip.

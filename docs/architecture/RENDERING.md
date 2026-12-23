@@ -10,8 +10,9 @@ What the renderer does today, and what it does not do yet. Interfaces are docume
    indirect draw commands.
 2. **sun shadows**: draws the survivors into the four quarters of one 4096x4096 depth atlas.
 3. **opaque**: draws meshes and terrain with physically based lighting into an HDR image.
-4. **atmosphere** (compute): puts the sky and haze over the picture.
-5. Scene hooks, debug lines, tone mapping, overlay, present.
+4. **water**: draws the sea over the land and its bed.
+5. **atmosphere** (compute): puts the sky and haze over the picture.
+6. Scene hooks, debug lines, tone mapping, overlay, present.
 
 The CPU issues at most two indirect draws per view, ten in all, however many objects there are.
 
@@ -69,11 +70,21 @@ scene with terrain gets it without further setup.
 - Surfaces get sunlight filtered by the air and sky light from the table. The sky light is uniform over directions, and
   terrain does not shade the air.
 
+## Ocean (`render/water_renderer.h`, `shaders/water.frag`)
+
+The waves and patches come from `engine/terrain/water.h`; see [OCEAN.md](OCEAN.md). Water patches are culled on the CPU
+and drawn one by one, nearest first, without their skirts.
+
+- Reflection by Fresnel's law: the sky is marched along the mirrored ray, and the sun glints with a GGX lobe that
+  broadens where waves are smaller than a pixel.
+- The bed shows through with absorption by depth, red first, using dual-source blending.
+- No view from under water, foam, wakes, screen-space reflections or refraction bending yet. The waves cast no shadows.
+
 ## Not implemented
 
 - Clouds, stars, and volumetric shadows in the air.
 
-- Water, ambient occlusion (GTAO), reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
+- Ambient occlusion (GTAO), screen-space reflections, global illumination, ray tracing, temporal anti-aliasing, upscaling.
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
 - Soft shadow edges that widen with distance from the caster.
 

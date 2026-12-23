@@ -4,6 +4,15 @@
 
 namespace exo {
 
+void PlanetSurface::elevationsAndWater(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> ground,
+                                       std::span<f64> water) const {
+    for (size_t i = 0; i < directions.size(); ++i) {
+        const SurfaceSample s = sample(directions[i], minWavelength);
+        ground[i] = s.elevation;
+        water[i] = s.waterElevation;
+    }
+}
+
 void PlanetSurface::elevations(std::span<const dvec3> directions, f64 minWavelength, std::span<f64> out) const {
     EXO_ASSERT(directions.size() == out.size());
     for (size_t i = 0; i < directions.size(); ++i) out[i] = elevation(directions[i], minWavelength);

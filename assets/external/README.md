@@ -81,3 +81,28 @@ One copy of all the sets is over 1.5 GB. GitHub's free Git LFS allowance is 10 G
   painted hull is 4K because the player sees it from closer.
 - Estimated VRAM for one 2K set with mipmaps is 20 MB (BC7 color, BC5 normal, BC7 arm, BC4 height)
   and 78 MB at 4K.
+
+## Models
+
+`models.json` lists the 3D models. `models.lock.json` records their hashes.
+
+    python tools/assets/fetch_models.py     # about 170 MB into assets/external/source/models/
+    python tools/assets/build_models.py     # about 4 minutes; writes assets/models and model textures
+
+`engine/assets/model.h` loads the `.emodel` files. Each has one or more variants with levels of detail.
+Levels of cut-out plants keep every n-th leaf and enlarge it, so their error values are estimates.
+
+Things to know before placing them:
+
+- `flower_gazania` is marked opaque by its source but comes with a mask; we treat it as cut-out.
+- The colour maps in the glTF files are JPEG, so the mask is the separate alpha map.
+- `tree_stump_01` includes a patch of ground around the stump.
+- Distant levels of `wild_rooibos_bush` look noticeably thinner than the full bush.
+
+### Craft built in code
+
+Poly Haven has no spacecraft, hover bikes or creatures (checked 2026-12-23; its only ships are sailing
+ships). `python tools/assets/build_craft.py` therefore builds the player ship, the three wrecks and the hover
+bike from shapes, surfaced with the scanned metal and fabric sets through `assets/materials/craft_*.material`.
+Doors and things to use are listed in `assets/models_anchors.ini`. The ship's `hull` and `gear` variants share
+its origin, so hide `gear` when it is up. There is no collision mesh yet. Creatures are not made.
