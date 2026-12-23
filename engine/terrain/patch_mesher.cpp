@@ -20,16 +20,6 @@ Point surfacePoint(const PlanetDesc& planet, const dvec3& direction, const Surfa
     return {direction * (planet.radius + s.elevation), surfaceNormal(planet, direction, s)};
 }
 
-// The parent's cells are twice as large and split along the same diagonal, from (0, 0) to (1, 1). These are the two
-// parent vertices whose midpoint a grid point is; both are the point itself where a parent vertex exists.
-struct Ends {
-    u32 i0, j0, i1, j1;
-};
-Ends parentEnds(u32 i, u32 j) {
-    const u32 oi = i & 1, oj = j & 1;
-    return {i - oi, j - oj, i + oi, j + oj};
-}
-
 void packBiomes(const SurfaceSample& s, TerrainVertex& v) {
     int sum = 0;
     for (int k = 0; k < 4; ++k) {
@@ -101,7 +91,7 @@ std::vector<f64> estimateLevelErrors(const PlanetSurface& surface, const MeshSet
                              random.below(patches)};
             // Middle of a cell's side or diagonal, where the flat mesh strays furthest from a curved surface.
             const u32 middle = random.below(3);
-            const Ends e = parentEnds(2 * random.below(n) + (middle != 1), 2 * random.below(n) + (middle != 0));
+            const ParentEnds e = parentEnds(2 * random.below(n) + (middle != 1), 2 * random.below(n) + (middle != 0));
             ends[2 * k] = patchDirection(id, e.i0, e.j0, 2 * n);
             ends[2 * k + 1] = patchDirection(id, e.i1, e.j1, 2 * n);
         }
@@ -173,7 +163,7 @@ std::unique_ptr<TerrainPatch> PatchMesher::build(const PatchId& id, u32 version,
             v.morphOffset = vec3(0);
             v.morphNormal = v.normal;
             if (id.level > 0) {
-                const Ends e = parentEnds(i, j);
+                const ParentEnds e = parentEnds(i, j);
                 const Point &a = parent[e.j0 * side + e.i0], &b = parent[e.j1 * side + e.i1];
                 v.morphOffset = vec3(0.5 * (a.position + b.position) - own[at].position);
                 v.morphNormal = vec3(glm::normalize(a.normal + b.normal));

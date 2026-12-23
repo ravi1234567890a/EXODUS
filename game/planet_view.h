@@ -1,0 +1,62 @@
+#pragma once
+// The planet in the game: its surface, the streamed terrain and a free camera that flies from orbit to the ground.
+#include "jobs/jobs.h"
+#include "landscape/planet_terrain.h"
+#include "planet/earthlike.h"
+#include "platform/input.h"
+#include "render/renderer.h"
+#include "world/frames.h"
+
+#include <memory>
+#include <unordered_set>
+
+namespace exo::game {
+
+struct PlanetViewSettings {
+    u64 seed = 7;
+    f64 startAltitude = 3000.0; // metres above the ground
+    f64 pixelError = 1.5;       // terrain detail: largest geometric error on screen
+};
+
+class PlanetView final : public landscape::PatchSink {
+public:
+    // Between Device::beginFrame and endFrame.
+    static Result<std::unique_ptr<PlanetView>> create(render::Renderer& renderer, JobSystem& jobs, FrameId frame,
+                                                      const std::string& assetDirectory,
+                                                      const PlanetViewSettings& settings);
+    ~PlanetView() override; // the renderer and the jobs must still exist
+
+    void update(const Input& input, f64 delta);
+    // Streams terrain for the camera and fills the scene. Between Device::beginFrame and endFrame.
+    void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
+
+    [[nodiscard]] f64 altitude() const;
+    [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
+    [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
+
+    std::optional<u64> upload(const TerrainPatch& patch) override;
+    void remove(u64 handle) override;
+    [[nodiscard]] size_t bytesPerPatch() const override;
+
+private:
+    PlanetView(render::Renderer& renderer, FrameId frame) : m_renderer(renderer), m_frame(frame) {}
+    [[nodiscard]] dquat orientation() const;
+
+    render::Renderer& m_renderer;
+    FrameId m_frame;
+    u32 m_cells = 64;
+    u32 m_uploadsLeft = 0; // this frame
+    std::shared_ptr<const planet::EarthlikeSurface> m_surface;
+    // Destroyed from the bottom up: the terrain, then the scheduler, which hands its patches back to this sink.
+    std::unique_ptr<streaming::JobSystemExecutor> m_executor;
+    std::unique_ptr<streaming::Scheduler> m_scheduler;
+    std::unique_ptr<landscape::PlanetTerrain> m_terrain;
+
+    dvec3 m_position{0.0};     // planet surface frame
+    dvec3 m_heading{0, 0, -1}; // level with the ground
+    f64 m_pitch = -0.25;
+    dvec3 m_sun{0, 1, 0};
+    u32 m_drawn = 0;
+};
+
+} // namespace exo::game

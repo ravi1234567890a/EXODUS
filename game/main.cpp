@@ -1,7 +1,11 @@
-// EXODUS. Until the planet exists this shows the engine's material test scene and a free-flying camera.
+// EXODUS. A planet to fly over, from orbit to the ground. "--scene materials" shows the renderer's test scene instead.
 #include "app/application.h"
+#include "core/file.h"
+#include "planet_view.h"
 
+#include <filesystem>
 #include <glm/gtc/constants.hpp>
+#include <imgui.h>
 
 using namespace exo;
 
@@ -21,6 +25,28 @@ public:
 
 private:
     Status onStart() override {
+        for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"fly.forward", "key:W, key:S*-1, axis:1*-1"}, {"fly.right", "key:D, key:A*-1, axis:0"},
+                 {"fly.up", "key:E, key:Q*-1"}, {"fly.fast", "key:Left Shift"}, {"look.enable", "mouse:3"},
+                 {"look.x", "mouse_x"}, {"look.y", "mouse_y"}, {"stick.x", "axis:2"}, {"stick.y", "axis:3"}}) {
+            Config defaults;
+            defaults.set(std::string("bindings.") + action, keys);
+            input.loadBindings(defaults);
+        }
+        input.loadBindings(settings); // the player's own bindings win
+
+        if (options.scene.empty()) {
+            const game::PlanetViewSettings view{
+                .seed = static_cast<u64>(settings.getInt("game.seed", 7)),
+                .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
+                .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5)};
+            auto planet = game::PlanetView::create(*renderer, *jobs, frames.create({}), assetDirectory(), view);
+            if (!planet) return Error{planet.error()};
+            m_planet = std::move(*planet);
+            return Ok{};
+        }
+        if (options.scene != "materials") return Error{"unknown scene " + options.scene};
+
         // The scene sits 1 AU from its frame's origin, where 32-bit positions would be 16 km apart: if anything
         // skipped the camera-relative conversion, it would be obvious.
         m_frame = frames.create({});
@@ -40,21 +66,34 @@ private:
                 registry.add<Visual>(e, {*sphere, renderer->addMaterial(m)});
             }
 
-        for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
-                 {"fly.forward", "key:W, key:S*-1, axis:1*-1"}, {"fly.right", "key:D, key:A*-1, axis:0"},
-                 {"fly.up", "key:E, key:Q*-1"}, {"fly.fast", "key:Left Shift"}, {"look.enable", "mouse:3"},
-                 {"look.x", "mouse_x"}, {"look.y", "mouse_y"}, {"stick.x", "axis:2"}, {"stick.y", "axis:3"}}) {
-            Config defaults;
-            defaults.set(std::string("bindings.") + action, keys);
-            input.loadBindings(defaults);
-        }
-        input.loadBindings(settings); // the player's own bindings win
         return Ok{};
+    }
+
+    void onStop() override { m_planet.reset(); }
+
+    // The source tree's assets when the program runs where it was built, else the copy beside the program.
+    static std::string assetDirectory() {
+        if (std::filesystem::exists(EXODUS_SOURCE_ASSETS "/terrain")) return EXODUS_SOURCE_ASSETS;
+        return executableDirectory() + "/assets";
+    }
+
+    void onDebugUi() override {
+        if (!m_planet) return;
+        if (ImGui::Begin("Planet")) {
+            const auto s = m_planet->stats();
+            ImGui::Text("altitude %.0f m", m_planet->altitude());
+            ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
+                        s.residentBytes >> 20, s.refused);
+            ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
+        }
+        ImGui::End();
     }
 
     void onUpdate(f64 delta, f64) override {
         const bool look = input.down("look.enable");
         if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
+        m_delta = delta;
+        if (m_planet) return m_planet->update(input, delta);
         if (look) {
             m_yaw -= input.value("look.x") * 0.0025;
             m_pitch -= input.value("look.y") * 0.0025;
@@ -66,6 +105,7 @@ private:
     }
 
     void onRender(render::RenderScene& scene) override {
+        if (m_planet) return m_planet->render(scene, viewportSize().y, m_delta);
         scene.camera.frame = m_frame;
         scene.camera.position = m_position;
         scene.camera.orientation = orientation();
@@ -91,6 +131,8 @@ private:
         return glm::angleAxis(m_yaw, dvec3(0, 1, 0)) * glm::angleAxis(m_pitch, dvec3(1, 0, 0));
     }
 
+    std::unique_ptr<game::PlanetView> m_planet;
+    f64 m_delta = 0.0;
     FrameId m_frame;
     dvec3 m_origin{0.0}, m_position{0.0};
     f64 m_yaw = 0.0, m_pitch = 0.0;

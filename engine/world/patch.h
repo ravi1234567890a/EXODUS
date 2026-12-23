@@ -72,7 +72,7 @@ struct TerrainPatch {
     dvec3 origin{0}; // planet surface frame; vertices are floats around this
     std::vector<TerrainVertex> vertices;
     f64 boundingRadius = 0.0;                      // metres, around origin
-    f64 geometricError = 0.0;                      // metres: bound on the distance to the true surface at this level
+    f64 geometricError = 0.0;                      // metres: typical distance to the true surface at this level
     f32 minElevation = 0.0f, maxElevation = 0.0f; // metres, over this patch's vertices
 };
 

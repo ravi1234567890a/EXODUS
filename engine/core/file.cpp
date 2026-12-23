@@ -1,16 +1,55 @@
 #include "core/file.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
 
 namespace exo {
+
+namespace {
+
+// Writes a file and waits until it is on the disk, so that a power cut after the rename cannot leave it empty.
+Status writeThrough(const std::string& path, std::span<const u8> bytes) {
+#ifdef _WIN32
+    const HANDLE file = CreateFileW(fs::path(path).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return Error{"cannot create " + path};
+    bool ok = true;
+    for (size_t at = 0; ok && at < bytes.size();) {
+        const DWORD chunk = static_cast<DWORD>(std::min<size_t>(bytes.size() - at, 1u << 30));
+        DWORD written = 0;
+        ok = WriteFile(file, bytes.data() + at, chunk, &written, nullptr) && written > 0;
+        at += written;
+    }
+    ok = ok && FlushFileBuffers(file);
+    ok = CloseHandle(file) && ok;
+#else
+    const int file = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (file < 0) return Error{"cannot create " + path};
+    bool ok = true;
+    for (size_t at = 0; ok && at < bytes.size();) {
+        const ssize_t written = ::write(file, bytes.data() + at, bytes.size() - at);
+        ok = written > 0;
+        if (ok) at += static_cast<size_t>(written);
+    }
+    ok = ok && ::fsync(file) == 0;
+    ok = ::close(file) == 0 && ok;
+#endif
+    if (!ok) return Error{"cannot write " + path};
+    return Ok{};
+}
+
+} // namespace
 
 Result<std::vector<u8>> readFile(const std::string& path) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
@@ -33,13 +72,7 @@ Status writeFileAtomic(const std::string& path, std::span<const u8> bytes) {
     std::error_code ec;
     if (const fs::path parent = fs::path(path).parent_path(); !parent.empty()) fs::create_directories(parent, ec);
     const std::string temp = path + ".tmp";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        if (!out) return Error{"cannot create " + temp};
-        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        out.flush();
-        if (!out) return Error{"cannot write " + temp};
-    }
+    if (Status s = writeThrough(temp, bytes); !s) return s;
     fs::rename(temp, path, ec); // replaces an existing file on both Windows and POSIX
     if (ec) return Error{"cannot replace " + path + ": " + ec.message()};
     return Ok{};

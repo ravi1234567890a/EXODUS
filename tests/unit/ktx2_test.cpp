@@ -1,4 +1,5 @@
 #include "assets/ktx2.h"
+#include "assets/material_def.h"
 #include "core/file.h"
 
 #include <doctest.h>
@@ -94,4 +95,15 @@ TEST_CASE("ktx2: loading from disk can stop at a smaller size") {
     CHECK(loadTexture(path).ok());
     std::filesystem::remove(path);
     CHECK_FALSE(loadKtx2(path).ok());
+}
+
+TEST_CASE("material: cut-out and two-sided settings") {
+    auto leaf = MaterialDef::fromConfig(*Config::parse("[material]\nalpha_cutoff = 0.5\ntwo_sided = true\n"));
+    REQUIRE(leaf.ok());
+    CHECK(leaf->alphaCutoff == 0.5f);
+    CHECK(leaf->twoSided);
+    auto plain = MaterialDef::fromConfig(*Config::parse("[material]\n"));
+    CHECK(plain->alphaCutoff == 0.0f);
+    CHECK_FALSE(plain->twoSided);
+    CHECK_FALSE(MaterialDef::fromConfig(*Config::parse("[material]\nalpha_cutoff = 2\n")).ok());
 }

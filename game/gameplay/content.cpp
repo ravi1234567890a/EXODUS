@@ -1,0 +1,337 @@
+#include "gameplay/content.h"
+
+#include "core/config.h"
+#include "core/file.h"
+
+#include <algorithm>
+#include <charconv>
+#include <filesystem>
+#include <set>
+
+namespace exo::gameplay {
+namespace {
+
+std::vector<std::string> split(std::string_view text, char separator) {
+    std::vector<std::string> out;
+    while (!text.empty()) {
+        const auto at = text.find(separator);
+        std::string_view part = text.substr(0, at);
+        text = at == std::string_view::npos ? std::string_view{} : text.substr(at + 1);
+        while (!part.empty() && part.front() == ' ') part.remove_prefix(1);
+        while (!part.empty() && part.back() == ' ') part.remove_suffix(1);
+        if (!part.empty()) out.emplace_back(part);
+    }
+    return out;
+}
+
+bool toInt(const std::string& text, i64& out) {
+    const auto r = std::from_chars(text.data(), text.data() + text.size(), out);
+    return r.ec == std::errc{} && r.ptr == text.data() + text.size();
+}
+
+bool isId(std::string_view s) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    });
+}
+
+// The fields of one [type.id] section. Every field read is ticked off, so that a misspelt one is reported.
+class Section {
+public:
+    Section(std::string name, std::map<std::string, std::string> fields, std::vector<std::string>& errors)
+        : m_name(std::move(name)), m_fields(std::move(fields)), m_errors(errors) {}
+    ~Section() {
+        for (const auto& [key, value] : m_fields)
+            if (!m_read.contains(key)) fail("unknown field '" + key + "'");
+    }
+
+    std::string text(const char* key, std::string fallback = {}) {
+        m_read.insert(key);
+        const auto it = m_fields.find(key);
+        return it == m_fields.end() ? fallback : it->second;
+    }
+    std::string required(const char* key) {
+        std::string v = text(key);
+        if (v.empty()) fail(std::string("needs '") + key + "'");
+        return v;
+    }
+    i64 integer(const char* key, i64 fallback) {
+        const std::string v = text(key);
+        i64 out = fallback;
+        if (!v.empty() && !toInt(v, out)) fail(std::string("'") + key + "' is not a whole number");
+        return out;
+    }
+    f64 number(const char* key, f64 fallback) {
+        m_read.insert(key);
+        Config c;
+        if (const auto it = m_fields.find(key); it != m_fields.end()) c.set("v", it->second);
+        return c.getFloat("v", fallback);
+    }
+    std::vector<std::string> list(const char* key) { return split(text(key), ','); }
+
+    std::vector<Effect> effects(const char* key) {
+        static const std::map<std::string, Effect::Type> kVerbs = {
+            {"credits", Effect::Type::Credits},   {"give", Effect::Type::Give},   {"take", Effect::Type::Take},
+            {"standing", Effect::Type::Standing}, {"flag", Effect::Type::Flag},   {"upgrade", Effect::Type::Upgrade},
+            {"radio", Effect::Type::Radio},       {"offer", Effect::Type::Offer}, {"heat", Effect::Type::Heat},
+            {"debt", Effect::Type::Debt}};
+        std::vector<Effect> out;
+        for (const std::string& part : split(text(key), ';')) {
+            const auto words = split(part, ' ');
+            const auto verb = kVerbs.find(words[0]);
+            if (verb == kVerbs.end()) {
+                fail("unknown effect '" + part + "'");
+                continue;
+            }
+            Effect e{verb->second, {}, 1};
+            const bool amountOnly =
+                e.type == Effect::Type::Credits || e.type == Effect::Type::Heat || e.type == Effect::Type::Debt;
+            size_t next = 1;
+            if (!amountOnly && next < words.size()) e.subject = words[next++];
+            if (next < words.size() && !toInt(words[next++], e.amount)) fail("bad amount in '" + part + "'");
+            if (next != words.size() || (!amountOnly && e.subject.empty())) fail("bad effect '" + part + "'");
+            out.push_back(std::move(e));
+        }
+        return out;
+    }
+
+    std::vector<Task> tasks(const char* key) {
+        static const std::map<std::string, Task::Type> kVerbs = {
+            {"has", Task::Type::Has},         {"upgrade", Task::Type::Upgrade},          {"flag", Task::Type::Flag},
+            {"scanned", Task::Type::Scanned}, {"scanned_kind", Task::Type::ScannedKind}, {"on", Task::Type::OnEvent}};
+        std::vector<Task> out;
+        for (const std::string& part : split(text(key), ';')) {
+            const auto words = split(part, ' ');
+            const auto verb = kVerbs.find(words[0]);
+            Task t;
+            if (verb == kVerbs.end() || words.size() < 2 || words.size() > 3 ||
+                (words.size() == 3 && (!toInt(words[2], t.count) || t.count < 1))) {
+                fail("bad task '" + part + "'");
+                continue;
+            }
+            t.type = verb->second;
+            t.subject = words[1];
+            out.push_back(std::move(t));
+        }
+        return out;
+    }
+
+    void fail(const std::string& why) { m_errors.push_back("[" + m_name + "] " + why); }
+
+private:
+    std::string m_name;
+    std::map<std::string, std::string> m_fields;
+    std::set<std::string> m_read;
+    std::vector<std::string>& m_errors;
+};
+
+void checkReferences(const Content& c, std::vector<std::string>& errors) {
+    const auto need = [&](bool found, const std::string& where, const std::string& what) {
+        if (!found) errors.push_back(where + " refers to unknown " + what);
+    };
+    std::set<std::string> objectives, flags;
+    for (const auto& o : c.objectives) objectives.insert(o.id);
+
+    const auto effects = [&](const std::vector<Effect>& list, const std::string& where) {
+        for (const Effect& e : list) {
+            switch (e.type) {
+            case Effect::Type::Give:
+            case Effect::Type::Take: need(c.items.contains(e.subject), where, "item " + e.subject); break;
+            case Effect::Type::Standing: need(c.factions.contains(e.subject), where, "faction " + e.subject); break;
+            case Effect::Type::Upgrade: need(c.upgrades.contains(e.subject), where, "upgrade " + e.subject); break;
+            case Effect::Type::Radio: need(c.radio.contains(e.subject), where, "radio line " + e.subject); break;
+            case Effect::Type::Offer: need(c.choices.contains(e.subject), where, "choice " + e.subject); break;
+            case Effect::Type::Flag: flags.insert(e.subject); break;
+            case Effect::Type::Credits:
+            case Effect::Type::Heat:
+            case Effect::Type::Debt: break;
+            }
+        }
+    };
+    effects(c.tuning.start, "tuning");
+    for (const auto& o : c.objectives) effects(o.effects, "objective " + o.id);
+    for (const auto& [id, i] : c.interactables) {
+        effects(i.effects, "interactable " + id);
+        need(i.requires_.empty() || c.upgrades.contains(i.requires_), "interactable " + id, "upgrade " + i.requires_);
+    }
+    for (const auto& [id, r] : c.recipes) {
+        effects(r.cost, "recipe " + id);
+        effects(r.effects, "recipe " + id);
+        for (const Effect& e : r.cost) need(e.type == Effect::Type::Take, "recipe " + id, "cost that is not 'take'");
+    }
+    for (const auto& [id, choice] : c.choices)
+        for (const auto& option : choice.options) effects(option.effects, "choice " + id);
+    for (const auto& [id, s] : c.scannables)
+        need(s.item.empty() || c.items.contains(s.item), "scannable " + id, "item " + s.item);
+
+    std::set<std::string> kinds;
+    for (const auto& [id, s] : c.scannables) kinds.insert(s.kind);
+    static const std::set<std::string> events = {"entered_atmosphere", "landed",  "took_off",
+                                                 "reached_orbit",      "boarded", "disembarked"};
+    for (const auto& o : c.objectives) {
+        const std::string where = "objective " + o.id;
+        for (const auto& a : o.after) need(objectives.contains(a), where, "objective " + a);
+        for (const Task& t : o.tasks) {
+            switch (t.type) {
+            case Task::Type::Has: need(c.items.contains(t.subject), where, "item " + t.subject); break;
+            case Task::Type::Upgrade: need(c.upgrades.contains(t.subject), where, "upgrade " + t.subject); break;
+            case Task::Type::Flag: need(flags.contains(t.subject), where, "flag " + t.subject); break;
+            case Task::Type::Scanned: need(c.scannables.contains(t.subject), where, "scannable " + t.subject); break;
+            case Task::Type::ScannedKind: need(kinds.contains(t.subject), where, "kind " + t.subject); break;
+            case Task::Type::OnEvent: need(events.contains(t.subject), where, "event " + t.subject); break;
+            }
+        }
+    }
+
+    // An objective that waits for itself could never open.
+    std::set<std::string> reachable;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (const auto& o : c.objectives)
+            if (!reachable.contains(o.id) &&
+                std::all_of(o.after.begin(), o.after.end(), [&](const auto& a) { return reachable.contains(a); }))
+                grew = reachable.insert(o.id).second || grew;
+    }
+    for (const auto& o : c.objectives)
+        if (!reachable.contains(o.id)) errors.push_back("objective " + o.id + " can never open");
+}
+
+} // namespace
+
+Result<Content> Content::parse(const std::vector<std::string_view>& files) {
+    // section ("type.id") -> field -> value
+    std::map<std::string, std::map<std::string, std::string>> sections;
+    for (const std::string_view file : files) {
+        auto config = Config::parse(file);
+        if (!config) return Error{config.error()};
+        for (const auto& [key, value] : config->values()) {
+            const auto last = key.rfind('.');
+            if (last == std::string::npos) return Error{"'" + key + "' is outside any section"};
+            if (!sections[key.substr(0, last)].emplace(key.substr(last + 1), value).second)
+                return Error{"'" + key + "' is defined twice"};
+        }
+    }
+
+    Content c;
+    std::vector<std::string> errors;
+    std::map<i64, HeatLevel> heat;
+    for (auto& [name, fields] : sections) {
+        const auto dot = name.find('.');
+        const std::string type = name.substr(0, dot);
+        const std::string id = dot == std::string::npos ? std::string() : name.substr(dot + 1);
+        Section s(name, std::move(fields), errors);
+        if (type == "tuning") {
+            Tuning& t = c.tuning;
+            t.cargoCapacity = s.integer("cargo_capacity", t.cargoCapacity);
+            t.startCredits = s.integer("start_credits", t.startCredits);
+            t.huntedBelow = s.integer("hunted_below", t.huntedBelow);
+            t.distrustedBelow = s.integer("distrusted_below", t.distrustedBelow);
+            t.trustedFrom = s.integer("trusted_from", t.trustedFrom);
+            t.familyFrom = s.integer("family_from", t.familyFrom);
+            t.depositCell = s.number("deposit_cell", t.depositCell);
+            t.depositMaxSlope = s.number("deposit_max_slope", t.depositMaxSlope);
+            t.start = s.effects("start");
+            if (t.depositCell < 1.0) s.fail("deposit_cell must be at least 1 metre");
+            continue;
+        }
+        // Choice options are sections of their own: [option.<choice>.<option>]
+        if (type == "option") {
+            const auto second = id.find('.');
+            const std::string choice = id.substr(0, second);
+            const std::string option = second == std::string::npos ? std::string() : id.substr(second + 1);
+            if (!isId(choice) || !isId(option)) s.fail("an option is named [option.<choice>.<option>]");
+            c.choices[choice].options.push_back({option, s.required("label"), s.effects("effects")});
+            continue;
+        }
+        if (!isId(id)) {
+            s.fail("ids are lower case letters, digits and _");
+            continue;
+        }
+        if (type == "item") {
+            c.items[id] = {s.required("name"), s.integer("bulk", 1), s.integer("story", 0) != 0};
+            if (c.items[id].bulk < 0) s.fail("bulk cannot be negative");
+        } else if (type == "scannable") {
+            Scannable x;
+            x.name = s.required("name");
+            x.kind = s.required("kind");
+            x.range = s.number("range", x.range);
+            x.seconds = s.number("seconds", x.seconds);
+            x.credits = s.integer("credits", 0);
+            x.item = s.text("item");
+            x.yield = s.integer("yield", x.item.empty() ? 0 : 1);
+            x.density = s.number("density", 0.0);
+            for (const auto& biome : s.list("biomes")) {
+                const auto found = std::find(std::begin(kBiomeNames), std::end(kBiomeNames), biome);
+                if (found == std::end(kBiomeNames))
+                    s.fail("unknown biome '" + biome + "'");
+                else
+                    x.biomes.push_back(static_cast<u8>(found - std::begin(kBiomeNames)));
+            }
+            if (!(x.range > 0.0) || !(x.seconds > 0.0)) s.fail("range and seconds must be positive");
+            c.scannables[id] = std::move(x);
+        } else if (type == "faction") {
+            c.factions[id] = {s.required("name"), s.integer("start", 0)};
+        } else if (type == "objective") {
+            c.objectives.push_back({id, s.required("title"), s.text("hint"), s.integer("order", 0), s.list("after"),
+                                    s.tasks("tasks"), s.effects("effects")});
+            if (c.objectives.back().tasks.empty()) s.fail("needs 'tasks'");
+        } else if (type == "interactable") {
+            c.interactables[id] = {s.required("prompt"), s.text("site"), s.text("requires"), s.effects("effects")};
+        } else if (type == "recipe") {
+            c.recipes[id] = {s.required("name"), s.effects("cost"), s.effects("effects")};
+        } else if (type == "choice") {
+            c.choices[id].prompt = s.required("prompt");
+        } else if (type == "radio") {
+            c.radio[id] = {s.required("speaker"), s.required("text")};
+        } else if (type == "upgrade") {
+            c.upgrades[id] = s.required("name");
+        } else if (type == "heat") {
+            static const std::map<std::string, HeatLevel::Escape> kEscape = {{"unseen", HeatLevel::Escape::Unseen},
+                                                                             {"hidden", HeatLevel::Escape::Hidden},
+                                                                             {"distance", HeatLevel::Escape::Distance}};
+            i64 level = 0;
+            const auto escape = kEscape.find(s.required("escape"));
+            if (!toInt(id, level) || level < 1 || escape == kEscape.end()) {
+                s.fail("a heat level is [heat.N] with escape = unseen, hidden or distance");
+                continue;
+            }
+            heat[level] = {escape->second, s.number("seconds", 10.0), s.number("distance", 0.0)};
+        } else {
+            s.fail("unknown kind of section");
+        }
+    }
+    for (const auto& [level, h] : heat) {
+        if (level != static_cast<i64>(c.heat.size()) + 1) errors.push_back("heat levels must be 1, 2, 3 ...");
+        c.heat.push_back(h);
+    }
+    for (const auto& [id, choice] : c.choices)
+        if (choice.prompt.empty() || choice.options.size() < 2)
+            errors.push_back("choice " + id + " needs a prompt and two options");
+    std::stable_sort(c.objectives.begin(), c.objectives.end(),
+                     [](const Objective& a, const Objective& b) { return a.order < b.order; });
+    checkReferences(c, errors);
+    if (!errors.empty()) {
+        std::string all;
+        for (const auto& e : errors) all += (all.empty() ? "" : "; ") + e;
+        return Error{all};
+    }
+    return c;
+}
+
+Result<Content> Content::load(const std::string& directory) {
+    std::error_code ec;
+    std::vector<std::string> paths;
+    for (const auto& entry : std::filesystem::directory_iterator(directory, ec))
+        if (entry.path().extension() == ".ini") paths.push_back(entry.path().string());
+    if (ec || paths.empty()) return Error{"no game data in " + directory};
+    std::sort(paths.begin(), paths.end());
+    std::vector<std::string> texts;
+    for (const auto& path : paths) {
+        auto text = readTextFile(path);
+        if (!text) return Error{text.error()};
+        texts.push_back(std::move(*text));
+    }
+    return parse({texts.begin(), texts.end()});
+}
+
+} // namespace exo::gameplay
