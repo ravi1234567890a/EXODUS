@@ -19,6 +19,8 @@ public:
     FlightButtons update(const Input& input, f64 delta);
 
     [[nodiscard]] const ShipControls& controls() const { return m_controls; }
+    // After loading a save, so that a ship saved in flight keeps its throttle.
+    void setThrottle(f64 throttle) { m_controls.throttle = throttle; }
     // Head turn for the camera this frame, radians; non-zero only while the look button is held.
     [[nodiscard]] glm::dvec2 look() const { return m_lookDelta; }
     void reset() { *this = {}; }

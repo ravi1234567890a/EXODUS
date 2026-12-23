@@ -108,7 +108,8 @@ void Ship::placeAbove(const dvec3& direction, f64 clearance, f64 heading) {
     m_body.orientation = glm::quat_cast(dmat3(right, up, -forward));
     m_body.position = up * (physics::groundRadius(m_surface, up) + clearance + kGearHeight);
     std::fill(m_contacts.begin(), m_contacts.end(), physics::ContactState{});
-    m_landed = clearance <= 0.0;
+    m_landed = m_grounded = clearance <= 0.0;
+    m_touchSpeed = 0;
     m_gearDown = clearance < 150.0;
     m_gearChosen = false;
     m_throttle = 0;
@@ -132,7 +133,8 @@ void Ship::restore(const ShipState& s) {
     m_throttle = s.throttle;
     m_hull = s.hull;
     m_gearDown = s.gearDown || s.landed; // nothing lands on its belly and stays in one piece
-    m_landed = s.landed;
+    m_landed = m_grounded = s.landed;
+    m_touchSpeed = 0;
     m_assist = s.assist;
     m_gearChosen = false;
     m_restTime = 0;
@@ -140,12 +142,15 @@ void Ship::restore(const ShipState& s) {
     m_temperature = 0;
     m_events.clear();
     measure();
+    if (tilt() >= kUprightTilt) m_landed = m_grounded = false;
     m_inAir = m_telemetry.altitude < m_surface.desc().atmosphereHeight;
     m_telemetry.onGround = m_landed;
     m_previous = m_current = m_body;
 }
 
-bool Ship::canDisembark() const { return m_landed && !destroyed() && !m_telemetry.onWater; }
+bool Ship::canDisembark() const {
+    return m_landed && !destroyed() && !m_telemetry.onWater && tilt() < kUprightTilt;
+}
 
 dvec3 Ship::hatchPosition() const {
     const KinematicState s = surfaceState();
@@ -155,14 +160,23 @@ dvec3 Ship::hatchPosition() const {
 KinematicState Ship::exitPoint() const {
     const KinematicState s = surfaceState();
     const dvec3 up = glm::normalize(s.position + s.orientation * dvec3(-4.5, 0.0, -1.0));
+    const TangentFrame t = tangentFrame(up);
     // Face away from the ship.
     dvec3 forward = s.orientation * dvec3(-1.0, 0.0, 0.0);
-    forward = glm::normalize(forward - up * glm::dot(forward, up));
+    forward -= up * glm::dot(forward, up);
+    const f64 length = glm::length(forward);
+    forward = length > 1e-6 ? forward / length : t.east;
     KinematicState out;
     out.frame = m_planetFrames.surface;
     out.position = up * physics::groundRadius(m_surface, up);
     out.orientation = glm::quat_cast(dmat3(glm::cross(forward, up), up, -forward));
     return out;
+}
+
+f64 Ship::tilt() const {
+    const KinematicState s = surfaceState();
+    const f64 cosine = glm::dot(s.orientation * dvec3(0, 1, 0), glm::normalize(s.position));
+    return std::acos(std::clamp(cosine, -1.0, 1.0));
 }
 
 void Ship::damage(f64 amount) {
@@ -229,7 +243,6 @@ void Ship::step(const ShipControls& input, f64 dt) {
         }
         m_landed = false;
         m_restTime = 0;
-        emit(ShipEventType::TookOff);
     }
 
     chooseFrame();
@@ -264,13 +277,21 @@ void Ship::step(const ShipControls& input, f64 dt) {
         else if (m_gearDown && m_telemetry.groundClearance > 90.0) m_gearDown = false;
     }
 
+    // Waking the engines is not taking off: the ship has to leave the ground.
+    if (m_grounded && !m_telemetry.onGround && m_telemetry.groundClearance > 1.0) {
+        m_grounded = false;
+        m_touchSpeed = 0;
+        emit(ShipEventType::TookOff);
+    }
+
     const bool still = m_telemetry.onGround && m_telemetry.speed < 0.3 &&
-                       glm::length(m_body.angularVelocity) < 0.05 && !wantsToMove;
+                       glm::length(m_body.angularVelocity) < 0.05 && !wantsToMove && tilt() < kUprightTilt;
     m_restTime = still ? m_restTime + dt : 0.0;
     if (m_restTime > 0.5) {
         m_landed = true;
         m_gearChosen = false;
-        emit(ShipEventType::Landed, 0.0);
+        if (!m_grounded && !destroyed()) emit(ShipEventType::Landed, m_touchSpeed);
+        m_grounded = true;
     }
     m_current = surfaceState();
 }
@@ -327,6 +348,7 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         if (!hit.touching) continue;
         touching = true;
         // Feet absorb a firm landing; anything else hitting at the same speed does not.
+        if (!m_grounded) m_touchSpeed = std::max(m_touchSpeed, hit.impactSpeed);
         impact(hit.impactSpeed, isGear ? kSoftLanding : 1.5);
     }
     m_telemetry.onGround = touching;
@@ -382,7 +404,10 @@ void Ship::substep(const ShipControls& c, f64 dt) {
     if (!destroyed() && !(touching && idle)) {
         dvec3 wanted = dvec3(c.pitch, c.yaw, c.roll) * kTurnRate;
         // Near the ground with the gear out, assistance keeps the ship level.
-        if (m_assist && m_gearDown && clearance < 100.0) {
+        // An overturned ship rights itself the same way once the engines are asked to lift it.
+        const bool overturned = std::acos(std::clamp(glm::dot(m_body.orientation * dvec3(0, 1, 0), up), -1.0, 1.0)) >
+                                kUprightTilt;
+        if (m_assist && clearance < 100.0 && (m_gearDown || overturned)) {
             const dvec3 tilt = toBody * glm::cross(m_body.orientation * dvec3(0, 1, 0), up);
             if (std::abs(c.pitch) < 0.05) wanted.x = std::clamp(tilt.x * 1.5, -0.6, 0.6);
             if (std::abs(c.roll) < 0.05) wanted.z = std::clamp(tilt.z * 1.5, -0.8, 0.8);
@@ -407,7 +432,7 @@ void Ship::substep(const ShipControls& c, f64 dt) {
             if (now < ground) {
                 const f64 into = -glm::dot(m_body.velocity, direction);
                 impact(into, kSoftLanding);
-                m_body.position = direction * (ground + 1.0);
+                m_body.position = direction * (ground + kGearHeight);
                 m_body.velocity = dvec3(0.0);
             }
         }

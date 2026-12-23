@@ -70,6 +70,7 @@ public:
     static constexpr f64 kHopCeiling = 2000.0; // metres of ground clearance a ship without the engine core can climb to
     static constexpr f64 kHopSpeed = 250.0;    // m/s
     static constexpr f64 kGearHeight = 2.2;    // centre of mass above the feet
+    static constexpr f64 kUprightTilt = 0.6;   // radians from vertical beyond which the ship is not "landed"
 
     Ship(const PlanetSurface& surface, FrameTree& frames, PlanetFrames planetFrames);
 
@@ -116,6 +117,7 @@ private:
     void chooseFrame();
     void measure();
     void damage(f64 amount);
+    [[nodiscard]] f64 tilt() const; // radians between the ship's up and the local vertical
     // Counts one strike however many points touch: only the worst speed within half a second matters.
     void impact(f64 speed, f64 harmless);
     void emit(ShipEventType type, f64 speed = 0) { m_events.push_back({type, speed}); }
@@ -139,6 +141,8 @@ private:
     bool m_gearDown = false;
     bool m_gearChosen = false; // the pilot moved the gear; no automatic change until the next landing
     bool m_landed = false;
+    bool m_grounded = false; // has landed and not yet left the ground: one Landed and one TookOff per visit
+    f64 m_touchSpeed = 0;    // m/s, the hardest contact of the landing in progress
     bool m_assist = true;
     bool m_pilot = true;
     bool m_inAir = false;

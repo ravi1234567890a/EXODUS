@@ -226,6 +226,54 @@ TEST_CASE("flight: a save that lost the gear flag still restores a landed ship o
     CHECK(w.ship.gearDown());
 }
 
+TEST_CASE("flight: an overturned ship is not landed, and can be flown back upright") {
+    World w;
+    ShipState s = w.ship.state();
+    s.orientation = glm::angleAxis(1.5707963267948966, s.orientation * dvec3(0, 0, -1)) * s.orientation;
+    s.position += glm::normalize(s.position) * 3.0;
+    s.landed = false;
+    w.ship.restore(s);
+    w.ship.setPilot(false);
+    w.run(10);
+    CHECK_FALSE(w.ship.landed());
+    CHECK_FALSE(w.ship.canDisembark());
+    CHECK(w.count(ShipEventType::Landed) == 0);
+    w.ship.setPilot(true);
+    w.run(8, lift(1));
+    w.run(60, lift(-1));
+    CHECK(w.ship.landed());
+    CHECK(w.tilt() < 0.1);
+}
+
+TEST_CASE("flight: a wreck coming to rest is not a landing") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 500.0);
+    w.ship.setAssist(false);
+    w.run(40);
+    CHECK(w.ship.destroyed());
+    CHECK(w.count(ShipEventType::Landed) == 0);
+    CHECK_FALSE(w.ship.canDisembark());
+}
+
+TEST_CASE("flight: starting the engines is not taking off") {
+    World w;
+    ShipControls c;
+    c.lift = 0.1; // awake, too little to matter before it is released
+    w.run(0.05, c);
+    w.run(3);
+    CHECK(w.count(ShipEventType::TookOff) == 0);
+    CHECK(w.count(ShipEventType::Landed) == 0);
+}
+
+TEST_CASE("flight: a landing reports how hard it touched down") {
+    World w;
+    w.ship.placeAbove(dvec3(1, 0, 0), 0.6);
+    w.ship.setPilot(false);
+    w.run(6);
+    REQUIRE(w.count(ShipEventType::Landed) == 1);
+    CHECK(w.events.back().speed == doctest::Approx(std::sqrt(2 * 9.81 * 0.6)).epsilon(0.15));
+}
+
 TEST_CASE("flight: the player steps out onto the ground beside the ship") {
     World w;
     CHECK(w.ship.canDisembark());
