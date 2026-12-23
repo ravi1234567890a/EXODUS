@@ -81,6 +81,7 @@ public:
     // Repairs and fitting happen at the ship. Always true in a game without one.
     [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
+    void reportBike(const BikeRecord& bike) { m_state.bike = bike; }
 
     [[nodiscard]] Status save();
     // Returns where the player was. The game in progress is untouched if loading fails.

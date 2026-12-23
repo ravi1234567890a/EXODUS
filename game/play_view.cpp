@@ -69,9 +69,16 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
 void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
+    ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
     m_session->reportShip(ship.record());
-    const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
-                                    m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera()};
+    m_session->reportBike(ship.bikeRecord());
+    gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
+                              m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera()};
+    // The camera trails the bike, but the player is in the saddle.
+    if (ship.riding() && !ship.freeCamera()) {
+        view.position = ship.riderEye();
+        view.forward = ship.bikeFacing();
+    }
     std::optional<gameplay::ScanTarget> creature;
     const ecosystem::Ecosystem& animals = m_planet.creatures().ecosystem();
     ecosystem::Sighting seen;
@@ -81,7 +88,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
                      std::acos(gameplay::Session::kAimCosine), seen, scanning))
         creature = {animals.bestiary().species[seen.species].name, seen.instance, seen.distance, seen.direction};
     gameplay::PlayerButtons buttons;
-    if (!ship.flying())
+    if (!ship.flying() && !ship.riding()) // both hands on the bike
         buttons = {input.down("foot.scan"), input.pressed("foot.collect"), input.pressed("foot.repair"),
                    input.pressed("foot.use")};
     m_session->update(view, buttons, delta, creature);
@@ -102,6 +109,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         if (auto loaded = m_session->load()) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
             ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);
+            ship.restoreBike(m_session->rules().state().bike);
         }
 }
 
@@ -162,7 +170,10 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         for (const gameplay::ChoiceOption& option : choice.options) data.options.push_back(option.label);
         break;
     }
-    data.prompt = m_session->prompt();
+    if (data.ship.hasBike && !data.ship.riding && glm::distance(eye, data.ship.bikePosition) > 12.0)
+        data.markers.push_back(
+            {"Hover bike", data.ship.bikePosition, glm::distance(eye, data.ship.bikePosition), true});
+    if (!data.ship.riding) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();
