@@ -20,6 +20,7 @@ struct PlanetViewSettings {
     f64 startAltitude = 3000.0; // metres above the ground
     f64 pixelError = 1.5;       // terrain detail: largest geometric error on screen
     u32 sceneryInstances = 20000; // most rocks and plants drawn in one frame, counted per material
+    u64 sceneryTriangles = 6'000'000; // triangle budget for them, before shadows
     // Places the story needs, levelled into the ground. The first is where the game starts.
     std::vector<planet::SiteRequest> sites;
 };
