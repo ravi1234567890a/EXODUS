@@ -14,9 +14,7 @@ Updated 2026-12-23. The lead (Agent 1) maintains this file.
 | Spaceflight | Flight model, gravity, atmosphere, landing | `engine/physics`, `game/flight` | Checkpoint B for play | `world/frames.h`, `world/planet.h` | `tests/unit/flight_*.cpp` | Started (parts that need no drawn planet) |
 | Gameplay | Scanning, inventory, factions, missions, saves | `game/gameplay`, `game/data` | Checkpoint B for play | `ecs/registry.h`, `platform/input.h` | `tests/unit/gameplay_*.cpp` | Started (rules without drawing) |
 | Ecosystems | Creatures and living behaviour | `engine/ecosystem`, `assets/ecosystem`, `game/creature_view.*` | `engine/scatter` | `world/planet.h`, `streaming/` | `tests/unit/ecosystem_*.cpp` | First version done |
-| Universe | Star systems, orbits | `engine/universe` | Vertical slice | `core/random.h`, `world/frames.h` | | Not started |
-
-Universe waits for the first playable planet.
+| Universe | Star systems, orbits | `engine/universe` | Vertical slice | `core/random.h`, `world/frames.h` | `tests/unit/universe_test.cpp` | Star system and orbits done; not used by the game yet |
 
 Checkpoints are defined in the [port plan](architecture/EXODUS_PORT_PLAN.md).
 
@@ -37,6 +35,7 @@ reviewed it, it is up to date with `main`, and Linux and Windows pass.
 | Spaceflight | Ship mode in the game | Landing gear and damage rules |
 | Gameplay | Scanning, collecting, one mission and save/load in the game | Factions in the world |
 | Ecosystems | Creatures on the planet (first version) | Sound and damage events |
+| Universe | Star system, moons and orbits | The sun and other bodies in the game's sky, then travel |
 
 ## Blockers
 

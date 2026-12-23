@@ -1,0 +1,148 @@
+#include "universe/system.h"
+
+#include <doctest.h>
+
+#include <cmath>
+
+using namespace exo;
+using namespace exo::universe;
+
+namespace {
+PlanetDesc homeDesc() {
+    PlanetDesc d;
+    d.seed = {7};
+    d.radius = 1500e3;
+    d.maxElevation = 12e3;
+    d.minElevation = -8e3;
+    d.hasOcean = true;
+    d.atmosphereHeight = 60e3;
+    return d;
+}
+} // namespace
+
+TEST_CASE("universe: sinCos matches the C library") {
+    for (f64 a = -20.0; a <= 20.0; a += 0.0137) {
+        f64 s = 0.0, c = 0.0;
+        sinCos(a, s, c);
+        CHECK(std::abs(s - std::sin(a)) < 2e-15);
+        CHECK(std::abs(c - std::cos(a)) < 2e-15);
+    }
+}
+
+TEST_CASE("universe: an orbit closes, obeys Kepler and has the velocity of its motion") {
+    const f64 mu = 7.75e18;
+    Orbit o{1.5e10, 0.3, 0.4, 1.1, 2.2, 0.7, 0.0};
+    o.period = orbitalPeriod(o.semiMajorAxis, mu);
+
+    const dvec3 start = orbitState(o, 0.0).position;
+    CHECK(glm::length(orbitState(o, o.period).position - start) < 1e-3);
+    CHECK(glm::length(orbitState(o, 1000.0 * o.period).position - start) < 1.0);
+
+    for (int i = 0; i < 20; ++i) {
+        const f64 t = o.period * i / 20.0;
+        const OrbitState s = orbitState(o, t);
+        const f64 r = glm::length(s.position);
+        CHECK(r >= o.semiMajorAxis * (1.0 - o.eccentricity) * (1.0 - 1e-12));
+        CHECK(r <= o.semiMajorAxis * (1.0 + o.eccentricity) * (1.0 + 1e-12));
+        // Vis-viva: speed follows from distance.
+        const f64 v2 = mu * (2.0 / r - 1.0 / o.semiMajorAxis);
+        CHECK(glm::dot(s.velocity, s.velocity) == doctest::Approx(v2).epsilon(1e-10));
+        const dvec3 moved = (orbitState(o, t + 0.5).position - orbitState(o, t - 0.5).position);
+        CHECK(glm::length(moved - s.velocity) < 1e-3);
+    }
+}
+
+TEST_CASE("universe: an orbit with no inclination runs counterclockwise seen from +Y") {
+    const Orbit o{1.0e9, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0};
+    const OrbitState s = orbitState(o, 0.0);
+    CHECK(glm::cross(s.position, s.velocity).y > 0.0);
+}
+
+TEST_CASE("universe: systems are built around the home planet and keep their bodies apart") {
+    for (u64 seed = 0; seed < 200; ++seed) {
+        CAPTURE(seed);
+        const StarSystem sys = generateSystem({seed}, homeDesc());
+        REQUIRE(sys.home < sys.bodies.size());
+        const Body& home = sys.bodies[sys.home];
+        CHECK(home.kind == BodyKind::Home);
+        CHECK(home.desc.radius == 1500e3);
+        CHECK(home.desc.seed == Seed{7});
+        // There is always a moon at home and a solid planet next out.
+        REQUIRE(sys.home + 1 < sys.bodies.size());
+        CHECK(sys.bodies[sys.home + 1].parent == static_cast<i32>(sys.home));
+
+        f64 lastPlanetReach = sys.star.radius;
+        bool nextOutIsSolid = false;
+        for (std::size_t i = 0; i < sys.bodies.size(); ++i) {
+            const Body& b = sys.bodies[i];
+            const f64 nearest = b.orbit.semiMajorAxis * (1.0 - b.orbit.eccentricity);
+            const f64 farthest = b.orbit.semiMajorAxis * (1.0 + b.orbit.eccentricity);
+            CHECK(b.orbit.period > 0.0);
+            CHECK(b.landable == (b.kind != BodyKind::GasGiant));
+            if (b.parent < 0) {
+                CHECK(nearest > lastPlanetReach);
+                lastPlanetReach = farthest;
+                if (i > sys.home && b.kind == BodyKind::Barren) nextOutIsSolid = true;
+            } else {
+                const Body& planet = sys.bodies[static_cast<std::size_t>(b.parent)];
+                CHECK(planet.parent < 0);
+                CHECK(nearest > 2.0 * planet.desc.radius + b.desc.radius);
+            }
+        }
+        CHECK(nextOutIsSolid);
+    }
+}
+
+TEST_CASE("universe: the same seed gives the same system, another seed a different one") {
+    const StarSystem a = generateSystem({42}, homeDesc()), b = generateSystem({42}, homeDesc()),
+                     c = generateSystem({43}, homeDesc());
+    REQUIRE(a.bodies.size() == b.bodies.size());
+    CHECK(a.star.name == b.star.name);
+    for (std::size_t i = 0; i < a.bodies.size(); ++i) {
+        const auto at = static_cast<u32>(i);
+        CHECK(a.state(at, 12345.0).position == b.state(at, 12345.0).position);
+    }
+    CHECK(a.star.temperature != c.star.temperature);
+}
+
+TEST_CASE("universe: frame motions put every body where the orbits say") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    const f64 t = 3.0e5;
+    FrameTree tree;
+    const FrameId star = tree.create({});
+    std::vector<FrameId> frames;
+    for (std::size_t i = 0; i < sys.bodies.size(); ++i) {
+        const i32 parent = sys.bodies[i].parent;
+        const FrameId under = parent < 0 ? star : frames[static_cast<std::size_t>(parent)];
+        frames.push_back(tree.create(under, sys.frameMotion(static_cast<u32>(i), t)));
+    }
+    for (std::size_t i = 0; i < sys.bodies.size(); ++i) {
+        const OrbitState expected = sys.state(static_cast<u32>(i), t);
+        const KinematicState got = tree.convert(KinematicState{.frame = frames[i]}, star);
+        CHECK(glm::length(got.position - expected.position) < 1e-3);
+        CHECK(glm::length(got.velocity - expected.velocity) < 1e-6);
+    }
+}
+
+TEST_CASE("universe: the sun direction agrees with the frames and goes round once a day") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    const Body& home = sys.bodies[sys.home];
+    for (f64 t : {0.0, 21600.0, 50000.0, 3.0e6}) {
+        FrameTree tree;
+        const FrameId star = tree.create({});
+        const FrameId inertial = tree.create(star, sys.frameMotion(sys.home, t));
+        f64 s = 0.0, c = 0.0;
+        sinCos(0.5 * kTwoPi * std::fmod(t, home.desc.rotationPeriod) / home.desc.rotationPeriod, s, c);
+        FrameMotion spin;
+        spin.orientation = dquat(c, 0.0, s, 0.0);
+        const FrameId surface = tree.create(inertial, spin);
+        const dvec3 toStar = glm::normalize(-sys.state(sys.home, t).position);
+        CHECK(glm::length(tree.convertDirection(star, toStar, surface) - sys.sunDirection(sys.home, t)) < 1e-12);
+        CHECK(sys.sunlight(sys.home, t) == doctest::Approx(1.0).epsilon(0.12));
+    }
+    // Half a day turns the sky half round about the axis; the year moves the sun only a little in that time.
+    const dvec3 morning = sys.sunDirection(sys.home, 0.0);
+    const dvec3 evening = sys.sunDirection(sys.home, 0.5 * home.desc.rotationPeriod);
+    CHECK(glm::length(dvec3(evening.x + morning.x, evening.y - morning.y, evening.z + morning.z)) <
+          1.2 * kTwoPi * 0.5 * home.desc.rotationPeriod / home.orbit.period);
+}
