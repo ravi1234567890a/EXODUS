@@ -1,6 +1,8 @@
 #include "ship_mode.h"
 
+#include "core/log.h"
 #include "flight/ship_shape.h"
+#include "model_mesh.h"
 
 #include <cmath>
 #include <imgui.h>
@@ -40,20 +42,23 @@ gameplay::ShipEvent toGameplay(flight::ShipEventType type) {
 
 Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, FrameTree& frames,
                                                    flight::PlanetFrames planetFrames, PlanetView& view, Input& input,
-                                                   const Config& settings) {
+                                                   const Config& settings, const std::string& assetDirectory) {
     std::unique_ptr<ShipMode> mode(new ShipMode(frames, planetFrames, view));
 
-    auto hull = renderer.meshes().add(meshOf(flight::makeShipShape(false)));
-    if (!hull) return Error{hull.error()};
-    auto withGear = renderer.meshes().add(meshOf(flight::makeShipShape(true)));
-    if (!withGear) return Error{withGear.error()};
-    mode->m_hull = *hull;
-    mode->m_hullWithGear = *withGear;
-    MaterialDef paint;
-    paint.baseColor = vec3(0.55f, 0.57f, 0.6f);
-    paint.metallic = 0.7f;
-    paint.roughness = 0.45f;
-    mode->m_paint = renderer.addMaterial(paint);
+    if (const Status model = mode->loadShipModel(renderer, assetDirectory); !model) {
+        LOG_WARN("ship", "drawn as a plain shape: {}", model.error());
+        MaterialDef paint;
+        paint.baseColor = vec3(0.55f, 0.57f, 0.6f);
+        paint.metallic = 0.7f;
+        paint.roughness = 0.45f;
+        const render::MaterialHandle material = renderer.addMaterial(paint);
+        auto hull = renderer.meshes().add(meshOf(flight::makeShipShape(false)));
+        if (!hull) return Error{hull.error()};
+        auto withGear = renderer.meshes().add(meshOf(flight::makeShipShape(true)));
+        if (!withGear) return Error{withGear.error()};
+        mode->m_hull = {{0.0f, {{*hull, material}}}};
+        mode->m_gear = {{0.0f, {{*withGear, material}}}};
+    }
 
     flight::FlightInput::bind(input, settings);
     Config defaults;
@@ -76,6 +81,30 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
     flight::parkNear(mode->m_ship, *mode->m_surface, view.position());
     mode->m_drawn = mode->m_ship.interpolated(1.0);
     return mode;
+}
+
+Status ShipMode::loadShipModel(render::Renderer& renderer, const std::string& assetDirectory) {
+    auto model = loadModel(assetDirectory + "/models/ship.emodel");
+    if (!model) return Error{model.error()};
+    std::vector<render::MaterialHandle> materials;
+    for (const std::string& name : model->materials) {
+        auto material = loadModelMaterial(renderer, assetDirectory, name);
+        if (!material) return Error{material.error()};
+        materials.push_back(*material);
+    }
+    for (const ModelVariant& variant : model->variants) {
+        std::vector<Level>& out = variant.name == "gear" ? m_gear : m_hull;
+        for (const ModelLod& lod : variant.lods) {
+            Level level{lod.error, {}};
+            for (const ModelSubmesh& submesh : lod.submeshes) {
+                auto mesh = renderer.meshes().add(submeshData(lod, submesh));
+                if (!mesh) return Error{mesh.error()};
+                level.parts.push_back({*mesh, materials.at(submesh.material)});
+            }
+            out.push_back(std::move(level));
+        }
+    }
+    return Ok{};
 }
 
 void ShipMode::fixedUpdate(f64 step) {
@@ -217,12 +246,26 @@ void ShipMode::restore(const gameplay::ShipRecord& r, const dvec3& player, bool 
 void ShipMode::render(render::RenderScene& scene) const {
     // From the cockpit the plain hull would only block the view.
     if (flying() && m_camera.view == flight::View::Cockpit) return;
-    render::MeshInstance ship;
-    ship.mesh = m_ship.gearDown() ? m_hullWithGear : m_hull;
-    ship.material = m_paint;
-    ship.position = m_drawn.position;
-    ship.orientation = quat(m_drawn.orientation);
-    scene.instances.push_back(ship);
+    // The coarsest level that stays within a few millimetres a metre of distance: about two pixels on screen.
+    const f64 allowed = 0.002 * glm::distance(m_drawn.position, scene.camera.position);
+    const auto draw = [&](const std::vector<Level>& levels) {
+        if (levels.empty()) return;
+        const Level* chosen = &levels.front();
+        for (const Level& level : levels)
+            if (level.error <= allowed) chosen = &level;
+        for (const Part& part : chosen->parts) {
+            render::MeshInstance i;
+            i.mesh = part.mesh;
+            i.material = part.material;
+            i.position = m_drawn.position;
+            i.orientation = quat(m_drawn.orientation);
+            scene.instances.push_back(i);
+        }
+    };
+    // The stand-in with gear includes its hull.
+    const bool standIn = m_gear.size() == 1 && m_hull.size() == 1;
+    if (!standIn || !m_ship.gearDown()) draw(m_hull);
+    if (m_ship.gearDown()) draw(m_gear);
 }
 
 Heard ShipMode::heard() const {

@@ -56,7 +56,8 @@ private:
             auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, assetDirectory(), view);
             if (!planet) return Error{planet.error()};
             m_planet = std::move(*planet);
-            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
+            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings,
+                                              assetDirectory());
             if (!ship) return Error{ship.error()};
             m_ship = std::move(*ship);
             auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),

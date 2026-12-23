@@ -128,6 +128,21 @@ void addMaterial(inout Surface surface, Material m, float weight, vec3 normal) {
         }
 }
 
+// Patches of lighter and darker ground, tens of metres across, so that open ground is not one flat sheet of colour. It
+// is the material's own photograph laid 16 and 64 times larger (both fit the texture coordinates' wrap), compared with
+// its average colour.
+float broadVariation(Material m) {
+    if (m.baseColorTexture == NO_TEXTURE) return 1.0;
+    int plane = gPlaneWeight.y >= max(gPlaneWeight.x, gPlaneWeight.z) ? 1 : (gPlaneWeight.x > gPlaneWeight.z ? 0 : 2);
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float mean = dot(textureLod(sampler2D(gTextures[nonuniformEXT(m.baseColorTexture)], gSamplers[SAMPLER_LINEAR_REPEAT]),
+                                vec2(0.5), 16.0).rgb, luma);
+    float a = dot(samplePlane(m.baseColorTexture, plane, m.terrainScale / 16.0).rgb, luma);
+    float b = dot(samplePlane(m.baseColorTexture, plane, m.terrainScale / 64.0).rgb, luma);
+    float ratio = a * b / max(mean * mean, 1e-4);
+    return clamp(pow(ratio, 0.8), 0.6, 1.45);
+}
+
 void main() {
     gPosition = inTexturePosition;
     gDx = dFdx(inTexturePosition);
@@ -177,6 +192,10 @@ void main() {
     Surface s = Surface(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, vec3(0.0));
     for (uint i = 0u; i < gLayerCount; ++i)
         if (gLayerWeight[i] > 0.0) addMaterial(s, view.materials.v[gLayerMaterial[i]], gLayerWeight[i] / total, normal);
+    uint strongest = 0u;
+    for (uint i = 1u; i < gLayerCount; ++i)
+        if (gLayerWeight[i] > gLayerWeight[strongest]) strongest = i;
+    if (gLayerCount > 0u) s.baseColor *= broadVariation(view.materials.v[gLayerMaterial[strongest]]);
 
     Instance instance = view.instances.v[inInstance];
     mat3 toWorldRows = mat3(instance.row0.xyz, instance.row1.xyz, instance.row2.xyz);
