@@ -3,6 +3,7 @@
 #ifndef EXO_LIGHTING_GLSL
 #define EXO_LIGHTING_GLSL
 #include "brdf.glsl"
+#include "atmosphere.glsl"
 
 // Tent filter over 5x5 texels in nine bilinear comparisons (Castano, "Shadow Mapping Summary", 2013).
 float filterShadow(uint atlas, vec2 uv, float depth) {
@@ -76,10 +77,26 @@ vec3 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
     vec3 v = normalize(-position);
     float sun = dot(s.normal, frame.sunDirection) > 0.0 ? sunOverHorizon(frame, position) : 0.0;
     if (sun > 0.0) sun *= sunShadow(frame, position, geometricNormal);
+    vec3 sunlight = frame.sunIlluminance;
     vec3 ambient = frame.ambientLuminance;
-    // Part of the ambient stand-in: sky light fades through twilight (the sun 12 degrees below the horizon).
-    if (frame.planetRadius > 0.0) ambient *= smoothstep(-0.21, 0.1, sunAboveHorizon(frame, position));
-    return shadeDirect(s, v, frame.sunDirection, frame.sunIlluminance * sun) + shadeAmbient(s, v, ambient) + s.emissive;
+    Atmosphere a = frame.atmosphere;
+    if (a.bottomRadius > 0.0) {
+        // The air takes the blue out of low sunlight and gives it back as sky light.
+        vec3 up = position - a.center;
+        float r = max(length(up), a.bottomRadius);
+        float mu = dot(up, frame.sunDirection) / length(up);
+        if (r < a.topRadius) {
+            sunlight *= sunTransmittance(frame, a, r, mu);
+            ambient = readTable(frame.skyLightLut, sunAltitudeParameters(a, r, mu), kSkyLightSize) *
+                      frame.sunIlluminance;
+        } else {
+            ambient = vec3(0.0);
+        }
+    } else if (frame.planetRadius > 0.0) {
+        // Without air, the stand-in for sky light fades through twilight (the sun 12 degrees below the horizon).
+        ambient *= smoothstep(-0.21, 0.1, sunAboveHorizon(frame, position));
+    }
+    return shadeDirect(s, v, frame.sunDirection, sunlight * sun) + shadeAmbient(s, v, ambient) + s.emissive;
 }
 
 #endif

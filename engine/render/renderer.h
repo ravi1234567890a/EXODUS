@@ -31,13 +31,33 @@ struct MeshInstance {
 
 enum class DebugView : u32 { Off, BaseColor, Normal, Roughness, Metallic, Occlusion, SunVisibility, Count };
 
+// The air around a planet. The defaults are Earth's. With `groundRadius` 0, a scene with terrain gets air around that
+// planet and other scenes get none.
+struct AtmosphereDesc {
+    bool enabled = true;
+    dvec3 center{0.0};      // of the planet, in the camera's frame
+    f64 groundRadius = 0.0; // metres; sea level
+    f32 height = 100000.0f; // metres above the ground
+    vec3 rayleighScattering{5.802e-6f, 13.558e-6f, 33.1e-6f}; // per metre at the ground
+    f32 rayleighScaleHeight = 8000.0f;
+    f32 mieScattering = 3.996e-6f;
+    f32 mieAbsorption = 4.4e-6f;
+    f32 mieScaleHeight = 1200.0f;
+    f32 miePhaseG = 0.8f;
+    vec3 ozoneAbsorption{0.650e-6f, 1.881e-6f, 0.085e-6f};
+    f32 ozoneHeight = 25000.0f;
+    f32 ozoneHalfWidth = 15000.0f;
+    f32 groundAlbedo = 0.3f;
+};
+
 // Everything needed for one frame, rebuilt every frame. All positions are doubles in the camera's reference frame.
 struct RenderScene {
     Camera camera;
     vec3 sunDirection{0.0f, 1.0f, 0.0f}; // towards the sun
     vec3 sunIlluminance{120000.0f};      // lux
     f32 sunAngularRadius = 0.00465f;     // radians; the sun seen from Earth
-    vec3 ambientLuminance{0.0f};         // cd/m^2, until the atmosphere supplies sky light
+    vec3 ambientLuminance{0.0f};         // cd/m^2, uniform; used where there is no atmosphere
+    AtmosphereDesc atmosphere;           // with air, sunIlluminance is what arrives above it
     f32 exposureEv100 = 15.0f;           // 15 is a sunny day
     f64 time = 0.0;
     std::vector<MeshInstance> instances;
@@ -151,6 +171,10 @@ private:
     FrameBuffer m_frameData, m_instances, m_lines;
     gpu::BufferHandle m_countReadback[gpu::kFramesInFlight];
     gpu::PipelineHandle m_cull, m_mesh, m_meshWire, m_meshShadow, m_line, m_tonemap;
+    gpu::PipelineHandle m_transmittance, m_multiScattering, m_skyLight, m_atmosphere;
+    gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
+    shader::Atmosphere m_air{};        // what the tables were made for
+    bool m_airReady = false;
     gpu::PipelineHandle m_terrainPipeline, m_terrainWire, m_terrainShadow;
     std::vector<SceneHook> m_hooks;
     OverlayHook m_overlay;

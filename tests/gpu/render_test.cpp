@@ -325,3 +325,49 @@ TEST_CASE("texture streaming: loads on workers, and may be destroyed while they 
     }
     CHECK(started > 24);
 }
+
+TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air from space") {
+    RenderFixture f;
+    constexpr f64 kRadius = 6.36e6;
+    f.scene.atmosphere.groundRadius = kRadius;
+    f.scene.atmosphere.center = {0.0, -kRadius, 0.0};
+    const auto pixel = [&](const Picture& p, u32 x, u32 y) { return p.srgb(x, y); };
+    const u32 middleX = kSize.x / 2, middleY = kSize.y / 2;
+
+    // Noon, looking up away from the sun.
+    f.scene.sunDirection = glm::normalize(vec3(1, 1, 0));
+    lookAt(f.scene.camera, {0, 2, 0}, {-1, 1, 0}, {0, 1, 0});
+    const vec3 day = pixel(f.render(kSize, 2), middleX, middleY);
+    CHECK(day.z > 0.2f);
+    CHECK(day.z > day.x * 1.3f);
+
+    // Sunset, looking just above the horizon beside the sun.
+    f.scene.sunDirection = glm::normalize(vec3(1.0f, 0.02f, 0.0f));
+    f.scene.exposureEv100 = 12.0f;
+    lookAt(f.scene.camera, {0, 2, 0}, {1.0, 0.03, 0.12}, {0, 1, 0});
+    const vec3 sunset = pixel(f.render(kSize), middleX, middleY);
+    CHECK(sunset.x > 0.2f);
+    CHECK(sunset.x > sunset.z * 1.3f);
+
+    // Night.
+    f.scene.sunDirection = glm::normalize(vec3(1, -1, 0));
+    f.scene.exposureEv100 = 15.0f;
+    const vec3 night = pixel(f.render(kSize), middleX, middleY);
+    CHECK(std::max({night.x, night.y, night.z}) < 0.02f);
+
+    // From space, sun behind the camera: air shows just outside the planet's edge, and not far from it.
+    f.scene.sunDirection = {0.0f, 0.0f, 1.0f};
+    const dvec3 eye(0.0, -kRadius, 2.0e7);
+    lookAt(f.scene.camera, eye, {0, 0, -1}, {0, 1, 0});
+    f.scene.camera.verticalFov = 0.8f;
+    const Picture space = f.render(kSize);
+    const f64 edge = std::asin((kRadius + 20000.0) / 2.0e7); // 20 km above the ground
+    const f64 rows = std::tan(edge) / std::tan(0.4) * (kSize.y / 2);
+    const vec3 rim = pixel(space, middleX, middleY - static_cast<u32>(rows + 0.5));
+    CHECK(rim.z > 0.05f);
+    CHECK(rim.z > rim.x);
+    const vec3 corner = pixel(space, 2, 2);
+    CHECK(std::max({corner.x, corner.y, corner.z}) < 0.01f);
+    // Over the middle of the planet's disc there is haze, though nothing was drawn under it.
+    CHECK(pixel(space, middleX, middleY).z > 0.02f);
+}

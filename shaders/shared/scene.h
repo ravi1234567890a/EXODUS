@@ -81,6 +81,23 @@ struct ShadowCascade {
     float texelMetres;
 };
 
+// Air around a planet. Coefficients are per metre at the ground.
+struct Atmosphere {
+    vec3 center;        // camera-relative
+    float bottomRadius; // metres; 0 when there is no atmosphere
+    vec3 rayleighScattering;
+    float rayleighScaleHeight; // metres
+    float mieScattering;
+    float mieAbsorption;
+    float mieScaleHeight;
+    float miePhaseG;
+    vec3 ozoneAbsorption; // at the ozone layer's middle
+    float ozoneHeight;    // metres above the ground
+    float ozoneHalfWidth;
+    float topRadius;
+    float groundAlbedo; // light the ground returns to the air
+};
+
 struct FrameData {
     mat4 viewProjection; // rotation only: the camera sits at the origin
     mat4 inverseViewProjection;
@@ -98,6 +115,8 @@ struct FrameData {
     float planetRadius; // metres, of the sphere that hides the sun; 0 when there is no planet
     float sunAngularRadius; // radians
     ShadowCascade cascades[SHADOW_CASCADES];
+    Atmosphere atmosphere;
+    uint transmittanceLut, multiScatteringLut, skyLightLut; // sampled
 };
 
 #ifdef __cplusplus
@@ -142,6 +161,18 @@ struct CullPush {
 struct TonemapPush {
     EXO_ADDRESS(FrameData) frame;
     uint hdr;    // sampled
+    uint result; // storage
+};
+
+struct AtmosphereLutPush {
+    EXO_ADDRESS(FrameData) frame;
+    uint result; // storage
+};
+
+struct AtmospherePush {
+    EXO_ADDRESS(FrameData) frame;
+    uint scene;  // sampled: the lit surfaces
+    uint depth;  // sampled
     uint result; // storage
 };
 

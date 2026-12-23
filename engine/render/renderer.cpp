@@ -40,6 +40,17 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     };
     r->m_cull = take(device.createComputePipeline("cull.comp"));
     r->m_tonemap = take(device.createComputePipeline("tonemap.comp"));
+    r->m_atmosphere = take(device.createComputePipeline("atmosphere.comp"));
+    r->m_transmittance = take(device.createComputePipeline("atmosphere_transmittance.comp"));
+    r->m_multiScattering = take(device.createComputePipeline("atmosphere_multiscatter.comp"));
+    r->m_skyLight = take(device.createComputePipeline("atmosphere_skylight.comp"));
+    constexpr uvec2 kTableSizes[3] = {{256, 64}, {32, 32}, {64, 32}}; // as in atmosphere.glsl
+    for (u32 i = 0; i < 3; ++i)
+        r->m_airTables[i] = device.createTexture({.width = kTableSizes[i].x,
+                                                  .height = kTableSizes[i].y,
+                                                  .format = kHdrFormat,
+                                                  .usage = gpu::TextureUsage::Sampled | gpu::TextureUsage::Storage,
+                                                  .name = "atmosphere table"});
     gpu::GraphicsPipelineDesc mesh;
     mesh.name = "mesh";
     mesh.vertexShader = "mesh.vert";
@@ -90,6 +101,7 @@ Renderer::~Renderer() {
     finishScreenshots(true);
     for (auto h : m_countReadback) m_device.destroy(h);
     m_device.destroy(m_materialBuffer);
+    for (auto h : m_airTables) m_device.destroy(h);
 }
 
 // ---------------------------------------------------------------- materials
@@ -251,6 +263,40 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     f.shadowAtlas = gpu::kNoTexture;
     computeCascades(scene.camera, aspect, f.sunDirection, shadowDistance, cascadeTexels, f.cascades);
 
+    // --- atmosphere ---
+    const AtmosphereDesc& desc = scene.atmosphere;
+    f64 groundRadius = desc.groundRadius;
+    dvec3 airCenter = desc.center;
+    if (groundRadius <= 0.0 && terrain.count > 0) {
+        groundRadius = scene.terrain.morph.planetRadius;
+        airCenter = scene.terrain.center;
+    }
+    const bool air = desc.enabled && groundRadius > 0.0;
+    bool makeTables = false;
+    if (air) {
+        shader::Atmosphere a{};
+        a.bottomRadius = static_cast<f32>(groundRadius);
+        a.topRadius = static_cast<f32>(groundRadius + desc.height);
+        a.rayleighScattering = desc.rayleighScattering;
+        a.rayleighScaleHeight = desc.rayleighScaleHeight;
+        a.mieScattering = desc.mieScattering;
+        a.mieAbsorption = desc.mieAbsorption;
+        a.mieScaleHeight = desc.mieScaleHeight;
+        a.miePhaseG = desc.miePhaseG;
+        a.ozoneAbsorption = desc.ozoneAbsorption;
+        a.ozoneHeight = desc.ozoneHeight;
+        a.ozoneHalfWidth = desc.ozoneHalfWidth;
+        a.groundAlbedo = desc.groundAlbedo;
+        // The tables depend on everything but where the planet is; a.center is still zero here.
+        makeTables = !m_airReady || std::memcmp(&a, &m_air, sizeof(a)) != 0;
+        m_air = a;
+        a.center = vec3(airCenter - scene.camera.position);
+        f.atmosphere = a;
+        f.transmittanceLut = m_device.get(m_airTables[0]).sampledIndex;
+        f.multiScatteringLut = m_device.get(m_airTables[1]).sampledIndex;
+        f.skyLightLut = m_device.get(m_airTables[2]).sampledIndex;
+    }
+
     // --- passes ---
     std::memcpy(frame, &f, sizeof(f));
     m_graph.begin();
@@ -347,6 +393,31 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
                     drawTerrain(c, i + 1, m_terrainShadow);
                 }
             });
+    // The tables are made again only when the air changes.
+    TextureRef tables[3];
+    if (air) {
+        const Access before = m_airReady ? Access::SampledGraphics : Access::None;
+        const char* const names[3] = {"transmittance", "multiple scattering", "sky light"};
+        const gpu::PipelineHandle pipelines[3] = {m_transmittance, m_multiScattering, m_skyLight};
+        const uvec2 sizes[3] = {{256, 64}, {32, 32}, {64, 32}};
+        for (u32 i = 0; i < 3; ++i)
+            tables[i] = m_graph.importTexture(names[i], m_airTables[i], before, Access::SampledGraphics);
+        if (makeTables) {
+            for (u32 i = 0; i < 3; ++i)
+                m_graph.addPass(
+                    names[i], PassKind::Compute,
+                    [&](PassBuilder& p) {
+                        for (u32 earlier = 0; earlier < i; ++earlier) p.use(tables[earlier], Access::SampledCompute);
+                        p.use(tables[i], Access::StorageWrite);
+                    },
+                    [=, this, table = tables[i], pipeline = pipelines[i], extent = sizes[i]](PassContext& c) {
+                        c.cmd.bind(pipeline);
+                        c.cmd.push(shader::AtmosphereLutPush{frameAddress, c.storage(table)});
+                        c.cmd.dispatchPixels(extent.x, extent.y);
+                    });
+            m_airReady = true;
+        }
+    }
     m_graph.addPass(
         "opaque", PassKind::Graphics,
         [&](PassBuilder& p) {
@@ -357,6 +428,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
             p.use(vertices, Access::ShaderReadGraphics);
             p.use(indices, Access::IndexRead);
             if (shadows) p.use(shadowAtlas, Access::SampledGraphics);
+            if (air)
+                for (const TextureRef t : tables) p.use(t, Access::SampledGraphics);
         },
         [=, this](PassContext& c) {
             // The atlas is a graph resource, so its index is known only now; nothing on the GPU has read this yet.
@@ -380,7 +453,26 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         },
         [=](PassContext& c) { c.cmd.copy(c.buffer(drawCounts), c.buffer(countOut), 0, 0, kCounters * sizeof(u32)); });
 
-    const SceneTargets targets{hdr, depth, frameAddress, size};
+    // The air goes over the finished surfaces; what follows draws over the result.
+    TextureRef lit = hdr;
+    if (air && settings.debugView == DebugView::Off) {
+        lit = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "lit"});
+        m_graph.addPass(
+            "atmosphere", PassKind::Compute,
+            [&](PassBuilder& p) {
+                p.use(hdr, Access::SampledCompute);
+                p.use(depth, Access::SampledCompute);
+                for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                p.use(lit, Access::StorageWrite);
+            },
+            [=, this](PassContext& c) {
+                c.cmd.bind(m_atmosphere);
+                c.cmd.push(shader::AtmospherePush{frameAddress, c.sampled(hdr), c.sampled(depth), c.storage(lit)});
+                c.cmd.dispatchPixels(size.x, size.y);
+            });
+    }
+
+    const SceneTargets targets{lit, depth, frameAddress, size};
     for (const auto& hook : m_hooks) hook(m_graph, targets);
 
     if (!scene.debugLines.empty()) {
@@ -393,7 +485,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         m_graph.addPass(
             "debug lines", PassKind::Graphics,
             [&](PassBuilder& p) {
-                p.color(hdr, LoadOp::Load);
+                p.color(lit, LoadOp::Load);
                 p.depthTestOnly(depth);
             },
             [=, this](PassContext& c) {
@@ -406,12 +498,12 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     m_graph.addPass(
         "tonemap", PassKind::Compute,
         [&](PassBuilder& p) {
-            p.use(hdr, Access::SampledCompute);
+            p.use(lit, Access::SampledCompute);
             p.use(output, Access::StorageWrite);
         },
         [=, this](PassContext& c) {
             c.cmd.bind(m_tonemap);
-            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(hdr), c.storage(output)});
+            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(lit), c.storage(output)});
             c.cmd.dispatchPixels(size.x, size.y);
         });
     if (m_overlay)
