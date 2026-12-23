@@ -12,12 +12,14 @@ target_link_libraries(exo_flight PUBLIC exo_physics exo_platform)
 
 file(GLOB srcs CONFIGURE_DEPENDS *.cpp *.h)
 add_executable(exodus ${srcs})
-target_link_libraries(exodus PRIVATE exo_app exo_gameplay exo_flight exo_landscape exo_planet)
-target_compile_definitions(exodus PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
+target_link_libraries(exodus PRIVATE exo_app exo_gameplay exo_flight exo_landscape exo_planet exo_ecosystem)
+target_compile_definitions(exodus PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets"
+    EXODUS_SOURCE_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 # The data the planet needs, beside the program. Textures are fetched separately and are not copied.
 add_custom_command(TARGET exodus POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/terrain $<TARGET_FILE_DIR:exodus>/assets/terrain
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/materials $<TARGET_FILE_DIR:exodus>/assets/materials
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/ecosystem $<TARGET_FILE_DIR:exodus>/assets/ecosystem
     VERBATIM)
 exodus_add_shaders(shaders)
 add_dependencies(exodus shaders)

@@ -53,6 +53,10 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     if (Status s = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes); !s)
         return Error{s.error()};
 
+    auto creatures = CreatureView::create(renderer, *view->m_surface, assetDirectory);
+    if (!creatures) return Error{creatures.error()};
+    view->m_creatures = std::move(*creatures);
+
     view->m_executor = std::make_unique<streaming::JobSystemExecutor>(jobs);
     view->m_scheduler = std::make_unique<streaming::Scheduler>(
         *view->m_executor,
@@ -86,6 +90,29 @@ f64 PlanetView::altitude() const {
 void PlanetView::setCamera(const dvec3& position, const dquat& orientation) {
     m_position = position;
     m_placed = orientation;
+}
+
+f64 PlanetView::yaw() const {
+    const TangentFrame here = tangentFrame(glm::normalize(m_position));
+    // Where something else placed the camera, unless it looks straight up or down.
+    const dvec3 up = glm::normalize(m_position);
+    dvec3 level = m_placed ? viewDirection() - up * glm::dot(viewDirection(), up) : m_heading;
+    if (glm::length(level) < 1e-6) level = m_heading;
+    return std::atan2(glm::dot(level, here.east), glm::dot(level, here.north));
+}
+
+f64 PlanetView::pitch() const {
+    if (!m_placed) return m_pitch;
+    return std::asin(glm::clamp(glm::dot(viewDirection(), glm::normalize(m_position)), -1.0, 1.0));
+}
+
+void PlanetView::setPose(const dvec3& position, f64 yaw, f64 pitch) {
+    if (!(glm::length(position) > 1.0)) return; // a save from before the player had a place
+    m_position = position;
+    m_placed.reset();
+    const TangentFrame here = tangentFrame(glm::normalize(position));
+    m_heading = here.north * std::cos(yaw) + here.east * std::sin(yaw);
+    m_pitch = glm::clamp(pitch, -1.55, 1.55);
 }
 
 dquat PlanetView::orientation() const {
@@ -126,6 +153,14 @@ void PlanetView::update(const Input& input, f64 delta) {
     // Keep the heading level as the ground curves away underneath.
     const dvec3 newUp = glm::normalize(m_position);
     m_heading = glm::normalize(m_heading - newUp * glm::dot(m_heading, newUp));
+
+    // The free camera counts as a person on foot near the ground, and as something louder above it.
+    const bool low = altitude() < 4.0;
+    updateCreatures(delta, m_position, low ? 1.0 : 2.0, low);
+}
+
+void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
+    m_creatures->update(delta, {position, loudness, low}, {m_sun, false});
 }
 
 void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
@@ -145,6 +180,7 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     for (const terrain::DrawnPatch& d : lod.drawn)
         scene.terrain.items.push_back({unpack(m_terrain->uploaded(d.id)), d});
     m_drawn = static_cast<u32>(lod.drawn.size());
+    m_creatures->render(scene, m_position);
 }
 
 std::optional<u64> PlanetView::upload(const TerrainPatch& patch) {

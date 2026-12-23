@@ -3,6 +3,7 @@
 // The flying itself is in game/flight, which knows nothing about the renderer.
 #include "flight/camera.h"
 #include "flight/controls.h"
+#include "gameplay/state.h"
 #include "planet_view.h"
 #include "platform/window.h"
 
@@ -25,10 +26,14 @@ public:
     void debugUi() const;
 
     [[nodiscard]] bool flying() const { return m_flying; }
+    // For missions and saves. restore() parks a new ship near `near` if the record holds none.
+    [[nodiscard]] std::vector<flight::ShipEvent> takeEvents() { return m_ship.takeEvents(); }
+    [[nodiscard]] gameplay::ShipRecord record() const;
+    void restore(const gameplay::ShipRecord& record, const dvec3& near);
 
 private:
     ShipMode(FrameTree& frames, flight::PlanetFrames planetFrames, PlanetView& view)
-        : m_frames(frames), m_planetFrames(planetFrames), m_view(view), m_surface(view.surface()),
+        : m_frames(frames), m_planetFrames(planetFrames), m_view(view), m_surface(view.sharedSurface()),
           m_ship(*m_surface, frames, planetFrames) {}
 
     FrameTree& m_frames;

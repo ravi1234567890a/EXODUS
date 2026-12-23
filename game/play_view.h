@@ -1,0 +1,36 @@
+#pragma once
+// The game played on the planet: buttons in, the session's state on screen. The panel and markers are development
+// graphics, to be replaced by the game's own interface and by mineral models.
+#include "core/config.h"
+#include "gameplay/session.h"
+#include "planet_view.h"
+#include "platform/input.h"
+#include "ship_mode.h"
+
+#include <memory>
+
+namespace exo::game {
+
+class PlayView : NonCopyable {
+public:
+    // Reads the mission files and binds the foot.* actions; the player's own bindings in `settings` win.
+    static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
+                                                    const std::string& dataDirectory, const std::string& savePath);
+
+    // After the ship's update. Passes its events and state on; the foot.* buttons act only with the free camera,
+    // since some of them steer the ship too.
+    void update(const Input& input, f64 delta, ShipMode& ship);
+    void drawMarkers(render::RenderScene& scene) const;
+    void drawUi();
+    [[nodiscard]] gameplay::Session& session() { return *m_session; }
+
+private:
+    PlayView(PlanetView& planet, gameplay::Content content) : m_planet(planet), m_content(std::move(content)) {}
+
+    PlanetView& m_planet;
+    gameplay::Content m_content;
+    std::unique_ptr<gameplay::Session> m_session;
+    bool m_save = false, m_load = false; // asked for by a panel button
+};
+
+} // namespace exo::game

@@ -50,8 +50,7 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
 
     // Until the missions are in the game there is no way to earn the engine core, so it starts fitted.
     mode->m_ship.upgrades.engineCore = settings.getBool("game.engine_core", true);
-    const dvec3 spot = flight::parkingSpot(*mode->m_surface, view.cameraPosition());
-    if (!mode->m_ship.park(spot)) return Error{"the ship found nowhere level enough to start"};
+    flight::parkNear(mode->m_ship, *mode->m_surface, view.position());
     mode->m_drawn = mode->m_ship.interpolated(1.0);
     return mode;
 }
@@ -61,7 +60,6 @@ void ShipMode::fixedUpdate(f64 step) {
     m_time += step;
     m_planetFrames.setTime(m_frames, m_surface->desc(), m_time);
     m_ship.step(m_input.controls(), step);
-    (void)m_ship.takeEvents(); // missions will listen here
 }
 
 void ShipMode::update(const Input& input, Window* window, f64 delta, f64 alpha) {
@@ -75,6 +73,7 @@ void ShipMode::update(const Input& input, Window* window, f64 delta, f64 alpha) 
         if (window) window->setMouseCaptured(capture);
     }
     if (!m_flying) {
+        m_drawn = m_ship.interpolated(1.0);
         m_view.update(input, delta);
         return;
     }
@@ -85,6 +84,38 @@ void ShipMode::update(const Input& input, Window* window, f64 delta, f64 alpha) 
     m_drawn = m_ship.interpolated(alpha);
     const flight::CameraPose pose = m_camera.update(m_drawn, *m_surface, delta, m_input.look());
     m_view.setCamera(pose.position, pose.orientation);
+    m_view.updateCreatures(delta, m_drawn.position, 3.0, false); // a ship is louder than a person
+}
+
+gameplay::ShipRecord ShipMode::record() const {
+    gameplay::ShipRecord r;
+    if (m_ship.destroyed()) return r; // a wreck is not saved: loading gives a new ship
+    const flight::ShipState s = m_ship.state();
+    r.position = s.position;
+    r.velocity = s.velocity;
+    r.orientation = s.orientation;
+    r.angularVelocity = s.angularVelocity;
+    r.throttle = s.throttle;
+    r.gearDown = s.gearDown;
+    r.assist = s.assist;
+    r.landed = s.landed;
+    r.hull = s.hull;
+    r.placed = true;
+    return r;
+}
+
+void ShipMode::restore(const gameplay::ShipRecord& r, const dvec3& near) {
+    if (r.placed) {
+        m_ship.restore({r.position, r.velocity, r.orientation, r.angularVelocity, r.throttle, r.hull, r.gearDown,
+                        r.landed, r.assist});
+    } else {
+        flight::ShipState fresh;
+        m_ship.restore(fresh); // repairs a wreck before it is moved
+        flight::parkNear(m_ship, *m_surface, near);
+    }
+    m_input.setThrottle(m_ship.state().throttle);
+    m_drawn = m_ship.interpolated(1.0);
+    m_camera.reset();
 }
 
 void ShipMode::render(render::RenderScene& scene) const {

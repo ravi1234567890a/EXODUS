@@ -67,4 +67,10 @@ dvec3 parkingSpot(const PlanetSurface& surface, const dvec3& near, f64 radius) {
     return best;
 }
 
+void parkNear(Ship& ship, const PlanetSurface& surface, const dvec3& near) {
+    for (const f64 radius : {400.0, 4000.0, 40000.0})
+        if (ship.park(parkingSpot(surface, near, radius))) return;
+    ship.placeAbove(glm::normalize(near), 30.0);
+}
+
 } // namespace exo::flight

@@ -1,5 +1,6 @@
 #pragma once
 // The planet in the game: its surface, the streamed terrain and a free camera that flies from orbit to the ground.
+#include "creature_view.h"
 #include "jobs/jobs.h"
 #include "landscape/planet_terrain.h"
 #include "planet/earthlike.h"
@@ -30,14 +31,23 @@ public:
     // Puts the camera where something else wants it, such as the ship's chase view. The free camera carries on
     // from there at the next update().
     void setCamera(const dvec3& position, const dquat& orientation);
-    [[nodiscard]] const dvec3& cameraPosition() const { return m_position; }
-    [[nodiscard]] std::shared_ptr<const PlanetSurface> surface() const { return m_surface; }
+    [[nodiscard]] std::shared_ptr<const PlanetSurface> sharedSurface() const { return m_surface; }
+    // Lets the animals carry on while something other than the free camera is in charge.
+    void updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low);
     // Streams terrain for the camera and fills the scene. Between Device::beginFrame and endFrame.
     void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
 
     [[nodiscard]] f64 altitude() const;
+    // For gameplay: the camera stands in for the player until walking is in.
+    [[nodiscard]] const PlanetSurface& surface() const { return *m_surface; }
+    [[nodiscard]] dvec3 position() const { return m_position; } // planet surface frame
+    [[nodiscard]] dvec3 viewDirection() const { return orientation() * dvec3(0, 0, -1); }
+    [[nodiscard]] f64 yaw() const; // radians east of north
+    [[nodiscard]] f64 pitch() const;
+    void setPose(const dvec3& position, f64 yaw, f64 pitch);
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
+    [[nodiscard]] CreatureView& creatures() { return *m_creatures; }
 
     std::optional<u64> upload(const TerrainPatch& patch) override;
     void remove(u64 handle) override;
@@ -56,6 +66,7 @@ private:
     std::unique_ptr<streaming::JobSystemExecutor> m_executor;
     std::unique_ptr<streaming::Scheduler> m_scheduler;
     std::unique_ptr<landscape::PlanetTerrain> m_terrain;
+    std::unique_ptr<CreatureView> m_creatures;
 
     dvec3 m_position{0.0};     // planet surface frame
     dvec3 m_heading{0, 0, -1}; // level with the ground

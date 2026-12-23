@@ -91,7 +91,8 @@ enum class Sampler : u32 {
     Count
 };
 
-enum class Blend : u8 { Opaque, Alpha, Additive };
+// DualSource: the shader's first output is added, and its second (location 0, index 1) multiplies what is there.
+enum class Blend : u8 { Opaque, Alpha, Additive, DualSource };
 enum class Cull : u8 { None, Back, Front };
 
 struct GraphicsPipelineDesc {
@@ -162,6 +163,7 @@ public:
     void dispatchPixels(u32 width, u32 height) { dispatch((width + 7) / 8, (height + 7) / 8); }
     void draw(u32 vertices, u32 instances = 1) { vkCmdDraw(m_cmd, vertices, instances, 0, 0); }
     void bindIndexBuffer(BufferHandle buffer);
+    void drawIndexed(u32 indices, u32 firstInstance = 0) { vkCmdDrawIndexed(m_cmd, indices, 1, 0, 0, firstInstance); }
     void drawIndexedIndirectCount(BufferHandle commands, BufferHandle count, u32 maxDraws, u64 commandOffset = 0,
                                   u64 countOffset = 0);
     // Restricts drawing to part of the target, with +Y up as for a whole target. Used for atlases.

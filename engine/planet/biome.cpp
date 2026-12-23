@@ -1,6 +1,7 @@
 #include "planet/biome.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace exo::planet {
 namespace {
@@ -8,6 +9,18 @@ namespace {
 f64 ramp(f64 e0, f64 e1, f64 x) {
     const f64 t = std::clamp((x - e0) / (e1 - e0), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
+}
+
+// Average of ramp(e0, e1, .) over an interval of `width` around x.
+f64 averageRamp(f64 e0, f64 e1, f64 x, f64 width) {
+    if (width < 1e-3 * std::fabs(e1 - e0)) return ramp(e0, e1, x);
+    const auto integral = [](f64 t) {
+        if (t <= 0.0) return 0.0;
+        return t >= 1.0 ? t - 0.5 : t * t * t * (1.0 - 0.5 * t);
+    };
+    const f64 inverse = 1.0 / (e1 - e0);
+    const f64 a = (x - 0.5 * width - e0) * inverse, b = (x + 0.5 * width - e0) * inverse;
+    return std::clamp((integral(b) - integral(a)) / (b - a), 0.0, 1.0);
 }
 
 } // namespace
@@ -29,11 +42,15 @@ BiomeWeights classify(const BiomeInputs& in) {
         w(b) += amount;
     };
 
+    // Heights found inside the footprint: what the slope spans, plus an allowance for relief too fine to be sampled.
+    const f64 heights = in.footprint * in.steepness + std::min(0.01 * in.footprint, 150.0);
+    const f64 temperatures = 0.0065 * heights;
+
     // Climate bands. Each threshold is above the last, so the differences are never negative and add up to 1.
-    const f64 aboveIce = ramp(256, 263, in.temperature);
-    const f64 aboveTundra = ramp(267, 273, in.temperature);
-    const f64 aboveBoreal = ramp(276, 281, in.temperature);
-    const f64 aboveTemperate = ramp(288, 293, in.temperature);
+    const f64 aboveIce = averageRamp(256, 263, in.temperature, temperatures);
+    const f64 aboveTundra = averageRamp(267, 273, in.temperature, temperatures);
+    const f64 aboveBoreal = averageRamp(276, 281, in.temperature, temperatures);
+    const f64 aboveTemperate = averageRamp(288, 293, in.temperature, temperatures);
     const f64 boreal = aboveTundra - aboveBoreal, temperate = aboveBoreal - aboveTemperate, hot = aboveTemperate;
     const f64 notDry = ramp(0.24, 0.38, in.moisture), wet = ramp(0.52, 0.68, in.moisture);
     const f64 dry = 1.0 - notDry, middle = notDry - wet;
@@ -51,8 +68,13 @@ BiomeWeights classify(const BiomeInputs& in) {
     const f64 bare = std::max(ramp(0.55, 0.95, in.steepness), in.mountain * ramp(0.3, 0.6, in.steepness));
     cover(Biome::Rock, bare * (0.35 + 0.65 * std::max(aboveIce, ramp(0.8, 1.3, in.steepness))));
     cover(Biome::Volcanic, in.volcanic * aboveIce);
-    cover(Biome::Beach, ramp(12, 4, in.elevation) * ramp(0.35, 0.15, in.steepness) * aboveIce);
-    cover(Biome::OceanFloor, ramp(-2, -10, in.elevation));
+    // Water's edge. A beach is what lies below the first line but not the second, also when both are averaged.
+    const f64 nearWater = averageRamp(12, 4, in.elevation, heights),
+              under = averageRamp(-2, -10, in.elevation, heights);
+    if (under < 1.0)
+        cover(Biome::Beach, (nearWater - under) / (1.0 - under) * ramp(0.35, 0.15, in.steepness) * aboveIce);
+    cover(Biome::Beach, in.freshBed);
+    cover(Biome::OceanFloor, under);
     return out;
 }
 

@@ -32,4 +32,8 @@ private:
 // The flattest dry spot within `radius` metres of `near`, or `near` itself when there is none.
 [[nodiscard]] dvec3 parkingSpot(const PlanetSurface& surface, const dvec3& near, f64 radius = 400.0);
 
+// Parks `ship` near `near`, looking further afield if the ground there is too steep. If it can rest nowhere, it is
+// left hovering, which assistance holds while there is a pilot. Never fails.
+void parkNear(Ship& ship, const PlanetSurface& surface, const dvec3& near);
+
 } // namespace exo::flight

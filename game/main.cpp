@@ -1,6 +1,7 @@
 // EXODUS. A planet to fly over, from orbit to the ground. "--scene materials" shows the renderer's test scene instead.
 #include "app/application.h"
 #include "core/file.h"
+#include "play_view.h"
 #include "planet_view.h"
 #include "ship_mode.h"
 
@@ -50,6 +51,11 @@ private:
             auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
             if (!ship) return Error{ship.error()};
             m_ship = std::move(*ship);
+            auto play = game::PlayView::create(input, settings, *m_planet, dataDirectory(),
+                                               userDataDirectory() + "/saves/slot1.sav");
+            if (!play) return Error{play.error()};
+            m_play = std::move(*play);
+            m_play->session().useShip();
             return Ok{};
         }
         if (options.scene != "materials") return Error{"unknown scene " + options.scene};
@@ -77,12 +83,19 @@ private:
     }
 
     void onStop() override {
+        m_play.reset(); // it and the ship read the planet
         m_ship.reset();
         m_planet.reset();
     }
 
     void onFixedUpdate(f64 step) override {
         if (m_ship) m_ship->fixedUpdate(step);
+    }
+
+    // Mission files beside the program, where players can change them, else the source tree's.
+    static std::string dataDirectory() {
+        const std::string beside = executableDirectory() + "/data";
+        return std::filesystem::exists(beside) ? beside : EXODUS_SOURCE_DATA;
     }
 
     // The source tree's assets when the program runs where it was built, else the copy beside the program.
@@ -93,6 +106,7 @@ private:
 
     void onDebugUi() override {
         if (!m_planet) return;
+        m_play->drawUi();
         if (ImGui::Begin("Planet")) {
             const auto s = m_planet->stats();
             ImGui::Text("altitude %.0f m", m_planet->altitude());
@@ -108,12 +122,14 @@ private:
     void onUpdate(f64 delta, f64 alpha) override {
         m_delta = delta;
         const bool look = input.down("look.enable");
-        if (m_ship && m_ship->flying()) { // the ship captures the mouse itself
-            m_looking = false;
-            return m_ship->update(input, window.get(), delta, alpha);
+        if (m_planet) {
+            // Flying, the ship captures the mouse itself; with the free camera, the right button looks around.
+            const bool looking = look && !m_ship->flying();
+            if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
+            m_ship->update(input, window.get(), delta, alpha);
+            return m_play->update(input, delta, *m_ship);
         }
         if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
-        if (m_ship) return m_ship->update(input, window.get(), delta, alpha); // free camera
         if (look) {
             m_yaw -= input.value("look.x") * 0.0025;
             m_pitch -= input.value("look.y") * 0.0025;
@@ -127,7 +143,8 @@ private:
     void onRender(render::RenderScene& scene) override {
         if (m_planet) {
             m_planet->render(scene, viewportSize().y, m_delta);
-            return m_ship->render(scene);
+            m_ship->render(scene);
+            return m_play->drawMarkers(scene);
         }
         scene.camera.frame = m_frame;
         scene.camera.position = m_position;
@@ -156,6 +173,7 @@ private:
 
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::ShipMode> m_ship;
+    std::unique_ptr<game::PlayView> m_play;
     f64 m_delta = 0.0;
     FrameId m_frame;
     dvec3 m_origin{0.0}, m_position{0.0};

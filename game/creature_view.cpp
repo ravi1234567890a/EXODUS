@@ -1,0 +1,93 @@
+#include "creature_view.h"
+
+#include <glm/gtc/quaternion.hpp>
+
+namespace exo::game {
+namespace {
+
+constexpr f64 kDrawRange = 400.0;   // metres; an animal further off is a few pixels
+constexpr f64 kPrintRange = 60.0;   // metres
+constexpr f64 kPrintLift = 0.04;    // metres above the ground, so that prints do not flicker through it
+
+render::MeshData meshData(const ecosystem::Mesh& mesh) {
+    render::MeshData out;
+    out.indices = mesh.indices;
+    for (size_t i = 0; i < mesh.positions.size(); ++i) {
+        const vec3 n = mesh.normals[i];
+        const vec3 t = glm::normalize(glm::cross(std::abs(n.y) < 0.99f ? vec3(0, 1, 0) : vec3(1, 0, 0), n));
+        out.vertices.push_back(
+            {mesh.positions[i], render::packOctahedral(n), mesh.uvs[i], render::packTangent(t, false), ~0u});
+    }
+    return out;
+}
+
+quat narrow(const dquat& q) {
+    return {static_cast<f32>(q.w), static_cast<f32>(q.x), static_cast<f32>(q.y), static_cast<f32>(q.z)};
+}
+
+} // namespace
+
+Result<std::unique_ptr<CreatureView>> CreatureView::create(render::Renderer& renderer, const PlanetSurface& surface,
+                                                           const std::string& assetDirectory) {
+    auto bestiary = ecosystem::Bestiary::load(assetDirectory + "/ecosystem/earthlike.creatures");
+    if (!bestiary) return Error{bestiary.error()};
+    std::unique_ptr<CreatureView> view(new CreatureView);
+    view->m_ecosystem = std::make_unique<ecosystem::Ecosystem>(surface, std::move(*bestiary));
+
+    const auto add = [&](const ecosystem::Mesh& mesh, const vec3& color, const vec3& glow) -> Result<Part> {
+        auto handle = renderer.meshes().add(meshData(mesh));
+        if (!handle) return Error{handle.error()};
+        MaterialDef material;
+        material.baseColor = color;
+        material.roughness = 0.85f;
+        material.emissive = glow;
+        return Part{*handle, renderer.addMaterial(material)};
+    };
+    for (size_t plan = 0; plan < view->m_bodies.size(); ++plan)
+        for (const ecosystem::BodyPart& part : ecosystem::makeBody(static_cast<ecosystem::BodyPlan>(plan)).parts) {
+            auto added = add(part.mesh, part.color, part.glow);
+            if (!added) return Error{added.error()};
+            view->m_bodies[plan].push_back(*added);
+        }
+    auto print = add(ecosystem::makeFootprint(), vec3(0.025f, 0.018f, 0.012f), vec3(0.0f));
+    if (!print) return Error{print.error()};
+    view->m_print = *print;
+    return view;
+}
+
+void CreatureView::update(f64 delta, const ecosystem::Observer& observer, const ecosystem::Sky& sky) {
+    m_time += delta;
+    m_ecosystem->update(delta, observer, sky);
+    (void)m_ecosystem->takeEvents(); // nothing listens yet: sound and damage will
+}
+
+void CreatureView::render(render::RenderScene& scene, const dvec3& camera) {
+    const auto add = [&](const Part& part, const dvec3& position, const quat& orientation, f32 size) {
+        render::MeshInstance instance;
+        instance.mesh = part.mesh;
+        instance.material = part.material;
+        instance.position = position;
+        instance.orientation = orientation;
+        instance.scale = vec3(size);
+        scene.instances.push_back(instance);
+    };
+
+    for (const ecosystem::Animal& a : m_ecosystem->animals()) {
+        if (a.dug >= 1.0 || glm::distance(a.position, camera) > kDrawRange) continue;
+        const ecosystem::Species& species = m_ecosystem->bestiary().species[a.species];
+        const auto plan = static_cast<size_t>(species.body);
+        const f64 size = species.height * a.scale;
+        const dquat stance = ecosystem::stance(a.position, a.heading);
+        ecosystem::pose(species.body, a, m_time, m_poses);
+        for (size_t i = 0; i < m_poses.size(); ++i)
+            add(m_bodies[plan][i], a.position + stance * (dvec3(m_poses[i].position) * size),
+                narrow(stance) * m_poses[i].rotation, static_cast<f32>(size));
+    }
+
+    m_ecosystem->footprints(camera, kPrintRange, m_prints);
+    for (const ecosystem::Footprint& p : m_prints)
+        add(m_print, p.position + glm::normalize(p.position) * kPrintLift,
+            narrow(ecosystem::stance(p.position, p.heading)), static_cast<f32>(p.size));
+}
+
+} // namespace exo::game
