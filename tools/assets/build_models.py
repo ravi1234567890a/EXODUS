@@ -21,11 +21,13 @@ import numpy as np
 from PIL import Image
 
 import build_textures as bt
+import collision
 import emodel
 import fetch_models as fm
 import fetch_textures as ft
 import ktx2
 import mesh
+import trees
 
 LOD_SHARES = (1 / 4, 1 / 16, 1 / 64)  # triangles of each further level, relative to the source
 MIN_TRIANGLES = 64
@@ -143,17 +145,27 @@ def levels(submeshes, cutout):
     return result
 
 
-def variant(name, submeshes, cutout):
+def origin(submeshes, cutout, base):
+    """The middle of the footprint, or with base "trunk" the middle of the wood where it meets the ground."""
+    if base == "trunk":
+        wood = np.concatenate([v["position"][i] for m, v, i in submeshes if not cutout[m]])
+        foot = wood[wood[:, 1] < wood[:, 1].min() + 0.15]
+        return np.array([foot[:, 0].mean(), 0, foot[:, 2].mean()], np.float32)
     every = np.concatenate([v["position"][i] for _, v, i in submeshes])
     low, high = every.min(axis=0), every.max(axis=0)
-    offset = np.array([(low[0] + high[0]) / 2, 0, (low[2] + high[2]) / 2], np.float32)
+    return np.array([(low[0] + high[0]) / 2, 0, (low[2] + high[2]) / 2], np.float32)
+
+
+def variant(name, submeshes, cutout, base=None, budgets=None, masks=None):
+    offset = origin(submeshes, cutout, base)
     moved = []
     for material, vertices, indices in submeshes:
         vertices = vertices.copy()
         vertices["position"] -= offset
         moved.append((material, vertices, indices))
     lods = []
-    for error, vertices, parts in levels(moved, cutout):
+    chain = trees.levels(moved, cutout, budgets, masks) if budgets else levels(moved, cutout)
+    for error, vertices, parts in chain:
         packed, indices, ranges = mesh.compact(vertices, parts)
         lods.append({"error": error, "vertices": packed, "indices": indices, "submeshes": ranges})
     # Thinned foliage grows a little, so the bounds cover every level.
@@ -161,30 +173,66 @@ def variant(name, submeshes, cutout):
     return {"name": name, "bounds": (points.min(axis=0), points.max(axis=0)), "lods": lods}
 
 
+def colliders(asset, variants):
+    """Rocks and wood are solid all over, trees at the trunk only, and other plants not at all."""
+    result = {}
+    for v in variants:
+        lod = v["lods"][-1]
+        triangles = lod["vertices"]["position"][lod["indices"]].reshape(-1, 3, 3).astype(np.float64)
+        if asset.get("category") in ("rock", "wood"):
+            result[v["name"]] = collision.around_surface(triangles, limit=16 if np.ptp(triangles) > 6 else 8)
+        elif "trunk_radius" in asset:
+            height = v["bounds"][1][1]
+            near = np.linalg.norm(triangles[..., [0, 2]], axis=2).max(1) < asset["trunk_radius"]
+            low = triangles[..., 1].max(1) < height * 0.6
+            result[v["name"]] = collision.around_surface(triangles[near & low], limit=2)
+    return result
+
+
+def used_materials(asset, gltf):
+    """Indices of the glTF materials that are built. "drop" leaves parts out, "merge" draws them with another one."""
+    gone = set(asset.get("drop", [])) | set(asset.get("merge", {}))
+    return [i for i, m in enumerate(gltf.data["materials"]) if m.get("name") not in gone]
+
+
 def material_names(asset, gltf):
-    count = len(gltf.data["materials"])
+    count = len(used_materials(asset, gltf))
     # The prefix marks them as build output, which .gitignore leaves out.
     return [f"model_{asset['id']}" if count == 1 else f"model_{asset['id']}_{i}" for i in range(count)]
 
 
-def build_meshes(asset, gltf, cutout):
+def build_meshes(asset, gltf, cutout, masks=None):
+    materials = gltf.data["materials"]
+    used = used_materials(asset, gltf)
+    by_name = {materials[i].get("name"): n for n, i in enumerate(used)}
+    slot = {i: n for n, i in enumerate(used)}
+    for i, material in enumerate(materials):
+        into = asset.get("merge", {}).get(material.get("name"))
+        if into:
+            slot[i] = by_name[into]
+    flags = [cutout[i] for i in used]
+    own = [masks[i] if masks and cutout[i] else None for i in used]
     variants = []
     for number in gltf.data["scenes"][gltf.data.get("scene", 0)]["nodes"]:
         node = gltf.data["nodes"][number]
         if "children" in node:
             raise ft.FetchError(f"{asset['id']}: nested nodes are not supported")
-        parts = [(p["material"], *primitive(gltf, node, p)) for p in gltf.data["meshes"][node["mesh"]]["primitives"]]
+        parts = [(slot[p["material"]], *primitive(gltf, node, p))
+                 for p in gltf.data["meshes"][node["mesh"]]["primitives"] if p["material"] in slot]
         if "split" in asset:
             for i, chosen in enumerate(split_variant(parts, asset["split"])):
-                variants.append(variant(f"{node['name']}_{i}", chosen, cutout))
+                variants.append(variant(f"{node['name']}_{i}", chosen, flags))
         else:
-            variants.append(variant(node["name"], parts, cutout))
+            variants.append(variant(node["name"], parts, flags, asset.get("base"), asset.get("triangles"), own))
     return variants
 
 
-def mask_of(folder):
-    """The separate alpha map as float32 in 0..1, or None."""
+def mask_of(folder, material=""):
+    """The material's separate alpha map as float32 in 0..1, or None."""
     path = folder / "textures" / "alpha.png"
+    if not path.is_file():
+        own = [p for p in sorted((folder / "textures").glob("*_alpha.png")) if material.endswith("_" + p.stem[:-6])]
+        path = own[0] if own else path
     if not path.is_file():
         return None
     image = np.asarray(Image.open(path))
@@ -237,17 +285,21 @@ def build(asset, source, assets_dir, meshes_only=False):
     if len(files) != 1:
         raise ft.FetchError(f"{asset['id']}: expected one glTF file in {source}")
     gltf = Gltf(files[0])
-    mask = mask_of(source)
     materials = gltf.data["materials"]
+    masks = [mask_of(source, m.get("name", "")) for m in materials]
     names = material_names(asset, gltf)
-    cutout = [is_cutout(m, mask) for m in materials]
-    data = emodel.encode(names, build_meshes(asset, gltf, cutout))
+    cutout = [is_cutout(m, mask) for m, mask in zip(materials, masks)]
+    variants = build_meshes(asset, gltf, cutout, masks)
+    data = emodel.encode(names, variants)
+    boxes = colliders(asset, variants)
+    if boxes:
+        collision.write(assets_dir, asset["id"], boxes)
     target = assets_dir / "models" / f"{asset['id']}.emodel"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
     if not meshes_only:
-        for material, name in zip(materials, names):
-            write_material(asset, gltf, material, name, mask, assets_dir)
+        for i, name in zip(used_materials(asset, gltf), names):
+            write_material(asset, gltf, materials[i], name, masks[i], assets_dir)
 
 
 def main(argv=None, external=ft.EXTERNAL, assets_dir=bt.ASSETS):

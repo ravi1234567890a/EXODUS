@@ -293,6 +293,7 @@ void Application::drawOverlay() {
             ImGui::SameLine();
             ImGui::Checkbox("wireframe", &renderer->settings.wireframe);
             ImGui::Checkbox("anti-aliasing", &renderer->settings.antiAliasing);
+            ImGui::Checkbox("clouds", &renderer->settings.clouds);
         }
     }
     ImGui::End();

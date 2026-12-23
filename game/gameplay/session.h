@@ -40,6 +40,7 @@ public:
     static constexpr f64 kSeeDistance = 300.0; // metres: deposits listed for drawing
     static constexpr f64 kReach = 8.0;         // metres from the eyes to collect
     static constexpr f64 kLandedHeight = 5.0;  // eyes this close to the ground count as having landed
+    static constexpr f64 kShipReach = 15.0;    // metres from the eyes to the ship's middle, to work on it
     static constexpr size_t kMessages = 6;
     static constexpr f64 kAimCosine = 0.95;    // about 18 degrees either side of the middle of the view
     static constexpr f64 kUseAimCosine = 0.8;  // things in reach need less care
@@ -66,7 +67,9 @@ public:
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
     // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.
-    void useShip() { m_cameraLands = false; }
+    void useShip() { m_hasShip = true, m_cameraLands = false; }
+    // Repairs and fitting happen at the ship. Always true in a game without one.
+    [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
 
     [[nodiscard]] Status save();
@@ -107,6 +110,7 @@ private:
     f64 m_targetDistance = 0.0;
     f64 m_progress = 0.0;
     bool m_cameraLands = true;
+    bool m_hasShip = false;
 };
 
 } // namespace exo::gameplay

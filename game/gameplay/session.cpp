@@ -96,7 +96,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_nearby.erase(m_nearby.begin() + static_cast<std::ptrdiff_t>(m_target));
         m_target = kNone;
     }
-    if (buttons.repair)
+    if (buttons.repair && atShip())
         if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
     report();
 }
@@ -153,6 +153,12 @@ bool Session::canCollect() const {
     return d && m_targetDistance <= kReach && m_state.discoveries.contains(d->scannable);
 }
 
+bool Session::atShip() const {
+    // A destroyed ship has no place to work on it.
+    return !m_hasShip ||
+           (m_state.ship.placed && glm::distance(m_state.player.position, m_state.ship.position) <= kShipReach);
+}
+
 std::string Session::firstCraftable() const {
     for (const auto& [id, recipe] : m_content.recipes)
         if (m_rules.canCraft(id)) return id;
@@ -184,7 +190,8 @@ std::string Session::prompt() const {
     if (const Landmark* l = usable())
         out += std::format("{}[V] {}", out.empty() ? "" : "\n", m_content.interactables.at(l->interactable).prompt);
     if (const std::string recipe = firstCraftable(); !recipe.empty())
-        out += std::format("{}[T] {}", out.empty() ? "" : "\n", m_content.recipes.at(recipe).name);
+        out += std::format("{}{} {}", out.empty() ? "" : "\n", atShip() ? "[T]" : "At the ship:",
+                           m_content.recipes.at(recipe).name);
     return out;
 }
 

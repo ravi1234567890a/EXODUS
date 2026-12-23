@@ -224,7 +224,7 @@ TEST_CASE("scatter: selection keeps the largest on screen, within the cap, at a 
     for (u32 i = 0; i < 4; ++i)
         cell.instances.push_back({100 + i, vec3(0, 0, -10.0f * static_cast<f32>(1u << (2 * i))), {1, 0, 0, 0}, 1.0f, 0});
     cell.instances.push_back({200, vec3(0, 0, -5), {1, 0, 0, 0}, 1.0f, 1}); // a kind without models
-    const std::vector<KindShapes> kinds{{1.0, {{1.0, {0.0, 0.05, 0.5}, {2, 1, 1}}}}, {}};
+    const std::vector<KindShapes> kinds{{1.0, {{1.0, {0.0, 0.05, 0.5}, {2, 1, 1}, {1000, 100, 10}}}}, {}};
     const std::array<const ScatterCell*, 1> cells{&cell};
     CollectedSet collected;
     std::vector<Visible> out;
@@ -236,6 +236,21 @@ TEST_CASE("scatter: selection keeps the largest on screen, within the cap, at a 
     CHECK(out[2].lod == 1);
     selectVisible(cells, collected, kinds, cell.origin, 1000.0, {.maxParts = 3}, out);
     CHECK(out.size() == 2); // two parts for the finest level, one for the next
+    // Over the triangle budget, the nearest keeps its detail and the rest drop to the coarsest level.
+    selectVisible(cells, collected, kinds, cell.origin, 1000.0, {.maxTriangles = 1100, .nearMetres = 0}, out);
+    REQUIRE(out.size() == 3);
+    CHECK(out[0].lod == 0);
+    CHECK(out[1].lod == 2);
+    CHECK(out[2].lod == 2);
+    // Something small and near comes before something larger on screen that is farther away.
+    ScatterCell mixed;
+    mixed.origin = cell.origin;
+    mixed.instances.push_back({1, vec3(0, 0, -200), {1, 0, 0, 0}, 40.0f, 0}); // 200 pixels
+    mixed.instances.push_back({2, vec3(0, 0, -50), {1, 0, 0, 0}, 1.0f, 0});   // 20 pixels
+    const std::array<const ScatterCell*, 1> both{&mixed};
+    selectVisible(both, collected, kinds, mixed.origin, 1000.0, {.maxParts = 2}, out);
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].scale == 1.0f);
     collected.collect(100);
     selectVisible(cells, collected, kinds, cell.origin, 1000.0, {}, out);
     CHECK(out.size() == 2);

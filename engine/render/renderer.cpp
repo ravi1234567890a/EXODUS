@@ -54,6 +54,7 @@ Result<std::unique_ptr<Renderer>> Renderer::create(gpu::Device& device, JobSyste
     r->m_tonemap = take(device.createComputePipeline("tonemap.comp"));
     r->m_atmosphere = take(device.createComputePipeline("atmosphere.comp"));
     r->m_antiAlias = take(device.createComputePipeline("antialias.comp"));
+    r->m_clouds = take(device.createComputePipeline("clouds.comp"));
     r->m_transmittance = take(device.createComputePipeline("atmosphere_transmittance.comp"));
     r->m_multiScattering = take(device.createComputePipeline("atmosphere_multiscatter.comp"));
     r->m_skyLight = take(device.createComputePipeline("atmosphere_skylight.comp"));
@@ -364,6 +365,15 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         m_air = a;
         a.center = vec3(airCenter - scene.camera.position);
         f.atmosphere = a;
+        const CloudDesc& clouds = scene.clouds;
+        if (clouds.enabled && settings.clouds && settings.debugView == DebugView::Off) {
+            f.clouds.bottomRadius = static_cast<f32>(groundRadius + clouds.base);
+            f.clouds.topRadius = static_cast<f32>(groundRadius + clouds.top);
+            f.clouds.coverage = clouds.coverage;
+            f.clouds.extinction = clouds.extinction;
+            f.clouds.drift = clouds.wind * static_cast<f32>(std::fmod(scene.time, 86400.0));
+            f.clouds.dither = antiAlias ? static_cast<u32>(m_device.frameNumber() % 64) : 0u;
+        }
         f.transmittanceLut = m_device.get(m_airTables[0]).sampledIndex;
         f.multiScatteringLut = m_device.get(m_airTables[1]).sampledIndex;
         f.skyLightLut = m_device.get(m_airTables[2]).sampledIndex;
@@ -559,17 +569,37 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     TextureRef lit = hdr;
     if (air && settings.debugView == DebugView::Off) {
         lit = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "lit"});
+        TextureRef clouds;
+        const bool cloudy = f.clouds.bottomRadius > 0.0f;
+        if (cloudy) {
+            const uvec2 half = (size + 1u) / 2u;
+            clouds = m_graph.createTexture({.width = half.x, .height = half.y, .format = kHdrFormat, .name = "clouds"});
+            m_graph.addPass(
+                "clouds", PassKind::Compute,
+                [&](PassBuilder& p) {
+                    p.use(depth, Access::SampledCompute);
+                    for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                    p.use(clouds, Access::StorageWrite);
+                },
+                [=, this](PassContext& c) {
+                    c.cmd.bind(m_clouds);
+                    c.cmd.push(shader::CloudPush{frameAddress, c.sampled(depth), c.storage(clouds)});
+                    c.cmd.dispatchPixels(half.x, half.y);
+                });
+        }
         m_graph.addPass(
             "atmosphere", PassKind::Compute,
             [&](PassBuilder& p) {
                 p.use(hdr, Access::SampledCompute);
                 p.use(depth, Access::SampledCompute);
                 for (const TextureRef t : tables) p.use(t, Access::SampledCompute);
+                if (cloudy) p.use(clouds, Access::SampledCompute);
                 p.use(lit, Access::StorageWrite);
             },
             [=, this](PassContext& c) {
                 c.cmd.bind(m_atmosphere);
-                c.cmd.push(shader::AtmospherePush{frameAddress, c.sampled(hdr), c.sampled(depth), c.storage(lit)});
+                c.cmd.push(shader::AtmospherePush{frameAddress, c.sampled(hdr), c.sampled(depth), c.storage(lit),
+                                                  cloudy ? c.sampled(clouds) : gpu::kNoTexture});
                 c.cmd.dispatchPixels(size.x, size.y);
             });
     }

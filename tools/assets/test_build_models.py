@@ -11,6 +11,7 @@ import emodel
 import fetch_models as fm
 import fetch_textures as ft
 import mesh
+import trees
 
 
 def grid(cells):
@@ -110,6 +111,25 @@ class MeshTest(unittest.TestCase):
             self.assertTrue((points >= low).all() and (points <= high).all())
             self.assertIn(len(vertices) - 1, fewer)  # the stem's tip
         self.assertEqual(errors, sorted(set(errors)))
+
+    def test_budgeted_levels_replace_foliage_with_cards_inside_the_crown(self):
+        random = np.random.default_rng(0)
+        positions, normals, uvs, faces = grid(1)
+        parts, leaves = [], np.zeros(2000 * 4, emodel.VERTEX)
+        for i in range(2000):
+            leaves["position"][i * 4:i * 4 + 4] = positions * 0.05 + random.uniform(-1, 1, 3) + (0, 2, 0)
+            leaves["uv"][i * 4:i * 4 + 4] = uvs * 0.25
+        indices = (np.arange(2000)[:, None] * 4 + faces[None, :]).reshape(-1).astype(np.uint32)
+        low, high = leaves["position"].min(0), leaves["position"].max(0)
+        chain = trees.levels([(0, leaves, indices)], [True], [1000, 200], [None])
+        self.assertEqual(len(chain), 2)
+        for (error, vertices, parts), budget in zip(chain, (1000, 200)):
+            self.assertLessEqual(len(parts[0][1]) // 3, budget)
+            self.assertGreater(len(parts[0][1]) // 3, budget // 2)
+            points = vertices["position"][parts[0][1]]
+            self.assertTrue((points >= low - 1e-6).all() and (points <= high + 1e-6).all())
+        self.assertEqual(chain[0][0], 0)
+        self.assertGreater(chain[1][0], 0)
 
 
 class BuildTest(unittest.TestCase):
