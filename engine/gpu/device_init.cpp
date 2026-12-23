@@ -248,6 +248,7 @@ Status Device::createLogicalDevice() {
     m_caps.rayTracingPipeline = hasRt && as.accelerationStructure && rt.rayTracingPipeline;
     m_caps.meshShader = hasMs && ms.meshShader && ms.taskShader;
     m_caps.wireframe = query.features.fillModeNonSolid;
+    m_caps.depthClamp = query.features.depthClamp;
 
     VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, chain};
     f13.synchronization2 = f13.dynamicRendering = VK_TRUE;
@@ -263,6 +264,7 @@ Status Device::createLogicalDevice() {
     f.features.multiDrawIndirect = f.features.drawIndirectFirstInstance = VK_TRUE;
     f.features.shaderInt64 = f.features.samplerAnisotropy = f.features.textureCompressionBC = VK_TRUE;
     f.features.fillModeNonSolid = query.features.fillModeNonSolid;
+    f.features.depthClamp = query.features.depthClamp;
     f.features.independentBlend = query.features.independentBlend;
     f.features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
 
@@ -366,6 +368,11 @@ void Device::createBindless() {
         if (kind == Sampler::LinearRepeat) {
             s.anisotropyEnable = VK_TRUE;
             s.maxAnisotropy = m_caps.maxAnisotropy;
+        }
+        if (kind == Sampler::ShadowCompare) {
+            s.compareEnable = VK_TRUE;
+            s.compareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
+            s.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
         }
         VkSampler sampler;
         VK_CHECK(vkCreateSampler(m_device, &s, nullptr, &sampler));

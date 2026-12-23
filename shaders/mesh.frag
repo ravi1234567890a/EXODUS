@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "shared/scene.h"
 #include "common.glsl"
-#include "brdf.glsl"
+#include "lighting.glsl"
 
 layout(push_constant, scalar) uniform Push { ScenePush pc; };
 
@@ -39,19 +39,5 @@ void main() {
         s.normal = normalize(xy.x * t + xy.y * b + sqrt(max(1.0 - dot(xy, xy), 0.0)) * s.normal);
     }
 
-    vec3 v = normalize(-inPosition); // the camera is the origin
-    vec3 luminance = shadeDirect(s, v, pc.frame.v.sunDirection, pc.frame.v.sunIlluminance) +
-                     shadeAmbient(s, v, pc.frame.v.ambientLuminance) + s.emissive;
-
-    // Debug views are divided by exposure so that tone mapping leaves them readable.
-    float unexposed = 1.0 / pc.frame.v.exposure;
-    switch (pc.frame.v.debugView) {
-        case 1: luminance = s.baseColor * unexposed; break;
-        case 2: luminance = (s.normal * 0.5 + 0.5) * unexposed; break;
-        case 3: luminance = vec3(s.roughness) * unexposed; break;
-        case 4: luminance = vec3(s.metallic) * unexposed; break;
-        case 5: luminance = vec3(s.occlusion) * unexposed; break;
-        default: break;
-    }
-    outColor = vec4(luminance, 1.0);
+    outColor = vec4(shadeScene(pc.frame.v, s, normalize(inNormal), inPosition), 1.0);
 }

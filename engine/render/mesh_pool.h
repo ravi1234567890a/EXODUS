@@ -36,6 +36,7 @@ public:
 
     [[nodiscard]] bool alive(MeshHandle h) const { return m_meshes.get(h) != nullptr; }
     [[nodiscard]] u32 triangles(MeshHandle h) const;
+    [[nodiscard]] vec4 boundingSphere(MeshHandle h) const; // mesh space centre, radius; the mesh must be alive
     [[nodiscard]] gpu::BufferHandle vertexBuffer() const { return m_vertices; }
     [[nodiscard]] gpu::BufferHandle indexBuffer() const { return m_indices; }
     [[nodiscard]] gpu::BufferHandle meshBuffer() const { return m_table; }

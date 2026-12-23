@@ -141,5 +141,10 @@ u32 MeshPool::triangles(MeshHandle h) const {
     const Entry* e = m_meshes.get(h);
     return e ? e->gpu.indexCount / 3 : 0;
 }
+vec4 MeshPool::boundingSphere(MeshHandle h) const {
+    const Entry* e = m_meshes.get(h);
+    EXO_ASSERT(e, "stale mesh handle");
+    return e->gpu.boundingSphere;
+}
 
 } // namespace exo::render

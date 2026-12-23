@@ -379,12 +379,7 @@ void RenderGraph::recordPass(gpu::CommandList& cmd, const Pass& pass) {
     info.pColorAttachments = colors.data();
     info.pDepthAttachment = hasDepth ? &depth : nullptr;
     vkCmdBeginRendering(cmd.vk(), &info);
-    // Negative height: +Y is up in clip space, as in the maths library.
-    const VkViewport viewport{0.0f, static_cast<f32>(size.y), static_cast<f32>(size.x), -static_cast<f32>(size.y),
-                              0.0f, 1.0f};
-    const VkRect2D scissor{{0, 0}, {size.x, size.y}};
-    vkCmdSetViewport(cmd.vk(), 0, 1, &viewport);
-    vkCmdSetScissor(cmd.vk(), 0, 1, &scissor);
+    cmd.setViewport({0, 0}, size); // flipped: +Y is up in clip space, as in the maths library
     pass.execute(context);
     vkCmdEndRendering(cmd.vk());
 }
