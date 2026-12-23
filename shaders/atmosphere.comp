@@ -10,6 +10,26 @@ layout(push_constant, scalar) uniform Push { AtmospherePush pc; };
 
 const float kBrightest = 64000.0; // the picture holds 16-bit floats
 
+// The half-size occlusion at a full-size pixel, averaged over the 4x4 texels around it that lie on the same surface;
+// that also removes the sampling pattern. With reversed Z and no far plane, depth is inversely proportional to
+// distance, so depths compare directly.
+float occlusionAt(FrameData frame, ivec2 pixel, float depth) {
+    ivec2 last = (ivec2(frame.renderSize) + 1) / 2 - 1;
+    float sum = 0.0, total = 0.0;
+    for (int y = -1; y <= 2; ++y)
+        for (int x = -1; x <= 2; ++x) {
+            ivec2 texel = clamp(pixel / 2 + ivec2(x, y), ivec2(0), last);
+            float there = texelFetch(sampler2D(gTextures[pc.depth], gSamplers[SAMPLER_NEAREST_CLAMP]),
+                                     min(texel * 2, ivec2(frame.renderSize) - 1), 0).r;
+            vec2 away = abs(vec2(texel * 2 - pixel));
+            float weight = max(4.0 - away.x, 0.0) * max(4.0 - away.y, 0.0) /
+                           (1e-3 + abs(there - depth) / depth * 30.0);
+            sum += weight * texelFetch(sampler2D(gTextures[pc.occlusion], gSamplers[SAMPLER_NEAREST_CLAMP]), texel, 0).r;
+            total += weight;
+        }
+    return total > 0.0 ? sum / total : 1.0;
+}
+
 // The half-size cloud picture at a full-size pixel. Its texel (x, y) was made for the full pixel (2x, 2y); of the four
 // around, those whose surface lies about as far away as this pixel's count, so that clouds behind a ridge do not leak
 // onto it.
@@ -57,10 +77,17 @@ void main() {
 
     Atmosphere a = frame.atmosphere;
     vec3 origin = -a.center; // the camera, from the planet's centre
+    if (pc.occlusion != NO_TEXTURE && depth > 0.0) {
+        // Alpha is the share of this pixel's light that came from the surroundings.
+        float share = texelFetch(sampler2D(gTextures[pc.scene], gSamplers[SAMPLER_NEAREST_CLAMP]), pixel, 0).a;
+        color *= 1.0 - share * (1.0 - occlusionAt(frame, pixel, depth));
+    }
     float tMin, tMax;
     bool ground;
     Scattering air = Scattering(vec3(0.0), vec3(1.0));
-    if (atmosphereSegment(a, origin, direction, tMin, tMax, ground)) {
+    bool hasAir = a.bottomRadius > 0.0;
+    ground = false;
+    if (hasAir && atmosphereSegment(a, origin, direction, tMin, tMax, ground)) {
         // A drawn surface ends the ray where it is, also below the ground sphere, in the sea's bed or a valley.
         if (depth > 0.0) tMax = ground && surface > tMin ? surface : min(tMax, surface);
         if (tMax > tMin) {
@@ -72,7 +99,7 @@ void main() {
     }
     vec3 light = color * air.transmittance + air.light * frame.sunIlluminance;
 
-    if (depth == 0.0 && !ground) {
+    if (hasAir && depth == 0.0 && !ground) {
         float cosine = dot(direction, frame.sunDirection);
         // The sun's disc, with the limb darker than the middle. 1 - cos keeps no precision here, so compare angles.
         float angle = length(cross(direction, frame.sunDirection));

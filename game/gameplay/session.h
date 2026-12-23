@@ -4,6 +4,7 @@
 #include "gameplay/deposits.h"
 #include "gameplay/rules.h"
 #include "gameplay/save.h"
+#include "gameplay/wardens.h"
 
 #include <deque>
 #include <optional>
@@ -16,6 +17,7 @@ struct PlayerView {
     dvec3 forward{0.0, 0.0, -1.0};
     f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
     bool onFoot = true;         // only stored in the save
+    bool exposed = false;       // standing in the world, where Wardens can see and catch: not flying, not a free camera
 };
 
 struct PlayerButtons {
@@ -63,6 +65,14 @@ public:
     [[nodiscard]] const Landmark* usable() const;
     // The landmark the scanner points at.
     [[nodiscard]] const std::optional<ScanTarget>& wreck() const { return m_wreck; }
+    // The guards' posts, and what hides the player from them.
+    void setWardens(const std::vector<dvec3>& posts, std::vector<Occluder> occluders) {
+        m_wardens.place(posts, std::move(occluders));
+    }
+    [[nodiscard]] const Wardens& wardens() const { return m_wardens; }
+    // Each faction's name and what it thinks of the player, and the wanted level, as lines for the screen.
+    [[nodiscard]] std::vector<std::string> factionLines() const;
+    [[nodiscard]] std::string wantedLine() const; // empty when there is nothing to say
     void choose(const std::string& choice, const std::string& option);
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
@@ -100,6 +110,7 @@ private:
     std::string m_savePath;
     GameState m_state;
     Rules m_rules{m_content, m_state};
+    Wardens m_wardens{m_content, m_surface};
     std::vector<Deposit> m_nearby;
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
@@ -114,6 +125,7 @@ private:
     f64 m_progress = 0.0;
     bool m_cameraLands = true;
     bool m_hasShip = false;
+    bool m_inOrbit = false;
 };
 
 } // namespace exo::gameplay

@@ -84,6 +84,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "assets failed" }
       - run: cmake --preset windows "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
       - run: cmake --build --preset windows-release --parallel
+      # What terrain costs with this compiler. The runner is shared, so these are rough figures and nothing fails on them.
+      - run: build/windows/bin/Release/exodus_world_benchmark.exe
       # Hosted runners have no GPU. Rendering is tested below on a software driver, which shows that the Windows
       # program works but says nothing about speed. planet_descent takes too long there and runs on Linux only.
       - run: ctest --test-dir build/windows -C Release --output-on-failure -E "render_|planet_smoke|game_loop|planet_descent|gpu_compute|window_scenarios|laptop_test"

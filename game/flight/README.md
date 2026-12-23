@@ -56,3 +56,5 @@ stopped by upright cylinders (the fuselage, and scatter kinds marked `solid` in 
 B (gamepad Start) gets out of a landed ship and back in beside the hatch. The `foot.*` actions of gameplay work
 whenever the player is not at the ship's controls, and saves record whether the player was on foot.
 A wrecked ship is replaced, parked near the wreck, after a few seconds.
+The wrecks are solid to the walker (`Hull`, from the boxes in `assets/collision`): walls stop them, decks carry them.
+The ship does not collide with wrecks yet.

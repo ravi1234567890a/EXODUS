@@ -28,6 +28,7 @@ exodus_team_module(streaming DEPS exo_world exo_jobs)      # Streaming
 exodus_team_module(scatter DEPS exo_world exo_noise exo_planet exo_terrain exo_streaming) # Scenery
 exodus_team_module(ecosystem DEPS exo_world exo_planet)    # Ecosystems
 exodus_team_module(physics DEPS exo_world)                 # Spaceflight
+exodus_team_module(universe DEPS exo_world)                # Universe
 exodus_team_module(landscape DEPS exo_terrain exo_streaming) # Lead: joins the modules above
 # World generation is nearly all arithmetic. Unoptimised, it takes the sanitizer tests close to the CI time limit, so
 # Debug builds of it are optimised too. The sanitizers still check it, and the generated world is the same.
@@ -37,6 +38,11 @@ if(NOT MSVC)
             target_compile_options(exo_${module} PRIVATE $<$<CONFIG:Debug>:-O2>)
         endif()
     endforeach()
+endif()
+# Visual Studio has no way to switch AVX2 on for part of a file, and without the switch it mixes old-style SSE
+# instructions into the AVX2 kernel. The processor then stalls between the two: terrain patches took five times as long.
+if(MSVC AND TARGET exo_planet)
+    set_source_files_properties(planet/earthlike_avx2.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX2)
 endif()
 # Terrain's water shares its wave description with the shaders.
 target_include_directories(exo_terrain PUBLIC ${CMAKE_SOURCE_DIR}/shaders)

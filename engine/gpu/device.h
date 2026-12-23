@@ -92,6 +92,7 @@ enum class Sampler : u32 {
 };
 
 // DualSource: the shader's first output is added, and its second (location 0, index 1) multiplies what is there.
+// Alpha is left 0.
 enum class Blend : u8 { Opaque, Alpha, Additive, DualSource };
 enum class Cull : u8 { None, Back, Front };
 
