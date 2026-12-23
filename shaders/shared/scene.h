@@ -100,6 +100,16 @@ struct Atmosphere {
     float groundAlbedo; // light the ground returns to the air
 };
 
+// A layer of clouds around the planet of the atmosphere.
+struct Clouds {
+    float bottomRadius; // metres from the planet's centre; 0 when there are none
+    float topRadius;
+    float coverage;   // 0..1, roughly how much of the sky is covered
+    float extinction; // per metre in the thick of a cloud
+    vec3 drift;       // metres the clouds have moved
+    uint dither;      // changes every frame while anti-aliasing blends frames, else 0
+};
+
 struct FrameData {
     mat4 viewProjection; // rotation only: the camera sits at the origin
     mat4 inverseViewProjection;
@@ -123,6 +133,7 @@ struct FrameData {
     mat4 previousViewProjection; // of the last frame, not shifted
     vec3 cameraMoved;            // metres since the last frame
     vec2 jitter;                 // the shift, in texture coordinates
+    Clouds clouds;
 };
 
 #ifdef __cplusplus
@@ -181,6 +192,13 @@ struct AtmospherePush {
     uint scene;  // sampled: the lit surfaces
     uint depth;  // sampled
     uint result; // storage
+    uint clouds; // sampled, half size; NO_TEXTURE when there are none
+};
+
+struct CloudPush {
+    EXO_ADDRESS(FrameData) frame;
+    uint depth;  // sampled, full size
+    uint result; // storage, half size: light towards the camera, and how much of what is behind gets through
 };
 
 struct AntiAliasPush {

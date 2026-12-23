@@ -51,6 +51,16 @@ struct AtmosphereDesc {
     f32 groundAlbedo = 0.3f;
 };
 
+// Clouds in a layer around the planet that has the air. Their shapes are computed from noise, like the terrain's.
+struct CloudDesc {
+    bool enabled = true;
+    f32 base = 1500.0f;       // metres above the ground radius
+    f32 top = 4500.0f;
+    f32 coverage = 0.4f;      // 0..1, roughly how much of the sky is covered
+    f32 extinction = 0.03f;   // per metre in the thick of a cloud
+    vec3 wind{8.0f, 0.0f, 3.0f}; // metres a second, in the planet's frame
+};
+
 // Everything needed for one frame, rebuilt every frame. All positions are doubles in the camera's reference frame.
 struct RenderScene {
     Camera camera;
@@ -59,6 +69,7 @@ struct RenderScene {
     f32 sunAngularRadius = 0.00465f;     // radians; the sun seen from Earth
     vec3 ambientLuminance{0.0f};         // cd/m^2, uniform; used where there is no atmosphere
     AtmosphereDesc atmosphere;           // with air, sunIlluminance is what arrives above it
+    CloudDesc clouds;                    // drawn only where there is air
     f32 exposureEv100 = 15.0f;           // 15 is a sunny day
     f64 time = 0.0;
     std::vector<MeshInstance> instances;
@@ -93,6 +104,9 @@ struct RenderSettings {
     // Temporal anti-aliasing: blends each frame with the ones before it. Costs two HDR images the size of the screen
     // (8 bytes a pixel each: 63 MiB at 2560x1600) and one compute pass. Off in debug views.
     bool antiAliasing = true;
+    // Ray-marched at half the width and height: one compute pass and one HDR image a quarter of the screen's size
+    // (8 MiB at 2560x1600). Off in debug views.
+    bool clouds = true;
     ShadowSettings shadows;
 };
 
@@ -189,7 +203,7 @@ private:
     gpu::TextureHandle m_airTables[3]; // transmittance, multiple scattering, sky light
     shader::Atmosphere m_air{};        // what the tables were made for
     bool m_airReady = false;
-    gpu::PipelineHandle m_antiAlias;
+    gpu::PipelineHandle m_antiAlias, m_clouds;
     gpu::TextureHandle m_history[2];
     uvec2 m_historySize{0};
     u32 m_historyFrames = 0; // resolved in a row; 0 means the history holds nothing
