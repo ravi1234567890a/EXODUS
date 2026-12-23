@@ -155,6 +155,10 @@ private:
         m_ship->debugUi();
     }
 
+    void onHud() override {
+        if (m_play) m_play->drawHud(*m_ship, m_delta);
+    }
+
     void onUpdate(f64 delta, f64 alpha) override {
         m_delta = delta;
         const bool look = input.down("look.enable");

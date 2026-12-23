@@ -1,8 +1,9 @@
 #pragma once
-// The game played on the planet: buttons in, the session's state on screen. The panel and markers are development
-// graphics, to be replaced by the game's own interface and by mineral models.
+// The game played on the planet: buttons in, the session's state on screen. drawHud() is the player's display;
+// drawUi() is a developer panel (F1). The mineral markers are development graphics, to be replaced by models.
 #include "core/config.h"
 #include "gameplay/session.h"
+#include "hud.h"
 #include "planet_view.h"
 #include "platform/input.h"
 #include "ship_mode.h"
@@ -24,8 +25,9 @@ public:
     // since some of them steer the ship too.
     void update(const Input& input, f64 delta, ShipMode& ship);
     // The wrecks, and the markers. After the planet has set the camera.
-    void render(render::RenderScene& scene, u32 viewportHeight) const;
+    void render(render::RenderScene& scene, u32 viewportHeight);
     void drawUi();
+    void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
@@ -38,6 +40,8 @@ private:
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
+    Hud m_hud;
+    render::Camera m_camera; // as the last frame was drawn, for placing markers on screen
     bool m_save = false, m_load = false; // asked for by a panel button
 };
 

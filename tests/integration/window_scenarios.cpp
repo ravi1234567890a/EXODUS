@@ -149,12 +149,11 @@ private:
         const fs::path tonemap = fs::path(executableDirectory()) / "shaders" / "tonemap.comp.spv";
 
         section("start");
-        // The overlay takes the keyboard while the pointer is over it.
         step("move the pointer away", [this] {
             SDL_WarpMouseInWindow(window->sdl(), static_cast<float>(kSize.x - 5), static_cast<float>(kSize.y - 5));
         });
         rendersFrames(5);
-        press(SDL_SCANCODE_F1); // hides the overlay
+        // The developer overlay (F1) starts hidden, so it is not in the pictures.
         capture("start", [this](const test::Image& i) {
             m_first = i;
             checkSphere(i, "start");

@@ -268,6 +268,28 @@ void ShipMode::render(render::RenderScene& scene) const {
     if (m_ship.gearDown()) draw(m_gear);
 }
 
+ShipReadout ShipMode::readout() const {
+    const flight::Telemetry& t = m_ship.telemetry();
+    ShipReadout r;
+    r.onFoot = m_onFoot;
+    r.freeCamera = m_free;
+    r.landed = m_ship.landed();
+    r.destroyed = m_ship.destroyed();
+    r.gearDown = m_ship.gearDown();
+    r.assist = m_ship.assist();
+    r.tooSteep = !m_onFoot && t.tooSteep && m_ship.assist() && !m_ship.landed();
+    r.canGetOut = !m_onFoot && m_ship.canDisembark();
+    r.canGetIn = m_onFoot && canBoard();
+    r.speed = t.speed;
+    r.climb = t.verticalSpeed;
+    r.clearance = t.groundClearance;
+    r.altitude = t.altitude;
+    r.throttle = m_input.controls().throttle;
+    r.hull = m_ship.hull();
+    r.position = m_ship.hatchPosition();
+    return r;
+}
+
 Heard ShipMode::heard() const {
     Heard h;
     const PlanetDesc& planet = m_surface->desc();

@@ -44,12 +44,15 @@ if(EXODUS_GPU_TESTS)
     # The game itself: the planet streams in while it renders, under validation. Instrumented builds mesh terrain so
     # slowly that the first patches arrive only after some hundred frames.
     set(planet_frames 90)
+    set(planet_timeout 600)
     if(EXODUS_SANITIZER)
         set(planet_frames 600)
+        # Instrumented and beside other tests, a hosted runner has needed more than 600 s.
+        set(planet_timeout 1200)
     endif()
     add_test(NAME planet_smoke COMMAND exodus --headless --size 320x200 --frames ${planet_frames} --fixed-delta 0.016
              --validation --screenshot ${CMAKE_BINARY_DIR}/captures/planet.png)
-    set_tests_properties(planet_smoke PROPERTIES TIMEOUT 600 FAIL_REGULAR_EXPRESSION "the planet drew no patches")
+    set_tests_properties(planet_smoke PROPERTIES TIMEOUT ${planet_timeout} FAIL_REGULAR_EXPRESSION "the planet drew no patches")
     set(gpu_tests render_smoke gpu_compute planet_smoke)
     # The same with a real window, swapchain and debug UI, on a virtual display.
     find_program(XVFB_RUN xvfb-run)
