@@ -69,6 +69,18 @@ public:
     }
     std::vector<std::string> list(const char* key) { return split(text(key), ','); }
 
+    std::vector<u8> biomes(const char* key) {
+        std::vector<u8> out;
+        for (const auto& biome : list(key)) {
+            const auto found = std::find(std::begin(kBiomeNames), std::end(kBiomeNames), biome);
+            if (found == std::end(kBiomeNames))
+                fail("unknown biome '" + biome + "'");
+            else
+                out.push_back(static_cast<u8>(found - std::begin(kBiomeNames)));
+        }
+        return out;
+    }
+
     std::vector<Effect> effects(const char* key) {
         static const std::map<std::string, Effect::Type> kVerbs = {
             {"credits", Effect::Type::Credits},   {"give", Effect::Type::Give},   {"take", Effect::Type::Take},
@@ -154,6 +166,13 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
         effects(i.effects, "interactable " + id);
         need(i.requires_.empty() || c.upgrades.contains(i.requires_), "interactable " + id, "upgrade " + i.requires_);
     }
+    std::set<std::string> sites;
+    for (const auto& s : c.sites) {
+        sites.insert(s.id);
+        need(s.scan.empty() || c.scannables.contains(s.scan), "site " + s.id, "scannable " + s.scan);
+    }
+    for (const auto& [id, i] : c.interactables)
+        need(sites.empty() || i.site.empty() || sites.contains(i.site), "interactable " + id, "site " + i.site);
     for (const auto& [id, r] : c.recipes) {
         effects(r.cost, "recipe " + id);
         effects(r.effects, "recipe " + id);
@@ -260,13 +279,7 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.item = s.text("item");
             x.yield = s.integer("yield", x.item.empty() ? 0 : 1);
             x.density = s.number("density", 0.0);
-            for (const auto& biome : s.list("biomes")) {
-                const auto found = std::find(std::begin(kBiomeNames), std::end(kBiomeNames), biome);
-                if (found == std::end(kBiomeNames))
-                    s.fail("unknown biome '" + biome + "'");
-                else
-                    x.biomes.push_back(static_cast<u8>(found - std::begin(kBiomeNames)));
-            }
+            x.biomes = s.biomes("biomes");
             if (!(x.range > 0.0) || !(x.seconds > 0.0)) s.fail("range and seconds must be positive");
             c.scannables[id] = std::move(x);
         } else if (type == "faction") {
@@ -277,6 +290,23 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             if (c.objectives.back().tasks.empty()) s.fail("needs 'tasks'");
         } else if (type == "interactable") {
             c.interactables[id] = {s.required("prompt"), s.text("site"), s.text("requires"), s.effects("effects")};
+        } else if (type == "site") {
+            Site x;
+            x.id = id;
+            x.order = s.integer("order", 0);
+            x.name = s.required("name");
+            x.model = s.text("model");
+            x.scan = s.text("scan");
+            x.biomes = s.biomes("biomes");
+            x.minElevation = s.number("min_elevation", x.minElevation);
+            x.maxElevation = s.number("max_elevation", x.maxElevation);
+            x.maxSlope = s.number("max_slope", x.maxSlope);
+            x.minDistance = s.number("min_distance", x.minDistance);
+            x.maxDistance = s.number("max_distance", x.maxDistance);
+            x.minSpacing = s.number("min_spacing", x.minSpacing);
+            x.padRadius = s.number("pad_radius", x.padRadius);
+            if (!(x.padRadius > 0.0)) s.fail("pad_radius must be positive");
+            c.sites.push_back(std::move(x));
         } else if (type == "recipe") {
             c.recipes[id] = {s.required("name"), s.effects("cost"), s.effects("effects")};
         } else if (type == "choice") {
@@ -309,6 +339,7 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             errors.push_back("choice " + id + " needs a prompt and two options");
     std::stable_sort(c.objectives.begin(), c.objectives.end(),
                      [](const Objective& a, const Objective& b) { return a.order < b.order; });
+    std::stable_sort(c.sites.begin(), c.sites.end(), [](const Site& a, const Site& b) { return a.order < b.order; });
     checkReferences(c, errors);
     if (!errors.empty()) {
         std::string all;

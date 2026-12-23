@@ -2,9 +2,9 @@
 
 #include "assets/model.h"
 #include "core/log.h"
+#include "model_mesh.h"
 
 #include <algorithm>
-#include <cstring>
 #include <map>
 #include <sstream>
 
@@ -13,18 +13,6 @@ namespace {
 
 // Scenery's share of the mesh pool, which everything else uses too.
 constexpr size_t kMaxVertices = 3'000'000, kMaxIndices = 12'000'000;
-
-static_assert(sizeof(ModelVertex) == sizeof(shader::Vertex));
-
-Result<render::MaterialHandle> loadMaterial(render::Renderer& renderer, const std::string& assetDirectory,
-                                            const std::string& name) {
-    const std::string path = assetDirectory + "/materials/" + name + ".material";
-    auto config = Config::load(path);
-    if (!config) return Error{config.error()};
-    auto definition = MaterialDef::fromConfig(*config);
-    if (!definition) return Error{path + ": " + definition.error()};
-    return renderer.addStreamedMaterial(*definition);
-}
 
 std::vector<std::string> list(const std::string& text) {
     std::vector<std::string> out;
@@ -64,7 +52,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
             std::vector<render::MaterialHandle> handles;
             for (const std::string& material : model->materials) {
                 if (!materials.contains(material)) {
-                    auto handle = loadMaterial(renderer, assetDirectory, material);
+                    auto handle = loadModelMaterial(renderer, assetDirectory, material);
                     if (!handle) {
                         LOG_WARN("scenery", "{} is not drawn with {}: {}", kind, name, handle.error());
                         break;
@@ -81,18 +69,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                 for (const ModelLod& lod : variant.lods) {
                     std::vector<Part> parts;
                     for (const ModelSubmesh& submesh : lod.submeshes) {
-                        render::MeshData data;
-                        std::map<u32, u32> used; // vertex of the level to vertex of this part
-                        for (u32 i = 0; i < submesh.indexCount; ++i) {
-                            const u32 from = lod.indices[submesh.firstIndex + i];
-                            const auto [it, isNew] = used.try_emplace(from, static_cast<u32>(data.vertices.size()));
-                            if (isNew) {
-                                shader::Vertex v;
-                                std::memcpy(&v, &lod.vertices[from], sizeof(v));
-                                data.vertices.push_back(v);
-                            }
-                            data.indices.push_back(it->second);
-                        }
+                        const render::MeshData data = submeshData(lod, submesh);
                         vertices += data.vertices.size();
                         indices += data.indices.size();
                         if (vertices > kMaxVertices || indices > kMaxIndices)
@@ -127,7 +104,11 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
                 m_held.push_back(std::move(cell));
             }
     scatter::selectVisible(m_cells, collected, m_shapes, scene.camera.position, pixelsPerRadian, view, m_visible);
-    for (const scatter::Visible& object : m_visible)
+    for (const scatter::Visible& object : m_visible) {
+        if (std::any_of(clearings.begin(), clearings.end(), [&](const Clearing& c) {
+                return glm::distance(object.position, c.centre) < c.radius;
+            }))
+            continue;
         for (const Part& part : m_parts[object.kind][object.variant][object.lod]) {
             render::MeshInstance i;
             i.mesh = part.mesh;
@@ -137,6 +118,7 @@ void Scenery::draw(render::RenderScene& scene, f64 pixelsPerRadian) {
             i.scale = vec3(object.scale);
             scene.instances.push_back(i);
         }
+    }
 }
 
 } // namespace exo::game

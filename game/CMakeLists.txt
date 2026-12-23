@@ -21,6 +21,8 @@ add_custom_command(TARGET exodus POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/materials $<TARGET_FILE_DIR:exodus>/assets/materials
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/ecosystem $<TARGET_FILE_DIR:exodus>/assets/ecosystem
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/scatter $<TARGET_FILE_DIR:exodus>/assets/scatter
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/assets/models_anchors.ini
+            $<TARGET_FILE_DIR:exodus>/assets/models_anchors.ini
     VERBATIM)
 exodus_add_shaders(shaders)
 add_dependencies(exodus shaders)

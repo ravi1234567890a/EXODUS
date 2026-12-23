@@ -6,6 +6,7 @@
 #include "planet_view.h"
 #include "platform/input.h"
 #include "ship_mode.h"
+#include "wreck_view.h"
 
 #include <memory>
 
@@ -14,13 +15,16 @@ namespace exo::game {
 class PlayView : NonCopyable {
 public:
     // Reads the mission files and binds the foot.* actions; the player's own bindings in `settings` win.
+    // `content` is what the planet's sites were placed from. Between Device::beginFrame and endFrame.
     static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
-                                                    const std::string& dataDirectory, const std::string& savePath);
+                                                    render::Renderer& renderer, gameplay::Content content,
+                                                    const std::string& assetDirectory, const std::string& savePath);
 
     // After the ship's update. Passes its events and state on; the foot.* buttons act only with the free camera,
     // since some of them steer the ship too.
     void update(const Input& input, f64 delta, ShipMode& ship);
-    void drawMarkers(render::RenderScene& scene) const;
+    // The wrecks, and the markers. After the planet has set the camera.
+    void render(render::RenderScene& scene, u32 viewportHeight) const;
     void drawUi();
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
@@ -29,6 +33,7 @@ private:
 
     PlanetView& m_planet;
     gameplay::Content m_content;
+    std::unique_ptr<WreckView> m_wrecks;
     std::unique_ptr<gameplay::Session> m_session;
     bool m_save = false, m_load = false; // asked for by a panel button
 };

@@ -48,8 +48,8 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
     input.loadBindings(defaults);
     input.loadBindings(settings);
 
-    // Until the missions are in the game there is no way to earn the engine core, so it starts fitted.
-    mode->m_ship.upgrades.engineCore = settings.getBool("game.engine_core", true);
+    mode->m_coreFromStart = settings.getBool("game.engine_core", false);
+    mode->setEngineCore(false);
     flight::parkNear(mode->m_ship, *mode->m_surface, view.position());
     mode->m_drawn = mode->m_ship.interpolated(1.0);
     return mode;

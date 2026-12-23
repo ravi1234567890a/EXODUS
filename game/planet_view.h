@@ -4,6 +4,7 @@
 #include "jobs/jobs.h"
 #include "landscape/planet_terrain.h"
 #include "planet/earthlike.h"
+#include "planet/sites.h"
 #include "platform/input.h"
 #include "render/renderer.h"
 #include "scenery.h"
@@ -19,6 +20,8 @@ struct PlanetViewSettings {
     f64 startAltitude = 3000.0; // metres above the ground
     f64 pixelError = 1.5;       // terrain detail: largest geometric error on screen
     u32 sceneryInstances = 20000; // most rocks and plants drawn in one frame, counted per material
+    // Places the story needs, levelled into the ground. The first is where the game starts.
+    std::vector<planet::SiteRequest> sites;
 };
 
 class PlanetView final : public landscape::PatchSink {
@@ -50,6 +53,7 @@ public:
     [[nodiscard]] streaming::LayerStats stats() const { return m_terrain->stats(); }
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
     [[nodiscard]] CreatureView& creatures() { return *m_creatures; }
+    [[nodiscard]] const std::vector<planet::PlacedSite>& sites() const { return m_sites; }
     [[nodiscard]] size_t objectsDrawn() const { return m_scenery->objectsDrawn(); }
 
     std::optional<u64> upload(const TerrainPatch& patch) override;
@@ -64,7 +68,8 @@ private:
     FrameId m_frame;
     u32 m_cells = 64;
     u32 m_uploadsLeft = 0; // this frame
-    std::shared_ptr<const planet::EarthlikeSurface> m_surface;
+    std::shared_ptr<const PlanetSurface> m_surface;
+    std::vector<planet::PlacedSite> m_sites;
     // Destroyed from the bottom up: the terrain, then the scheduler, which hands its patches back to this sink.
     std::unique_ptr<streaming::JobSystemExecutor> m_executor;
     std::unique_ptr<streaming::Scheduler> m_scheduler;
