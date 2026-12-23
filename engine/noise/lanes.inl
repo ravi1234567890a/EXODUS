@@ -11,11 +11,21 @@ using noise::DomainWarp;
 using noise::LatticeSeed;
 using noise::CornerCache;
 
-// Left to themselves, compilers keep some of these tiny functions as calls, which costs more than the arithmetic.
+// Left to themselves, GCC and Clang keep some of these tiny functions as calls, which costs more than the arithmetic.
+// Visual Studio is the other way round: forced to inline all of it into the kernels, it was still compiling them after
+// 40 minutes. There only the intrinsic wrappers are forced, and the large functions stay calls.
 #if defined(_MSC_VER) && !defined(__clang__)
+#if EXO_LANES_AVX2
 #define EXO_LANE_INLINE __forceinline
 #else
+#define EXO_LANE_INLINE inline
+#endif
+#define EXO_LANE_MATH inline
+#define EXO_LANE_CALL __declspec(noinline)
+#else
 #define EXO_LANE_INLINE __attribute__((always_inline)) inline
+#define EXO_LANE_MATH __attribute__((always_inline)) inline
+#define EXO_LANE_CALL inline
 #endif
 
 #if EXO_LANES_AVX2
@@ -140,45 +150,45 @@ struct Jet4 {
     Jet4(f64 v) : value(v) {}
     Jet4(const F4& v, const Vec4& g) : value(v), gradient(g) {}
 };
-EXO_LANE_INLINE Vec4 operator+(const Vec4& a, const Vec4& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-EXO_LANE_INLINE Vec4 operator-(const Vec4& a, const Vec4& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-EXO_LANE_INLINE Vec4 operator-(const Vec4& a) { return {-a.x, -a.y, -a.z}; }
-EXO_LANE_INLINE Vec4 operator*(const Vec4& a, const F4& s) { return {a.x * s, a.y * s, a.z * s}; }
-EXO_LANE_INLINE Jet4 operator+(const Jet4& a, const Jet4& b) { return {a.value + b.value, a.gradient + b.gradient}; }
-EXO_LANE_INLINE Jet4 operator-(const Jet4& a, const Jet4& b) { return {a.value - b.value, a.gradient - b.gradient}; }
-EXO_LANE_INLINE Jet4 operator-(const Jet4& a) { return {-a.value, -a.gradient}; }
-EXO_LANE_INLINE Jet4 operator*(const Jet4& a, const Jet4& b) {
+EXO_LANE_MATH Vec4 operator+(const Vec4& a, const Vec4& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+EXO_LANE_MATH Vec4 operator-(const Vec4& a, const Vec4& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+EXO_LANE_MATH Vec4 operator-(const Vec4& a) { return {-a.x, -a.y, -a.z}; }
+EXO_LANE_MATH Vec4 operator*(const Vec4& a, const F4& s) { return {a.x * s, a.y * s, a.z * s}; }
+EXO_LANE_MATH Jet4 operator+(const Jet4& a, const Jet4& b) { return {a.value + b.value, a.gradient + b.gradient}; }
+EXO_LANE_MATH Jet4 operator-(const Jet4& a, const Jet4& b) { return {a.value - b.value, a.gradient - b.gradient}; }
+EXO_LANE_MATH Jet4 operator-(const Jet4& a) { return {-a.value, -a.gradient}; }
+EXO_LANE_MATH Jet4 operator*(const Jet4& a, const Jet4& b) {
     return {a.value * b.value, b.gradient * a.value + a.gradient * b.value};
 }
-EXO_LANE_INLINE Jet4 operator*(const Jet4& a, f64 s) { return {a.value * F4(s), a.gradient * F4(s)}; }
-EXO_LANE_INLINE Jet4 operator*(f64 s, const Jet4& a) { return a * s; }
-EXO_LANE_INLINE Jet4 operator+(const Jet4& a, f64 s) { return {a.value + F4(s), a.gradient}; }
-EXO_LANE_INLINE Jet4 operator+(f64 s, const Jet4& a) { return a + s; }
-EXO_LANE_INLINE Jet4 operator-(const Jet4& a, f64 s) { return {a.value - F4(s), a.gradient}; }
-EXO_LANE_INLINE Jet4 operator-(f64 s, const Jet4& a) { return {F4(s) - a.value, -a.gradient}; }
-EXO_LANE_INLINE Jet4& operator+=(Jet4& a, const Jet4& b) { return a = a + b; }
-EXO_LANE_INLINE Jet4 chain(const Jet4& a, const F4& value, const F4& derivative) { return {value, a.gradient * derivative}; }
-EXO_LANE_INLINE Jet4 square(const Jet4& a) { return chain(a, a.value * a.value, F4(2.0) * a.value); }
-EXO_LANE_INLINE Jet4 softAbs(const Jet4& a, f64 eps) {
+EXO_LANE_MATH Jet4 operator*(const Jet4& a, f64 s) { return {a.value * F4(s), a.gradient * F4(s)}; }
+EXO_LANE_MATH Jet4 operator*(f64 s, const Jet4& a) { return a * s; }
+EXO_LANE_MATH Jet4 operator+(const Jet4& a, f64 s) { return {a.value + F4(s), a.gradient}; }
+EXO_LANE_MATH Jet4 operator+(f64 s, const Jet4& a) { return a + s; }
+EXO_LANE_MATH Jet4 operator-(const Jet4& a, f64 s) { return {a.value - F4(s), a.gradient}; }
+EXO_LANE_MATH Jet4 operator-(f64 s, const Jet4& a) { return {F4(s) - a.value, -a.gradient}; }
+EXO_LANE_MATH Jet4& operator+=(Jet4& a, const Jet4& b) { return a = a + b; }
+EXO_LANE_MATH Jet4 chain(const Jet4& a, const F4& value, const F4& derivative) { return {value, a.gradient * derivative}; }
+EXO_LANE_MATH Jet4 square(const Jet4& a) { return chain(a, a.value * a.value, F4(2.0) * a.value); }
+EXO_LANE_MATH Jet4 softAbs(const Jet4& a, f64 eps) {
     const F4 r = squareRoot(a.value * a.value + F4(eps));
     return chain(a, r, a.value / r);
 }
-EXO_LANE_INLINE Jet4 smoothstep(f64 e0, f64 e1, const Jet4& a) {
+EXO_LANE_MATH Jet4 smoothstep(f64 e0, f64 e1, const Jet4& a) {
     const f64 inv = 1.0 / (e1 - e0);
     const F4 t = min(max((a.value - F4(e0)) * F4(inv), F4(0.0)), F4(1.0));
     return chain(a, t * t * (F4(3.0) - F4(2.0) * t), F4(6.0) * t * (F4(1.0) - t) * F4(inv));
 }
-EXO_LANE_INLINE Jet4 lerp(const Jet4& a, const Jet4& b, const Jet4& t) { return a + (b - a) * t; }
-EXO_LANE_INLINE bool anyPositive(const Jet4& a) { return any(F4(0.0) < a.value); }
+EXO_LANE_MATH Jet4 lerp(const Jet4& a, const Jet4& b, const Jet4& t) { return a + (b - a) * t; }
+EXO_LANE_MATH bool anyPositive(const Jet4& a) { return any(F4(0.0) < a.value); }
 
 // --- simplex3. See simplex.cpp for the reasoning.
 
-template <int Shift> EXO_LANE_INLINE U4 scramble(const U4& v, u32 m) {
+template <int Shift> EXO_LANE_MATH U4 scramble(const U4& v, u32 m) {
     const U4 r = v * U4(m);
     return r ^ shiftRight<Shift>(r);
 }
 
-EXO_LANE_INLINE Vec4 hashedGradient(const U4& x, const U4& y, const U4& z, const LatticeSeed& seed) {
+EXO_LANE_CALL Vec4 hashedGradient(const U4& x, const U4& y, const U4& z, const LatticeSeed& seed) {
     const U4 hx = scramble<15>(x ^ U4(seed.x), 0x9E3779B1u), hy = scramble<14>(y ^ U4(seed.y), 0x85EBCA77u),
              hz = scramble<16>(z ^ U4(seed.z), 0xC2B2AE3Du);
     U4 a = scramble<15>(hx + hz, 0x27D4EB2Fu);
@@ -198,7 +208,7 @@ EXO_LANE_INLINE Vec4 hashedGradient(const U4& x, const U4& y, const U4& z, const
     return {gx * inverse, gy * inverse, gz * inverse};
 }
 
-EXO_LANE_INLINE void addCorner(Jet4& sum, const Vec4& d, const Vec4& g) {
+EXO_LANE_MATH void addCorner(Jet4& sum, const Vec4& d, const Vec4& g) {
     const F4 t = max(F4(0.5) - ((d.x * d.x + d.y * d.y) + d.z * d.z), F4(0.0));
     const F4 t2 = t * t, t4 = t2 * t2;
     const F4 along = (g.x * d.x + g.y * d.y) + g.z * d.z;
@@ -207,7 +217,7 @@ EXO_LANE_INLINE void addCorner(Jet4& sum, const Vec4& d, const Vec4& g) {
     sum.gradient = sum.gradient + (g * t4 + d * pull);
 }
 
-EXO_LANE_INLINE Jet4 simplex(const Vec4& p, const LatticeSeed& seed, CornerCache::Entry& cache) {
+EXO_LANE_CALL Jet4 simplex(const Vec4& p, const LatticeSeed& seed, CornerCache::Entry& cache) {
     const F4 skew = (p.x + p.y + p.z) * F4(1.0 / 3.0);
     const F4 i = floor4(p.x + skew), j = floor4(p.y + skew), k = floor4(p.z + skew);
     const F4 u = ((i + j) + k) * F4(1.0 / 6.0);
@@ -259,7 +269,7 @@ EXO_LANE_INLINE Jet4 simplex(const Vec4& p, const LatticeSeed& seed, CornerCache
 
 // --- Fractal and DomainWarp. See fractal.cpp. Fractals that share a cache need slots of their own: assignSlots().
 
-EXO_LANE_INLINE Jet4 sampleOctave(const Fractal::Octave& o, const Vec4& p, CornerCache::Entry& cache) {
+EXO_LANE_MATH Jet4 sampleOctave(const Fractal::Octave& o, const Vec4& p, CornerCache::Entry& cache) {
     const f64* m = o.m;
     const auto row = [&](int r, f64 offset) {
         return ((F4(m[r]) * p.x + F4(m[r + 1]) * p.y) + F4(m[r + 2]) * p.z) + F4(offset);
@@ -270,7 +280,7 @@ EXO_LANE_INLINE Jet4 sampleOctave(const Fractal::Octave& o, const Vec4& p, Corne
     return {n.value, {column(0), column(1), column(2)}};
 }
 
-inline Jet4 fbm(const Fractal& f, const Vec4& p, f64 minWavelength, CornerCache& cache) {
+EXO_LANE_CALL Jet4 fbm(const Fractal& f, const Vec4& p, f64 minWavelength, CornerCache& cache) {
     CornerCache::Entry* entry = &cache.entries[static_cast<size_t>(f.firstSlot())];
     Jet4 total;
     for (const Fractal::Octave& o : f.data()) {
@@ -281,7 +291,7 @@ inline Jet4 fbm(const Fractal& f, const Vec4& p, f64 minWavelength, CornerCache&
     return total * f.fbmScale();
 }
 
-inline Jet4 ridged(const Fractal& f, const Vec4& p, f64 minWavelength, CornerCache& cache) {
+EXO_LANE_CALL Jet4 ridged(const Fractal& f, const Vec4& p, f64 minWavelength, CornerCache& cache) {
     CornerCache::Entry* entry = &cache.entries[static_cast<size_t>(f.firstSlot())];
     Jet4 total, weight(1.0);
     for (const Fractal::Octave& o : f.data()) {
@@ -305,7 +315,7 @@ struct Warped {
         return {f.value, (x.gradient * f.gradient.x + y.gradient * f.gradient.y) + z.gradient * f.gradient.z};
     }
 };
-inline Warped warp(const DomainWarp& w, const Vec4& p, f64 minWavelength, CornerCache& cache) {
+EXO_LANE_CALL Warped warp(const DomainWarp& w, const Vec4& p, f64 minWavelength, CornerCache& cache) {
     const F4 one(1.0), zero(0.0);
     Warped r;
     r.x = Jet4(p.x, {one, zero, zero}) + fbm(w.axis(0), p, minWavelength, cache) * w.amplitude();
