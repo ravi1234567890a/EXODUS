@@ -10,6 +10,7 @@
 namespace exo::game {
 namespace {
 constexpr f64 kPixelError = 1.5; // largest error on screen of a coarser level of detail
+constexpr f64 kHullRadius = 5.5, kHullHeight = 8.0; // metres: what of a wreck blocks a Warden's view
 } // namespace
 
 Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer, const std::string& assetDirectory,
@@ -64,6 +65,15 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
             used = true;
         }
         if (!used) view->m_landmarks.push_back(mark);
+
+        for (i64 i = 1; i <= site.wardens; ++i) {
+            auto at = anchor("guard_" + std::to_string(i));
+            if (!at) return Error{at.error()};
+            view->m_posts.push_back(*at);
+        }
+        for (const f64 along : {-10.0, 0.0, 10.0}) // the length of the hull
+            view->m_occluders.push_back(
+                {wreck.position + wreck.orientation * dvec3(0.0, 0.0, along), kHullRadius, kHullHeight});
 
         auto model = loadModel(assetDirectory + "/models/" + site.model + ".emodel");
         if (!model) {

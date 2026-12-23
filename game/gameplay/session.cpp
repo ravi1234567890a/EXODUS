@@ -9,6 +9,7 @@ constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for depos
 constexpr f64 kRefreshHeight = 600.0;
 constexpr f64 kMarkerHeight = 0.5;
 constexpr size_t kNone = ~size_t{0};
+constexpr const char* kStandingNames[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
 } // namespace
 
 Session::Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath)
@@ -28,11 +29,15 @@ void Session::newGame() {
     m_target = kNone;
     m_progress = 0.0;
     m_cameraLands = true;
+    m_inOrbit = false;
+    m_wardens.reset();
     report();
 }
 
 void Session::shipEvent(ShipEvent event) {
     m_cameraLands = false;
+    if (event == ShipEvent::ReachedOrbit) m_inOrbit = true;
+    if (event == ShipEvent::EnteredAtmosphere || event == ShipEvent::Destroyed) m_inOrbit = false;
     m_rules.shipEvent(event);
     report();
 }
@@ -96,6 +101,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_nearby.erase(m_nearby.begin() + static_cast<std::ptrdiff_t>(m_target));
         m_target = kNone;
     }
+    m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds);
     if (buttons.repair && atShip())
         if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
     report();
@@ -144,6 +150,30 @@ const Landmark* Session::usable() const {
 
 void Session::choose(const std::string& choice, const std::string& option) {
     if (m_rules.choose(choice, option)) report();
+}
+
+std::vector<std::string> Session::factionLines() const {
+    std::vector<std::string> out;
+    for (const auto& [id, f] : m_content.factions)
+        out.push_back(f.name + ": " + kStandingNames[static_cast<int>(m_rules.standing(id))]);
+    return out;
+}
+
+std::string Session::wantedLine() const {
+    const i64 heat = m_state.heat.level;
+    if (heat <= 0 || heat > static_cast<i64>(m_content.heat.size())) {
+        if (m_wardens.suspicion() > 0.0) return std::format("A Warden is looking: {:.0f}%", m_wardens.suspicion() * 100.0);
+        return {};
+    }
+    const HeatLevel& level = m_content.heat[static_cast<size_t>(heat - 1)];
+    std::string how;
+    if (level.escape == HeatLevel::Escape::Unseen) how = "stay out of sight";
+    if (level.escape == HeatLevel::Escape::Hidden) how = "get into cover";
+    if (level.escape == HeatLevel::Escape::Distance) how = std::format("get {:.0f} m away, or to orbit", level.distance);
+    std::string out = std::format("WANTED, Heat {}: {}", heat, m_wardens.seen() ? "they see you" : how);
+    if (m_state.heat.timer > 0.0)
+        out += std::format(" ({:.0f} s)", std::max(0.0, level.seconds - m_state.heat.timer));
+    return out;
 }
 
 const Deposit* Session::target() const { return m_target < m_nearby.size() ? &m_nearby[m_target] : nullptr; }
@@ -207,7 +237,6 @@ void Session::report() {
             if (o.id == id) return o.title;
         return id;
     };
-    static constexpr const char* kStanding[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
     for (const Notice& n : m_rules.takeNotices()) {
         switch (n.type) {
         case Notice::Type::Discovery:
@@ -225,7 +254,7 @@ void Session::report() {
             break;
         }
         case Notice::Type::Standing:
-            post(m_content.factions.at(n.subject).name + " now: " + kStanding[n.amount]);
+            post(m_content.factions.at(n.subject).name + " now: " + kStandingNames[n.amount]);
             break;
         case Notice::Type::Offer: post(m_content.choices.at(n.subject).prompt); break;
         case Notice::Type::Heat: post(std::format("Heat {}", n.amount)); break;
@@ -254,6 +283,8 @@ Result<PlayerView> Session::load() {
     m_state = std::move(loaded->state);
     m_state.generatorVersion = m_generator;
     m_rules.resume();
+    m_wardens.reset();
+    m_inOrbit = false;
     (void)m_rules.takeNotices(); // nothing on loading is news
     m_nearby.clear();
     m_points.clear();

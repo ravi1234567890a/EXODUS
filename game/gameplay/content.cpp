@@ -250,6 +250,13 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             t.depositCell = s.number("deposit_cell", t.depositCell);
             t.depositMaxSlope = s.number("deposit_max_slope", t.depositMaxSlope);
             t.start = s.effects("start");
+            t.wardenSight = s.number("warden_sight", t.wardenSight);
+            t.wardenNotice = s.number("warden_notice", t.wardenNotice);
+            t.wardenHalfAngle = s.number("warden_half_angle", t.wardenHalfAngle);
+            t.wardenDetect = s.number("warden_detect", t.wardenDetect);
+            t.wardenWake = s.number("warden_wake", t.wardenWake);
+            t.wardenCatch = s.number("warden_catch", t.wardenCatch);
+            t.wardenReturn = s.number("warden_return", t.wardenReturn);
             if (t.depositCell < 1.0) s.fail("deposit_cell must be at least 1 metre");
             continue;
         }
@@ -305,6 +312,8 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.maxDistance = s.number("max_distance", x.maxDistance);
             x.minSpacing = s.number("min_spacing", x.minSpacing);
             x.padRadius = s.number("pad_radius", x.padRadius);
+            x.wardens = s.integer("wardens", 0);
+            if (x.wardens < 0 || (x.wardens > 0 && x.model.empty())) s.fail("wardens need a model to stand by");
             if (!(x.padRadius > 0.0)) s.fail("pad_radius must be positive");
             c.sites.push_back(std::move(x));
         } else if (type == "recipe") {
@@ -325,7 +334,7 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
                 s.fail("a heat level is [heat.N] with escape = unseen, hidden or distance");
                 continue;
             }
-            heat[level] = {escape->second, s.number("seconds", 10.0), s.number("distance", 0.0)};
+            heat[level] = {escape->second, s.number("seconds", 10.0), s.number("distance", 0.0), s.number("speed", 5.0)};
         } else {
             s.fail("unknown kind of section");
         }
