@@ -88,6 +88,7 @@ struct Site {
     f64 minDistance = 0.0, maxDistance = 0.0;   // metres from the landing area
     f64 minSpacing = 0.0;                       // metres from every other site
     f64 padRadius = 30.0;                       // metres of level ground
+    bool view = false;                          // the landing area only: choose one with a view to the north
     i64 wardens = 0;                            // guards, posted at the model's guard_1.. anchors
 };
 
