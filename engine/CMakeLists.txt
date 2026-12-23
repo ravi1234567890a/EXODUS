@@ -25,6 +25,7 @@ exodus_team_module(noise DEPS exo_core)                    # Planet Generation
 exodus_team_module(planet DEPS exo_world exo_noise)        # Planet Generation
 exodus_team_module(terrain DEPS exo_world exo_jobs)        # Terrain and LOD
 exodus_team_module(streaming DEPS exo_world exo_jobs)      # Streaming
+exodus_team_module(scatter DEPS exo_world exo_noise exo_planet exo_terrain exo_streaming) # Scenery
 
 exodus_module(platform DEPS exo_core PRIVATE_DEPS SDL3::SDL3-static)
 exodus_module(gpu DEPS exo_platform tp_graphics)
