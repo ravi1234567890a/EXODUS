@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <set>
 #include <thread>
 #include <unordered_map>
 
@@ -181,6 +182,50 @@ TEST_CASE("planet terrain: a small memory budget costs detail, not coverage") {
     CHECK(small.terrain.stats().refused > 0);
     CHECK(small.scheduler.stats().residentBytes <= needed / 2);
     CHECK(f.drawn.size() < full.frame(view).drawn.size());
+}
+
+TEST_CASE("planet terrain: uploaded patches leave system memory and are removed exactly once") {
+    struct Sink final : PatchSink {
+        std::set<u64> held;
+        u64 next = 1;
+        size_t capacity = 400;
+        u32 refused = 0, wrong = 0;
+        std::optional<u64> upload(const TerrainPatch& p) override {
+            wrong += p.vertices.size() != terrain::patchVertexCount(kCells);
+            if (held.size() == capacity) return ++refused, std::nullopt;
+            held.insert(next);
+            return next++;
+        }
+        void remove(u64 handle) override { wrong += held.erase(handle) != 1; }
+        size_t bytesPerPatch() const override { return 1000; }
+    } sink;
+    {
+        PlanetTerrainSettings settings = kSettings;
+        settings.sink = &sink;
+        Rig rig(3, size_t{1} << 30, settings);
+        const terrain::LodView low = above(dvec3(0.3, 0.5, -1), 2.0);
+        REQUIRE(rig.settle(low)); // wants more than the sink holds
+        CHECK(sink.refused > 0);
+        sink.capacity = 1u << 20;
+        REQUIRE(rig.settle(low));
+        const terrain::LodFrame& f = rig.frame(low);
+        f64 area = 0;
+        u32 finest = 0, wrongHandles = 0;
+        size_t verticesKept = 0;
+        for (const terrain::DrawnPatch& d : f.drawn) {
+            area += std::ldexp(1.0, -2 * d.id.level);
+            finest = std::max<u32>(finest, d.id.level);
+            wrongHandles += !sink.held.contains(rig.terrain.uploaded(d.id));
+            verticesKept += rig.terrain.patch(d.id)->vertices.size();
+        }
+        CHECK(area == 6.0);
+        CHECK(finest == kSettings.lod.maxLevel);
+        CHECK(wrongHandles == 0);
+        CHECK(verticesKept == 0);
+        CHECK(rig.terrain.stats().residentBytes == sink.held.size() * 1000);
+    }
+    CHECK(sink.held.empty());
+    CHECK(sink.wrong == 0);
 }
 
 TEST_CASE("planet terrain benchmark (run with --no-skip)" * doctest::skip()) {

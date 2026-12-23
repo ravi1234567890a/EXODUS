@@ -7,16 +7,29 @@
 //   every frame:
 //     const terrain::LodFrame& f = terrain.update(view, dt);
 //     scheduler.update();
-//     for (const terrain::DrawnPatch& d : f.drawn) draw(*terrain.patch(d.id), d);
+//     for (const terrain::DrawnPatch& d : f.drawn) draw(terrain.uploaded(d.id), d);
 #include "streaming/scheduler.h"
 #include "terrain/lod.h"
 #include "terrain/patch_mesher.h"
 
 namespace exo::landscape {
 
+// Where finished patches go to be drawn. Called on the thread that owns the terrain.
+class PatchSink {
+public:
+    virtual ~PatchSink() = default;
+    // Copies the patch and returns a handle to it, or nothing when there is no room now; it is then offered again.
+    [[nodiscard]] virtual std::optional<u64> upload(const TerrainPatch& patch) = 0;
+    virtual void remove(u64 handle) = 0;
+    [[nodiscard]] virtual size_t bytesPerPatch() const = 0;
+};
+
 struct PlanetTerrainSettings {
     terrain::MeshSettings mesh;
     terrain::LodSettings lod;
+    // With a sink, a patch counts as resident once uploaded, its vertices leave system memory, and the scheduler's
+    // budget counts the sink's bytes. Must outlive the scheduler. Without one, patches keep their vertices.
+    PatchSink* sink = nullptr;
 };
 
 class PlanetTerrain final : public terrain::ResidentPatches, NonCopyable {
@@ -26,12 +39,14 @@ public:
     PlanetTerrain(std::shared_ptr<const PlanetSurface> surface, streaming::Scheduler& scheduler,
                   const PlanetTerrainSettings& settings);
 
-    // Chooses patches and tells the scheduler. The result is valid until the next call. It is empty until the six
+    // Uploads what has arrived, chooses patches and tells the scheduler. The result is valid until the next call. It is empty until the six
     // coarsest patches have been built.
     const terrain::LodFrame& update(const terrain::LodView& view, f64 dt);
 
-    // Never null for a patch of the last LodFrame::drawn.
+    // Never null for a patch of the last LodFrame::drawn. Without vertices if there is a sink.
     [[nodiscard]] std::shared_ptr<const TerrainPatch> patch(const PatchId& id) const;
+    // The sink's handle, for a patch of the last LodFrame::drawn.
+    [[nodiscard]] u64 uploaded(const PatchId& id) const;
     [[nodiscard]] std::optional<Elevations> find(const PatchId& id) const override;
 
     [[nodiscard]] const PlanetSurface& surface() const { return *m_surface; }
@@ -39,14 +54,18 @@ public:
     [[nodiscard]] u32 cells() const { return m_cells; }
     [[nodiscard]] streaming::LayerStats stats() const { return m_scheduler.layerStats(m_layer); }
 
+    struct Tile; // a patch and its handle
+
 private:
+    void uploadArrivals();
     PlanetTerrain(std::shared_ptr<const PlanetSurface> surface, streaming::Scheduler& scheduler,
                   const PlanetTerrainSettings& settings, const std::vector<f64>& levelErrors);
 
     std::shared_ptr<const PlanetSurface> m_surface;
     streaming::Scheduler& m_scheduler;
-    streaming::Layer<TerrainPatch> m_layer;
+    streaming::Layer<Tile> m_layer;
     terrain::LodSelector m_lod;
+    PatchSink* m_sink;
     u32 m_cells;
     size_t m_patchBytes;
     std::vector<streaming::Request> m_requests;
