@@ -47,8 +47,8 @@ private:
     [[nodiscard]] Ground4 evaluateOne(const dvec3& direction, f64 minWavelength) const;
     template <typename Store>
     void evaluateAll(std::span<const dvec3> directions, f64 minWavelength, const Store& store) const;
-    [[nodiscard]] static BiomeWeights classifyLane(const Ground4& g, int lane);
-    [[nodiscard]] static SurfaceSample toSample(const Ground4& g, int lane);
+    [[nodiscard]] static BiomeWeights classifyLane(const Ground4& g, int lane, f64 minWavelength);
+    [[nodiscard]] static SurfaceSample toSample(const Ground4& g, int lane, f64 minWavelength);
 
     PlanetDesc m_desc;
     EarthlikeFields m_fields;

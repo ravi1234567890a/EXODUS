@@ -97,7 +97,7 @@ Ground4 EarthlikeSurface::evaluateOne(const dvec3& direction, f64 minWavelength)
     return g;
 }
 
-BiomeWeights EarthlikeSurface::classifyLane(const Ground4& g, int n) {
+BiomeWeights EarthlikeSurface::classifyLane(const Ground4& g, int n, f64 minWavelength) {
     BiomeInputs in;
     in.elevation = g.elevation[n];
     in.temperature = g.temperature[n];
@@ -106,16 +106,17 @@ BiomeWeights EarthlikeSurface::classifyLane(const Ground4& g, int n) {
     in.mountain = g.mountain[n];
     in.volcanic = g.volcanic[n];
     in.saltBasin = g.saltBasin[n];
+    in.footprint = 0.5 * minWavelength; // the vertex spacing this cutoff is meant for
     return classify(in);
 }
 
-SurfaceSample EarthlikeSurface::toSample(const Ground4& g, int n) {
+SurfaceSample EarthlikeSurface::toSample(const Ground4& g, int n, f64 minWavelength) {
     SurfaceSample s;
     s.elevation = g.elevation[n];
     s.slope = {g.slopeX[n], g.slopeY[n], g.slopeZ[n]};
     s.temperature = static_cast<f32>(g.temperature[n]);
     s.moisture = static_cast<f32>(g.moisture[n]);
-    strongestFour(classifyLane(g, n), s.biomes, s.weights);
+    strongestFour(classifyLane(g, n, minWavelength), s.biomes, s.weights);
     return s;
 }
 
@@ -124,11 +125,11 @@ f64 EarthlikeSurface::elevation(const dvec3& direction, f64 minWavelength) const
 }
 
 SurfaceSample EarthlikeSurface::sample(const dvec3& direction, f64 minWavelength) const {
-    return toSample(evaluateOne(direction, minWavelength), 0);
+    return toSample(evaluateOne(direction, minWavelength), 0, minWavelength);
 }
 
 BiomeWeights EarthlikeSurface::biomes(const dvec3& direction, f64 minWavelength) const {
-    return classifyLane(evaluateOne(direction, minWavelength), 0);
+    return classifyLane(evaluateOne(direction, minWavelength), 0, minWavelength);
 }
 
 // Calls store(index, ground, lane) for every direction.
@@ -152,7 +153,8 @@ void EarthlikeSurface::elevations(std::span<const dvec3> directions, f64 minWave
 void EarthlikeSurface::sampleBatch(std::span<const dvec3> directions, f64 minWavelength,
                                    std::span<SurfaceSample> out) const {
     EXO_ASSERT(out.size() >= directions.size());
-    evaluateAll(directions, minWavelength, [&](size_t i, const Ground4& g, int n) { out[i] = toSample(g, n); });
+    evaluateAll(directions, minWavelength,
+                [&](size_t i, const Ground4& g, int n) { out[i] = toSample(g, n, minWavelength); });
 }
 
 } // namespace exo::planet

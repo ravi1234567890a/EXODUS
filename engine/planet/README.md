@@ -38,7 +38,9 @@ Use `sampleBatch` with neighbouring points next to each other. `sample()` evalua
 Planet-sized layers scale with the radius. Landforms keep real sizes in metres.
 
 Temperature comes from latitude, altitude (6.5 K per km) and noise. Moisture has a wet equator, dry subtropics, wet
-middle latitudes and dry poles, less inland. `biome.h` turns climate and terrain into smooth weights for 12 biomes.
+middle latitudes and dry poles, less inland. `biome.h` turns climate and terrain into smooth weights for 12 biomes. For
+coarse samples it averages each threshold over the heights within one vertex spacing (half of `minWavelength`), so narrow
+bands such as beaches fade from afar and keep about their true share of the ground.
 
 The coastline is placed at a measured quantile, so each planet gets the ocean share its recipe asks for.
 

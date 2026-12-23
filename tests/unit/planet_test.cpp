@@ -175,6 +175,7 @@ TEST_CASE("planet: biomes blend instead of switching") {
         a.mountain = random.range(0, 1);
         a.volcanic = random.range(0, 1);
         a.saltBasin = random.range(0, 1);
+        a.footprint = i % 2 ? 0.0 : random.range(0, 5000);
         BiomeInputs b = a;
         b.elevation += 1e-4;
         b.temperature += 1e-4;
@@ -190,6 +191,37 @@ TEST_CASE("planet: biomes blend instead of switching") {
         for (const f32 d : difference) worst = std::max(worst, std::fabs(d));
     }
     CHECK(worst < 1e-3f);
+}
+
+TEST_CASE("planet: from far away, narrow biomes fade instead of flickering") {
+    // A coarse sample must carry about the share its ground really has: compare the planet's total beach and ocean at
+    // vertex spacings from 1 to 50 km with the full-detail shares, and look for lone bright vertices.
+    Random random(Seed{16});
+    constexpr int kSamples = 30000;
+    std::vector<dvec3> directions;
+    for (int i = 0; i < kSamples; ++i) directions.push_back(randomDirection(random));
+    const auto share = [&](Biome biome, f64 cutoff, f64& strongest) {
+        f64 total = 0;
+        strongest = 0;
+        for (const dvec3& d : directions) {
+            const f64 w = demo().biomes(d, cutoff).weight[static_cast<int>(biome)];
+            total += w / kSamples;
+            strongest = std::max(strongest, w);
+        }
+        return total;
+    };
+    f64 strongest = 0;
+    const f64 beach = share(Biome::Beach, 0, strongest), ocean = share(Biome::OceanFloor, 0, strongest);
+    for (const f64 cutoff : {2000.0, 20000.0, 100000.0}) {
+        CAPTURE(cutoff);
+        const f64 coarse = share(Biome::Beach, cutoff, strongest);
+        CAPTURE(beach);
+        CAPTURE(coarse);
+        CAPTURE(strongest);
+        CHECK(coarse < 2.0 * beach);
+        if (cutoff >= 20000.0) CHECK(strongest < 0.35);
+        CHECK(std::fabs(share(Biome::OceanFloor, cutoff, strongest) - ocean) < 0.02);
+    }
 }
 
 TEST_CASE("planet: the same planet everywhere: exact bits, any thread, any order") {
@@ -218,7 +250,7 @@ TEST_CASE("planet: the same planet everywhere: exact bits, any thread, any order
     // Fixed forever once saves exist: a change here changes the generated world.
     u64 all = 0;
     for (const u64 d : forward) all = mix64(all ^ d);
-    CHECK(all == 0x454C09B556F83225ull);
+    CHECK(all == 0x25371E1EA5F62A00ull);
 }
 
 TEST_CASE("planet: batches match single samples, however they are split, with and without AVX2") {
