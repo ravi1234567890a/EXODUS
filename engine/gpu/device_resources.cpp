@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 
 namespace exo::gpu {
 namespace {
@@ -250,12 +251,25 @@ void Device::upload(TextureHandle texture, u32 mip, u32 layer, std::span<const s
 
 // ---------------------------------------------------------------- pipelines
 
+bool isCompleteSpirv(std::span<const u32> words) {
+    constexpr size_t kHeader = 5;
+    if (words.size() <= kHeader || words[0] != 0x07230203) return false;
+    size_t at = kHeader;
+    while (at < words.size()) {
+        const u32 length = words[at] >> 16; // of this instruction, in words
+        if (length == 0) return false;
+        at += length;
+    }
+    constexpr u32 kFunctionEnd = 56; // every module ends with a function
+    return at == words.size() && words.back() == ((1u << 16) | kFunctionEnd);
+}
+
 Result<VkShaderModule> Device::loadShader(const std::string& name) const {
     auto file = readFile(m_shaderDirectory + "/" + name + ".spv");
     if (!file) return Error{file.error()};
-    if (file->empty() || file->size() % 4 != 0) return Error{name + ".spv is damaged"};
     std::vector<u32> words(file->size() / 4);
-    std::memcpy(words.data(), file->data(), file->size());
+    std::memcpy(words.data(), file->data(), words.size() * 4);
+    if (file->size() % 4 != 0 || !isCompleteSpirv(words)) return Error{name + ".spv is damaged or incomplete"};
     VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     info.codeSize = words.size() * 4;
     info.pCode = words.data();
@@ -373,7 +387,7 @@ Result<VkPipeline> Device::buildGraphics(const GraphicsPipelineDesc& d) const {
 }
 
 i64 Device::shaderTime(const Pipeline& p) const {
-    i64 newest = 0;
+    i64 newest = std::numeric_limits<i64>::min(); // libstdc++ counts from the year 2174: times are negative
     const auto consider = [&](const std::string& name) {
         if (name.empty()) return;
         std::error_code ec;

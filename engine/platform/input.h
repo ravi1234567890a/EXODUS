@@ -37,7 +37,7 @@ public:
     void setPadAxis(u32 axis, f32 v);
     void releaseAll(); // focus lost: no key may stay stuck
 
-    // The debug UI claims input while it has focus.
+    // The debug UI claims input while it has focus. Actions named "debug.*" still work, or F1 could not hide it.
     void setSuppressed(bool suppressed) { m_suppressed = suppressed; }
 
 private:
@@ -51,6 +51,9 @@ private:
         bool down = false, pressed = false;
     };
     [[nodiscard]] static bool parse(const std::string& text, Binding& out);
+    [[nodiscard]] bool suppressed(const std::string& action) const {
+        return m_suppressed && !action.starts_with("debug.");
+    }
     [[nodiscard]] f32 read(const Binding& b) const;
     static void setButton(Button& b, bool isDown);
 

@@ -1,4 +1,5 @@
 #include "app/application.h"
+#include "core/file.h"
 #include "render/camera.h"
 #include "render/mesh_pool.h"
 #include "render/render_graph.h"
@@ -6,6 +7,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <cstring>
 #include <glm/gtc/constants.hpp>
 
 using namespace exo;
@@ -152,8 +154,11 @@ TEST_CASE("input: actions, edges, dead zone, suppression and focus loss") {
     CHECK(in.value("turn") == 0.0f);
     in.setPadAxis(0, -1.0f);
     CHECK(in.value("turn") == doctest::Approx(-1.0f));
+    in.bind("debug.test", "key:F1");
+    in.setKey(58, true); // F1
     in.setSuppressed(true);
     CHECK(in.value("go") == 0.0f);
+    CHECK(in.pressed("debug.test")); // or the overlay could not be closed from the keyboard
     in.setSuppressed(false);
     in.releaseAll();
     CHECK(in.value("go") == 0.0f);
@@ -162,6 +167,17 @@ TEST_CASE("input: actions, edges, dead zone, suppression and focus loss") {
     in.loadBindings(*c);
     in.setKey(w, true);
     CHECK(in.value("go") == 0.0f); // the configured binding replaced W
+}
+
+TEST_CASE("shaders: a file that was cut short is refused") {
+    auto file = readFile(executableDirectory() + "/shaders/tonemap.comp.spv");
+    REQUIRE(file.ok());
+    std::vector<u32> words(file->size() / 4);
+    std::memcpy(words.data(), file->data(), words.size() * 4);
+    CHECK(gpu::isCompleteSpirv(words));
+    u32 accepted = 0;
+    for (size_t n = 0; n < words.size(); ++n) accepted += gpu::isCompleteSpirv(std::span(words).first(n));
+    CHECK(accepted <= 8); // only a cut right behind one of its few functions goes unnoticed
 }
 
 TEST_CASE("launch options") {
