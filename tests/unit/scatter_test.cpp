@@ -1,6 +1,7 @@
 #include "planet/earthlike.h"
 #include "scatter/collected.h"
 #include "scatter/streaming.h"
+#include "scatter/visible.h"
 
 #include <doctest.h>
 
@@ -213,4 +214,27 @@ TEST_CASE("scatter: cells stream around the camera, and collected objects stay g
 
     settle(up * (1.5e6 + 1.0e5)); // high above: nothing is wanted
     for (const auto& layer : streamer.layers()) CHECK(layer.requests.empty());
+}
+
+TEST_CASE("scatter: selection keeps the largest on screen, within the cap, at a level that fits the distance") {
+    ScatterCell cell;
+    cell.origin = dvec3(0, 1000, 0);
+    for (u32 i = 0; i < 4; ++i)
+        cell.instances.push_back({100 + i, vec3(0, 0, -10.0f * static_cast<f32>(1u << (2 * i))), {1, 0, 0, 0}, 1.0f, 0});
+    cell.instances.push_back({200, vec3(0, 0, -5), {1, 0, 0, 0}, 1.0f, 1}); // a kind without models
+    const std::vector<KindShapes> kinds{{1.0, {{1.0, {0.0, 0.05, 0.5}, {2, 1, 1}}}}, {}};
+    const std::array<const ScatterCell*, 1> cells{&cell};
+    CollectedSet collected;
+    std::vector<Visible> out;
+    // 1000 pixels per radian: the objects at 10, 40, 160 and 640 m are 100, 25, 6 and 1.6 pixels.
+    selectVisible(cells, collected, kinds, cell.origin, 1000.0, {}, out);
+    REQUIRE(out.size() == 3);
+    CHECK(out[0].lod == 0);
+    CHECK(out[1].lod == 1);
+    CHECK(out[2].lod == 1);
+    selectVisible(cells, collected, kinds, cell.origin, 1000.0, {.maxParts = 3}, out);
+    CHECK(out.size() == 2); // two parts for the finest level, one for the next
+    collected.collect(100);
+    selectVisible(cells, collected, kinds, cell.origin, 1000.0, {}, out);
+    CHECK(out.size() == 2);
 }
