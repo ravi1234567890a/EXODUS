@@ -24,7 +24,6 @@ BiomeWeights classify(const BiomeInputs& in) {
     const auto w = [&out](Biome b) -> f64& { return out.weight[static_cast<int>(b)]; };
     // Replaces a share of everything chosen so far, which keeps the total at 1.
     const auto cover = [&out, &w](Biome b, f64 amount) {
-        if (amount == 0.0) return;
         for (f64& v : out.weight) v *= 1.0 - amount;
         w(b) += amount;
     };
@@ -57,26 +56,17 @@ BiomeWeights classify(const BiomeInputs& in) {
 }
 
 void strongestFour(const BiomeWeights& all, u8 (&biomes)[4], f32 (&weights)[4]) {
-    // Insertion into a list of five. Usually only two or three weights are not zero.
-    int order[5] = {-1, -1, -1, -1, -1};
-    f64 strength[5] = {};
-    for (int biome = 0; biome < kBiomeCount; ++biome) {
-        const f64 weight = all.weight[biome];
-        if (weight <= strength[4]) continue;
-        int at = 4;
-        for (; at > 0 && weight > strength[at - 1]; --at) {
-            strength[at] = strength[at - 1];
-            order[at] = order[at - 1];
-        }
-        strength[at] = weight;
-        order[at] = biome;
-    }
-    const f64 fifth = strength[4];
+    int order[kBiomeCount];
+    for (int i = 0; i < kBiomeCount; ++i) order[i] = i;
+    std::partial_sort(order, order + 5, order + kBiomeCount, [&all](int a, int b) {
+        return all.weight[a] != all.weight[b] ? all.weight[a] > all.weight[b] : a < b;
+    });
+    const f64 fifth = all.weight[order[4]];
     f64 total = 0.0;
-    for (int i = 0; i < 4; ++i) total += strength[i] - fifth;
+    for (int i = 0; i < 4; ++i) total += all.weight[order[i]] - fifth;
     for (int i = 0; i < 4; ++i) {
-        biomes[i] = static_cast<u8>(std::max(order[i], 0)); // unused entries have weight 0
-        weights[i] = static_cast<f32>((strength[i] - fifth) / total);
+        biomes[i] = static_cast<u8>(order[i]);
+        weights[i] = static_cast<f32>((all.weight[order[i]] - fifth) / total);
     }
 }
 
