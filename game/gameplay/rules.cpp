@@ -50,6 +50,7 @@ void Rules::resume() {
     m_notices.clear();
     stopScan();
     for (const auto& [id, f] : m_content.factions) m_state.standing.try_emplace(id, f.start);
+    if (!job()) m_state.job.clear(), m_state.jobProgress = 0;
     // A save may name a level that the data no longer has, which nothing could then clear.
     m_state.heat.level = std::clamp<i64>(m_state.heat.level, 0, static_cast<i64>(m_content.heat.size()));
     updateObjectives();
@@ -59,6 +60,7 @@ void Rules::shipEvent(ShipEvent event) {
     if (event == ShipEvent::Destroyed) {
         // Costs what capture costs. The story, discoveries and what is stored aboard survive.
         loseCargo();
+        loseCrate();
         setHeat(0);
         m_state.ship = {};
         m_state.player.onFoot = false;
@@ -192,6 +194,9 @@ f64 Rules::scan(const ScanTarget& target, f64 seconds) {
 
     stopScan();
     m_state.scanned.insert(target.instance);
+    if (const Job* j = job(); j && j->goal == Job::Goal::Scan && found->second.kind == j->target &&
+                              m_state.jobProgress < j->count)
+        ++m_state.jobProgress;
     auto [it, first] = m_state.discoveries.try_emplace(target.scannable);
     ++it->second.count;
     if (first) {
@@ -389,10 +394,69 @@ std::vector<Offer> Rules::services(bool atShip) const {
             if (e.type == Effect::Type::Credits) text += " (+" + std::to_string(e.amount) + " cr)";
         out.push_back({id, std::move(text), refusal(s)});
     }
+    if (!atShip) return out;
+    if (job()) {
+        out.push_back({"job:", "Drop the job", {}});
+        return out;
+    }
+    for (const auto& [id, j] : m_content.jobs) {
+        if (!j.after.empty() && !m_state.upgrades.contains(j.after)) continue;
+        // Work is not offered to someone they will not deal with.
+        if (standing(j.faction) < Standing::Neutral) continue;
+        std::string text = "Job: " + j.label;
+        for (const Effect& e : priced(j.effects, j.faction, 1.0))
+            if (e.type == Effect::Type::Credits) text += " (+" + std::to_string(e.amount) + " cr)";
+        out.push_back({"job:" + id, std::move(text), {}});
+    }
     return out;
 }
 
+const Job* Rules::job() const {
+    const auto found = m_content.jobs.find(m_state.job);
+    return found == m_content.jobs.end() ? nullptr : &found->second;
+}
+
+std::string Rules::jobText() const {
+    const Job* j = job();
+    if (!j) return {};
+    if (m_state.jobProgress >= j->count) return j->label + ": bring it back to the ship";
+    if (j->goal == Job::Goal::Scan)
+        return j->label + ": " + std::to_string(m_state.jobProgress) + " of " + std::to_string(j->count);
+    return j->label + ": go there and pull the crate";
+}
+
+bool Rules::pullCrate() {
+    const Job* j = job();
+    if (!j || j->goal != Job::Goal::Salvage || m_state.jobProgress >= j->count) return false;
+    m_state.jobProgress = j->count;
+    if (j->heat > 0) alarm(j->heat);
+    return true;
+}
+
+void Rules::reportAtShip() {
+    const Job* j = job();
+    if (!j || m_state.jobProgress < j->count) return;
+    const std::vector<Effect> pay = priced(j->effects, j->faction, 1.0);
+    m_state.job.clear();
+    m_state.jobProgress = 0;
+    apply(pay);
+    for (const Effect& e : pay)
+        if (e.type == Effect::Type::Credits) notify(Notice::Type::JobDone, {}, e.amount);
+    updateObjectives();
+}
+
+void Rules::loseCrate() {
+    if (const Job* j = job(); j && j->goal == Job::Goal::Salvage) m_state.jobProgress = 0;
+}
+
 bool Rules::buy(const std::string& service, bool atShip) {
+    if (service.starts_with("job:")) {
+        const auto listed = services(atShip);
+        if (std::none_of(listed.begin(), listed.end(), [&](const Offer& o) { return o.id == service; })) return false;
+        m_state.job = service.substr(4);
+        m_state.jobProgress = 0;
+        return true;
+    }
     const auto offers = services(atShip);
     const auto offer = std::find_if(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == service; });
     if (offer == offers.end() || !offer->refusal.empty()) return false;
@@ -419,6 +483,7 @@ std::string Rules::hunter() const {
 
 void Rules::ambushed() {
     loseCargo();
+    loseCrate();
     notify(Notice::Type::Caught, {});
 }
 
@@ -447,6 +512,7 @@ void Rules::updatePursuit(const Pursuit& p, f64 seconds) {
 void Rules::caught() {
     if (m_state.heat.level <= 0) return;
     loseCargo();
+    loseCrate();
     notify(Notice::Type::Caught, {});
     setHeat(0);
 }

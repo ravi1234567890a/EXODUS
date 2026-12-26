@@ -92,7 +92,8 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     std::erase_if(m_messages, [](const Message& m) { return m.age > kMessageSeconds; });
     if (m_messages.size() > 4) m_messages.erase(m_messages.begin(), m_messages.end() - 4);
     m_modeAge += delta;
-    if (ship.onFoot != m_wasOnFoot) m_wasOnFoot = ship.onFoot, m_modeAge = 0;
+    if (ship.onFoot != m_wasOnFoot || ship.riding != m_wasRiding)
+        m_wasOnFoot = ship.onFoot, m_wasRiding = ship.riding, m_modeAge = 0;
 
     // Markers first, so that the readouts lie over them. Labels that would cover each other move down.
     std::vector<ImVec2> placed;
@@ -117,7 +118,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         pen.write({label.x, label.y + 19 * s}, distanceText(m.distance), 18, kWhite, false, 0.5f);
     }
 
-    if (ship.onFoot && !ship.freeCamera) {
+    if (ship.onFoot && !ship.riding && !ship.freeCamera) {
         pen.list.AddCircleFilled(middle, 2.5f * s, kWhite);
         pen.list.AddCircle(middle, 3.5f * s, IM_COL32(0, 0, 0, 160));
     }
@@ -129,14 +130,18 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const float wrap = 440;
         float height = 24 * s + pen.measure(data.objectives[0].first, 30, true, wrap).y +
                        pen.measure(data.objectives[0].second, 20, false, wrap).y;
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 3); ++i)
-            height += pen.measure(data.objectives[i].first, 20, false, wrap).y + 4 * s;
+        const auto line = [&](size_t i) { // a job says what is left to do, other objectives only their names
+            const auto& [title, hint] = data.objectives[i];
+            return title == "Job" ? "Job: " + hint : title;
+        };
+        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
+            height += pen.measure(line(i), 20, false, wrap).y + 4 * s;
         pen.panel({margin, y - 10 * s}, {margin + (wrap + 32) * s, y + height + 10 * s}, kAccent);
         y += pen.write({x, y}, "OBJECTIVE", 17, kAccent, true) + 4 * s;
         y += pen.write({x, y}, data.objectives[0].first, 30, kWhite, true, 0, wrap) + 2 * s;
         y += pen.write({x, y}, data.objectives[0].second, 20, kDim, false, 0, wrap) + 6 * s;
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 3); ++i)
-            y += pen.write({x, y}, data.objectives[i].first, 20, kDim, false, 0, wrap) + 4 * s;
+        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
+            y += pen.write({x, y}, line(i), 20, kDim, false, 0, wrap) + 4 * s;
     }
 
     // Wanted level, money, cargo and standing, top right.
@@ -189,9 +194,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     // What the factions offer, on the right: at the ship, or while wanted.
     if (!data.services.empty()) {
         const float x = screen.x - margin;
-        float at = screen.y * 0.46f;
+        float at = screen.y * 0.36f; // room for a full list above the controls
         at += pen.write({x, at}, "RADIO", 18, kAccent, true, 1) + 4 * s;
-        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 4); ++i) {
+        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 9); ++i) {
             const auto& [text, refusal] = data.services[i];
             at += pen.write({x, at}, std::format("[{}]  {}", i + 1, text), 20, refusal.empty() ? kWhite : kDim, false, 1);
             if (!refusal.empty()) at += pen.write({x, at}, refusal, 17, kDim, false, 1);
@@ -241,6 +246,14 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         if (ship.tooSteep)
             pen.write({middle.x, screen.y * 0.82f}, "Too steep to land here: move to flatter ground", 23, kAccent,
                       true, 0.5f);
+    } else if (ship.riding) {
+        const float top = screen.y - margin - 70 * s;
+        pen.panel({margin, top - 10 * s}, {margin + 230 * s, screen.y - margin}, kShip);
+        pen.write({left, top}, std::format("{:.0f}", whole(ship.bikeSpeed)), 52, kWhite, true);
+        pen.write({left + 130 * s, top + 26 * s}, "m/s", 19, kDim);
+        if (ship.canGetOffBike) pen.write({middle.x, screen.y * 0.82f}, "[B] get off", 23, kWhite, false, 0.5f);
+    } else if (ship.canRide) {
+        pen.write({middle.x, screen.y * 0.82f}, "[B] ride the bike", 23, kWhite, false, 0.5f);
     } else if (ship.canGetIn) {
         pen.write({middle.x, screen.y * 0.82f}, "[B] get in", 23, kWhite, false, 0.5f);
     }
@@ -258,8 +271,12 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
                                                    "Click  steer    Q E  roll    A D  strafe    Shift  boost",
                                                    "G  gear    Z  assist    C  view    B  get out",
                                                    "F6  save    F9  load    H  help"};
+            static constexpr const char* kRide[] = {"W  go    S  brake, reverse    A D  steer",
+                                                    "Space  hop",
+                                                    "B  get off when slow",
+                                                    "F6  save    F9  load    H  help"};
             float at = bottom - 4 * 23 * s;
-            for (const char* line : ship.onFoot ? kWalk : kFly) {
+            for (const char* line : ship.riding ? kRide : ship.onFoot ? kWalk : kFly) {
                 pen.write({x, at}, line, 19, kDim, false, 1);
                 at += 23 * s;
             }

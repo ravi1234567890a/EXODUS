@@ -11,13 +11,16 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(push_constant, scalar) uniform Push { CloudPush pc; };
 
 const float kClimateSize = 450000.0; // wide belts and clear regions, seen from space
+const float kSwirlSize = 320000.0;
 const float kWeatherSize = 70000.0; // metres between the noise lattice points of the weather, the shapes and the edges
 const float kClumpSize = 24000.0; // groups of clouds and the gaps between them
 const float kShapeSize = 3500.0;
-const float kDetailSize = 500.0;
+const float kTowerSize = 9000.0;
+const float kLumpSize = 1100.0;
+const float kDetailSize = 320.0;
 const float kReach = 150000.0;      // metres of cloud layer a ray looks through at most
 const float kDetailReach = 30000.0; // beyond this the small shapes are left out
-const float kManyTimes = 0.65;      // of the sunlight, what comes back out after many scatterings
+const float kManyTimes = 0.45;      // of the sunlight, what comes back out after very many scatterings
 
 float lattice(ivec3 cell) {
     uvec3 v = uvec3(cell) * uvec3(0x9E3779B1u, 0x85EBCA77u, 0xC2B2AE3Du);
@@ -52,6 +55,20 @@ float fractal(vec3 p, int octaves, float resolved) {
     return sum / total;
 }
 
+// Rounded lumps with creases between them, about -0.5..0.5: the creases are where the noise crosses its middle.
+float billows(vec3 p, int octaves, float resolved) {
+    float sum = 0.0, weight = 0.5, total = 0.0;
+    for (int i = 0; i < octaves; ++i) {
+        float seen = clamp(resolved, 0.0, 1.0);
+        sum += weight * (seen > 0.0 ? mix(0.25, abs(2.0 * valueNoise(p) - 1.0), seen) : 0.25);
+        total += weight;
+        weight *= 0.5;
+        resolved /= 2.21;
+        p = p * 2.21 + vec3(3.7, 29.1, 7.3);
+    }
+    return sum / total - 0.25;
+}
+
 // Extinction per metre at `p`, relative to the planet's centre. `detail` 0 leaves out the small shapes; `footprint` is
 // how wide a pixel is there, in metres.
 float density(Clouds c, vec3 p, float detail, float footprint) {
@@ -59,27 +76,41 @@ float density(Clouds c, vec3 p, float detail, float footprint) {
     if (height <= 0.0 || height >= 1.0) return 0.0;
     vec3 q = p + c.drift;
     // Weather: wide regions that are clearer or more overcast than the average.
-    float climate = fractal(q / kClimateSize, 3, 1e6) - 0.5;
-    float weather = fractal(q / kWeatherSize, 3, kWeatherSize / footprint) - 0.5;
-    float clump = fractal(q / kClumpSize, 4, kClumpSize / (6.0 * footprint)) - 0.5;
+    // The winds twist the wide pattern into streaks and swirls, which is what is seen from space.
+    vec3 bend = q / kSwirlSize;
+    vec3 swirled = q + (vec3(valueNoise(bend), valueNoise(bend + 31.4), valueNoise(bend + 71.9)) - 0.5) * kSwirlSize;
+    float climate = fractal(swirled / kClimateSize, 4, 1e6) - 0.5;
+    float weather = fractal(swirled / kWeatherSize, 4, kWeatherSize / footprint) - 0.5;
+    float clump = fractal(q / kClumpSize, 4, kClumpSize / (28.0 * footprint)) - 0.5;
     // The variation shrinks towards the ends, so that a coverage of 0 is a clear sky and 1 an overcast one.
     float room = min(4.0 * c.coverage * (1.0 - c.coverage), 1.0);
-    float coverage = clamp(c.coverage + room * (climate * 1.4 + weather * 1.2 + clump * 2.2), 0.0, 1.0);
+    float coverage = clamp(c.coverage + room * (climate * 2.4 + weather * 1.6 + clump * 2.0), 0.0, 1.0);
     if (coverage <= 0.0) return 0.0;
-    float shape = clamp((fractal(q / kShapeSize, 4, kShapeSize / (8.0 * footprint)) - 0.5) * 2.2 + 0.5, 0.0, 1.0);
-    // Flat bases, rounded tops.
-    float profile = smoothstep(0.0, 0.12, height) * smoothstep(1.0, 0.3, height);
-    float d = (shape * profile - (1.0 - coverage)) * 3.0;
-    if (d > 0.0 && detail > 0.0) // billows and wisps are eaten out of the outside; deep cores stay
-        d -= detail * clamp(1.4 - d, 0.0, 1.0) * clamp((0.75 - fractal(q / kDetailSize, 3, 1e6)) * 2.2, 0.0, 1.0);
-    return clamp(d, 0.0, 1.0) * c.extinction;
+    // Heaped clouds: where the air rises strongly they tower, elsewhere they stay low and flat. All have flat bases.
+    float rise = clamp((fractal(q / kTowerSize, 2, kTowerSize / (16.0 * footprint)) - 0.5) * 4.5 + 0.55, 0.0, 1.0);
+    float top = mix(0.45, 1.0, rise);
+    float profile = smoothstep(0.0, 0.08, height) * smoothstep(top, 0.45 * top, height);
+    if (profile <= 1.0 - coverage) return 0.0; // no shape reaches the threshold here
+    // Only two octaves decide where a cloud is, so that none breaks up into scraps; rounded lumps are then raised on
+    // it, as large as a third of the cloud.
+    float shape = clamp((fractal(q / kShapeSize, 2, kShapeSize / (8.0 * footprint)) - 0.5) * 1.8 + 0.55, 0.0, 1.0);
+    // From space a pixel holds many clouds and gaps: thick middles and thin fringes, not solid paint with hard edges.
+    float far = smoothstep(400.0, 2500.0, footprint);
+    float d = (shape * profile - (1.0 - coverage)) * mix(3.0, 0.9, far);
+    if (d > -0.25) // fading in from outside, so that a lump cannot stand by itself
+        d += billows(q / kLumpSize, 2, kLumpSize / (4.0 * footprint)) * 2.4 * smoothstep(-0.25, 0.3, d) *
+             smoothstep(0.05, 0.35, height);
+    if (d > 0.0 && detail > 0.0) // wisps and crevices are eaten out of the outside; deep cores stay
+        d -= detail * clamp(1.2 - d, 0.0, 1.0) * clamp(0.45 - billows(q / kDetailSize, 3, 1e6), 0.0, 1.0);
+    // Thicker towards the top, as droplets grow on the way up: soft bases, crisp crowns.
+    return clamp(d * 1.6, 0.0, 1.0) * c.extinction * mix(0.45, 1.0, smoothstep(0.0, 0.5, height)) * mix(1.0, 0.06, far);
 }
 
 // Optical depth from `p` towards the sun.
-float towardsSun(Clouds c, vec3 p, vec3 sun) {
-    float depth = 0.0, at = 0.0, step = 60.0;
-    for (int i = 0; i < 5; ++i) {
-        depth += density(c, p + sun * (at + 0.5 * step), 0.0, 0.0) * step;
+float towardsSun(Clouds c, vec3 p, vec3 sun, float footprint) {
+    float depth = 0.0, at = 0.0, step = 50.0;
+    for (int i = 0; i < 6; ++i) {
+        depth += density(c, p + sun * (at + 0.5 * step), 0.0, footprint) * step;
         at += step;
         step *= 2.0;
     }
@@ -136,7 +167,7 @@ void main() {
 
     if (tMax > tMin) {
         float length_ = tMax - tMin;
-        int steps = int(clamp(length_ / 120.0, 16.0, 80.0));
+        int steps = int(clamp(length_ / 90.0, 24.0, 96.0));
         // Where in each step to sample, spread over neighbouring pixels and frames.
         float offset = fract(52.9829189 * fract(dot(vec2(texel) + 5.588238 * float(c.dither), vec2(0.06711056, 0.00583715))));
         float cosine = dot(direction, frame.sunDirection);
@@ -158,16 +189,30 @@ void main() {
 
             float r = length(p);
             float mu = dot(p, frame.sunDirection) / r;
-            float opticalDepth = towardsSun(c, p, frame.sunDirection);
-            // Sunlight scattered once, which gives the bright rim around the sun, and the much larger part scattered
-            // many times, which leaves a thick cloud about evenly in all directions and falls off with depth only as
-            // diffusion does (transmission about 1 / (1 + 3/4 (1 - g) depth) with g = 0.85).
-            float once = mix(henyeyGreenstein(0.75, cosine), henyeyGreenstein(-0.2, cosine), 0.35) * exp(-opticalDepth);
-            float scattered = once + kManyTimes / (PI * (1.0 + 0.11 * opticalDepth));
+            float opticalDepth = towardsSun(c, p, frame.sunDirection, max(t * spread, 1.0));
+            // Sunlight scattered a few times, each time further spread out and reaching deeper (Wrenninge's octaves):
+            // the first gives the bright rim around the sun and the shading of the lumps. What is scattered very often
+            // leaves a thick cloud about evenly in all directions and falls off with depth only as diffusion does
+            // (transmission about 1 / (1 + 3/4 (1 - g) depth) with g = 0.85).
+            float scattered = kManyTimes / (PI * (1.0 + 0.11 * opticalDepth));
+            float share = 1.0, spreadOut = 1.0, reach = 1.0;
+            for (int n = 0; n < 3; ++n) {
+                float phase = mix(henyeyGreenstein(0.75 * spreadOut, cosine), henyeyGreenstein(-0.2 * spreadOut, cosine), 0.35);
+                scattered += share * phase * exp(-opticalDepth * reach);
+                share *= 0.55;
+                spreadOut *= 0.5;
+                reach *= 0.3;
+            }
+            // Seen from the lit side, the thin outside of a cloud is darker than its thick parts: little light has had
+            // the chance to turn back there.
+            float powder = 1.0 - 0.5 * exp(-4.0 * extinction / c.extinction) * (1.0 - smoothstep(400.0, 2500.0, t * spread));
+            scattered *= mix(powder, 1.0, clamp(0.5 + 0.5 * cosine, 0.0, 1.0));
             vec3 sunlight = frame.sunIlluminance * sunTransmittance(frame, a, r, mu);
             float height = clamp((r - c.bottomRadius) / (c.topRadius - c.bottomRadius), 0.0, 1.0);
+            // The sky lights the tops; bases see it only past the cloud above, and some light back from the ground.
             vec3 sky = readTable(frame.skyLightLut, sunAltitudeParameters(a, r, mu), kSkyLightSize) *
-                       frame.sunIlluminance * mix(0.5, 1.0, height);
+                       frame.sunIlluminance * mix(0.55, 1.25, sqrt(height));
+            sky += sunlight * max(mu, 0.0) * 0.02 * (1.0 - height);
             float absorbed = 1.0 - exp(-extinction * dt);
             float weight = through * absorbed;
             light += weight * (sunlight * scattered + sky);

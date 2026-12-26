@@ -154,6 +154,9 @@ std::string writeSave(const GameState& s) {
     c.set("ship.landed", s.ship.landed ? "1" : "0");
     c.set("ship.hull", std::format("{}", s.ship.hull));
     c.set("ship.fuel", std::format("{}", s.ship.fuel));
+    c.set("bike.placed", s.bike.placed ? "1" : "0");
+    c.set("bike.position", vector3(s.bike.position));
+    c.set("bike.facing", vector3(s.bike.facing));
     c.set("story.flags", join(s.flags));
     c.set("story.used", join(s.used));
     c.set("story.completed", join(s.completed));
@@ -161,6 +164,8 @@ std::string writeSave(const GameState& s) {
     c.set("story.radio", join(s.radio));
     c.set("world.scanned", join(s.scanned));
     c.set("world.collected", join(s.collected));
+    c.set("job.id", escape(s.job));
+    c.set("job.progress", std::format("{}", s.jobProgress));
     c.set("heat.level", std::format("{}", s.heat.level));
     c.set("heat.timer", std::format("{}", s.heat.timer));
     for (const auto& [id, n] : s.cargo) c.set("cargo." + escape(id), std::format("{}", n));
@@ -216,6 +221,9 @@ Result<GameState> readSave(std::string_view text) {
     s.ship.hull = std::clamp(r.number("ship.hull", 1.0), 0.0, 1.0);
     if (s.ship.hull <= 0.0) s.ship = {}; // never reload as a wreck
     s.ship.fuel = std::clamp(r.number("ship.fuel", 1.0), 0.0, 1.0);
+    s.bike.position = r.point("bike.position");
+    s.bike.facing = r.point("bike.facing");
+    s.bike.placed = r.text("bike.placed") == "1" && glm::length(s.bike.position) > 1.0;
     s.flags = r.names("story.flags");
     s.used = r.names("story.used");
     s.completed = r.names("story.completed");
@@ -223,6 +231,8 @@ Result<GameState> readSave(std::string_view text) {
     for (const auto& w : words(r.text("story.radio"))) s.radio.push_back(unescape(w));
     s.scanned = r.numbers("world.scanned");
     s.collected = r.numbers("world.collected");
+    s.job = unescape(r.text("job.id"));
+    s.jobProgress = r.integer("job.progress", 0, kMany);
     s.heat.level = r.integer("heat.level", 0, 5);
     s.heat.timer = std::max(0.0, r.number("heat.timer", 0.0));
     const auto pile = [&](const char* section, std::map<std::string, i64>& out) {

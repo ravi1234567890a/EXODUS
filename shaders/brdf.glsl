@@ -40,8 +40,9 @@ vec3 shadeDirect(Surface s, vec3 v, vec3 l, vec3 illuminance) {
     return (diffuse + specular) * illuminance * nDotL;
 }
 
-// Uniform surrounding light, using Karis' analytic fit for the split-sum specular term.
-vec3 shadeAmbient(Surface s, vec3 v, vec3 luminance) {
+// Surrounding light: `around` is what the diffuse part receives, `mirrored` what the surface reflects towards the eye,
+// both as uniform luminance. Uses Karis' analytic fit for the split-sum specular term.
+vec3 shadeAmbient(Surface s, vec3 v, vec3 around, vec3 mirrored) {
     float nDotV = clamp(dot(s.normal, v), 0.0, 1.0);
     vec3 f0 = mix(vec3(0.04), s.baseColor, s.metallic);
     vec4 r = s.roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -49,7 +50,7 @@ vec3 shadeAmbient(Surface s, vec3 v, vec3 luminance) {
     vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
     vec3 specular = f0 * ab.x + ab.y;
     vec3 diffuse = s.baseColor * (1.0 - s.metallic);
-    return (diffuse + specular) * luminance * s.occlusion;
+    return (diffuse * around + specular * mirrored) * s.occlusion;
 }
 
 #endif

@@ -24,6 +24,11 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                                                     {"ui.choice2", "key:2"},
                                                                     {"ui.choice3", "key:3"},
                                                                     {"ui.choice4", "key:4"},
+                                                                    {"ui.choice5", "key:5"},
+                                                                    {"ui.choice6", "key:6"},
+                                                                    {"ui.choice7", "key:7"},
+                                                                    {"ui.choice8", "key:8"},
+                                                                    {"ui.choice9", "key:9"},
                                                                     {"ui.help", "key:H"}})
         defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
@@ -74,10 +79,17 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
 void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
+    ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
     m_session->reportShip(ship.record());
-    const gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
-                                    m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera(),
-                                    ship.flying()};
+    m_session->reportBike(ship.bikeRecord());
+    gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
+                              m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera(),
+                              ship.flying()};
+    // The camera trails the bike, but the player is in the saddle.
+    if (ship.riding() && !ship.freeCamera()) {
+        view.position = ship.riderEye();
+        view.forward = ship.bikeFacing();
+    }
     std::optional<gameplay::ScanTarget> creature;
     const ecosystem::Ecosystem& animals = m_planet.creatures().ecosystem();
     ecosystem::Sighting seen;
@@ -87,7 +99,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
                      std::acos(gameplay::Session::kAimCosine), seen, scanning))
         creature = {animals.bestiary().species[seen.species].name, seen.instance, seen.distance, seen.direction};
     gameplay::PlayerButtons buttons;
-    if (!ship.flying())
+    if (!ship.flying() && !ship.riding()) // both hands on the bike
         buttons = {input.down("foot.scan"), input.pressed("foot.collect"), input.pressed("foot.repair"),
                    input.pressed("foot.use")};
     m_session->update(view, buttons, delta, creature);
@@ -105,8 +117,8 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             }
         break;
     }
-    if (!offered)
-        for (size_t i = 0; i < 4; ++i)
+    if (!offered && !ship.freeCamera())
+        for (size_t i = 0; i < 9; ++i) // as many as there are number keys
             if (input.pressed("ui.choice" + std::to_string(i + 1))) m_session->buy(i);
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
@@ -114,6 +126,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         if (auto loaded = m_session->load()) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
             ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);
+            ship.restoreBike(m_session->rules().state().bike);
         }
 }
 
@@ -156,8 +169,25 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     const gameplay::GameState& state = rules.state();
     HudData data;
     data.ship = ship.readout();
-    for (const auto& o : m_content.objectives)
-        if (rules.isOpen(o)) data.objectives.push_back({o.title, o.hint});
+    for (const auto& o : m_content.objectives) {
+        if (!rules.isOpen(o)) continue;
+        std::string hint = o.hint;
+        // What a repair the objective waits for still needs.
+        for (const gameplay::Task& t : o.tasks) {
+            if (t.type != gameplay::Task::Type::Upgrade || state.upgrades.contains(t.subject)) continue;
+            for (const auto& [id, recipe] : m_content.recipes) {
+                if (std::none_of(recipe.effects.begin(), recipe.effects.end(), [&](const gameplay::Effect& e) {
+                        return e.type == gameplay::Effect::Type::Upgrade && e.subject == t.subject;
+                    }))
+                    continue;
+                for (const gameplay::Effect& e : recipe.cost)
+                    hint += "\n" + m_content.items.at(e.subject).name + "  " +
+                            std::to_string(std::min(rules.count(e.subject), e.amount)) + " / " + std::to_string(e.amount);
+            }
+        }
+        data.objectives.push_back({o.title, hint});
+    }
+    if (const std::string job = rules.jobText(); !job.empty()) data.objectives.push_back({"Job", job});
     const dvec3 eye = m_planet.position();
     for (const gameplay::Landmark& l : m_session->landmarks()) {
         if (l.interactable.empty() || state.used.contains(l.interactable)) continue;
@@ -166,6 +196,15 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
                 data.markers.push_back(
                     {site.name, l.usePoint + glm::normalize(l.usePoint) * 6.0, glm::distance(eye, l.usePoint), false});
     }
+    // Where the job's wreck is, if nothing else marks it.
+    if (const gameplay::Job* job = rules.job();
+        job && job->goal == gameplay::Job::Goal::Salvage && state.jobProgress < job->count)
+        for (const gameplay::Landmark& l : m_session->landmarks())
+            if (l.site == job->target && !l.interactable.empty() && state.used.contains(l.interactable))
+                for (const gameplay::Site& site : m_content.sites)
+                    if (site.id == l.site)
+                        data.markers.push_back({"Job: " + site.name, l.usePoint + glm::normalize(l.usePoint) * 6.0,
+                                                glm::distance(eye, l.usePoint), false});
     if ((data.ship.onFoot || data.ship.freeCamera) && !data.ship.destroyed)
         data.markers.push_back({"Ship", data.ship.position, glm::distance(eye, data.ship.position), true});
     for (const auto& [id, choice] : m_content.choices) {
@@ -174,10 +213,13 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         for (const gameplay::ChoiceOption& option : choice.options) data.options.push_back(option.label);
         break;
     }
+    if (data.ship.hasBike && !data.ship.riding && glm::distance(eye, data.ship.bikePosition) > 12.0)
+        data.markers.push_back(
+            {"Hover bike", data.ship.bikePosition, glm::distance(eye, data.ship.bikePosition), true});
     if (data.options.empty() && !data.ship.freeCamera)
         for (const gameplay::Offer& o : m_session->services())
             data.services.emplace_back(o.text, o.refusal);
-    data.prompt = m_session->prompt();
+    if (!data.ship.riding) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();

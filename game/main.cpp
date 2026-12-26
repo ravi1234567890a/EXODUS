@@ -62,9 +62,11 @@ private:
             if (!sky) return Error{sky.error()};
             m_sky = std::move(*sky);
             m_planet->setSun(m_sky->sunDirection());
-            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings);
+            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings,
+                                              assetDirectory());
             if (!ship) return Error{ship.error()};
             m_ship = std::move(*ship);
+            if (const Status bike = m_ship->loadBike(*renderer, assetDirectory()); !bike) return Error{bike.error()};
             auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
                                                assetDirectory(), userDataDirectory() + "/saves/slot1.sav");
             if (!play) return Error{play.error()};

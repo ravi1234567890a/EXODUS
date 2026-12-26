@@ -24,6 +24,7 @@ struct Notice {
         Offer,
         Heat, // amount is the new level
         Caught,
+        JobDone,  // amount is the pay
         ShipLost // the ship was destroyed; the game puts a repaired one somewhere safe
     };
     Type type;
@@ -93,6 +94,11 @@ public:
     // What the factions offer from where the player is. `atShip`: on foot beside it.
     [[nodiscard]] std::vector<Offer> services(bool atShip) const;
     bool buy(const std::string& service, bool atShip);
+    // Jobs are listed with the services, ids "job:<id>", and taken or dropped with buy().
+    [[nodiscard]] const Job* job() const;     // the one taken, or nullptr
+    [[nodiscard]] std::string jobText() const; // what is left to do; empty without a job
+    bool pullCrate();                          // at the salvage job's wreck
+    void reportAtShip();                       // pays a finished job
     // The first faction that is hunting the player, or empty.
     [[nodiscard]] std::string hunter() const;
     void ambushed(); // one of their hunters got to the player
@@ -112,6 +118,7 @@ private:
     [[nodiscard]] std::vector<Effect> priced(const std::vector<Effect>& effects, const std::string& faction,
                                              f64 sign) const;
     [[nodiscard]] std::string refusal(const Service& s) const;
+    void loseCrate();
     void updateObjectives();
     [[nodiscard]] bool stateTaskMet(const Task& t) const;
     void setHeat(i64 level);

@@ -236,6 +236,7 @@ TEST_CASE("gameplay: a save brings everything back") {
     state.ship.throttle = 0.5;
     state.ship.gearDown = true;
     state.ship.assist = false;
+    state.bike = {true, {5.0, -2e6, 0.25}, {0.0, 0.0, 1.0}};
     state.ship.placed = true;
     state.ship.hull = 0.25;
     state.player = {true, {4, 5, 6}, 0.1, -0.2};
@@ -246,6 +247,9 @@ TEST_CASE("gameplay: a save brings everything back") {
     auto back = readSave(text);
     REQUIRE_MESSAGE(back.ok(), (back.ok() ? "" : back.error()));
     CHECK(writeSave(*back) == text);
+    CHECK(back->bike.placed);
+    CHECK(back->bike.position == state.bike.position);
+    CHECK(back->bike.facing == state.bike.facing);
     CHECK(back->planetSeed == std::numeric_limits<u64>::max());
     CHECK(back->discoveries.at("ferrite").customName == "50% # [odd] = name, ok");
     CHECK(back->ship.position == state.ship.position);
@@ -380,4 +384,40 @@ TEST_CASE("gameplay: how a faction treats the player follows their standing") {
     REQUIRE(rules.buy("cutters_scrub", false));
     CHECK(state.heat.level == 0);
     CHECK(state.credits == 500);
+}
+
+TEST_CASE("gameplay: jobs can be taken again and again, are paid at the ship, and survive a save") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    CHECK_FALSE(rules.buy("job:haulers_records", true)); // not before the scanner works
+    state.upgrades.insert("scanner_repaired");
+    CHECK_FALSE(rules.buy("job:haulers_records", false)); // only at the ship
+    for (int round = 1; round <= 2; ++round) {
+        REQUIRE(rules.buy("job:haulers_records", true));
+        CHECK_FALSE(rules.buy("job:firstborn_survey", true)); // one at a time
+        rules.reportAtShip();
+        CHECK(state.job == "haulers_records"); // nothing to hand in yet
+        REQUIRE(rules.pullCrate());
+        rules.ambushed(); // the crate is lost with the cargo
+        CHECK(state.jobProgress == 0);
+        REQUIRE(rules.pullCrate());
+        const GameState loaded = readSave(writeSave(state)).value();
+        CHECK(loaded.job == "haulers_records");
+        CHECK(loaded.jobProgress == 1);
+        rules.reportAtShip();
+        CHECK(state.job.empty());
+        CHECK(state.debt == 40000 - 500 * round);
+    }
+    CHECK(state.credits == 3000);
+
+    REQUIRE(rules.buy("job:firstborn_survey", true));
+    for (u64 i = 1; i <= 3; ++i) (void)rules.scan({"grazer", 100 + i, 5.0, dvec3(0, 0, 1)}, 60.0);
+    CHECK(state.jobProgress == 3);
+    rules.reportAtShip();
+    CHECK(state.credits >= 3900);
+    CHECK(state.job.empty());
+
+    REQUIRE(rules.buy("cutters_debt", true));
+    CHECK(state.debt == 38000);
 }

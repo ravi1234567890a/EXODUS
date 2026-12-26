@@ -218,6 +218,45 @@ TEST_CASE("session: the wrecks can be scanned and used, and the core gets the pl
     CHECK(game.rules().count("engine_core") == 1);
 }
 
+TEST_CASE("gameplay session: a salvage job's crate is pulled at its wreck and paid at the ship") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    Field field;
+    const dvec3 ground(field.desc().radius + 12.0, 0.0, 0.0);
+    const auto dir = std::filesystem::temp_directory_path() / "exodus_job_test";
+    std::filesystem::create_directories(dir);
+    const std::string path = (dir / "job.sav").string();
+    GameState taken;
+    taken.planetSeed = field.desc().seed.value;
+    taken.job = "haulers_records";
+    taken.upgrades.insert("scanner_repaired");
+    taken.used.insert("bow_manifest");
+    REQUIRE(saveGame(path, taken).ok());
+
+    Session game(*content, field, 2, path);
+    game.useShip();
+    REQUIRE(game.load().ok());
+    game.setLandmarks({{"bow", "", 1, {}, "bow_manifest", ground + dvec3(0, 0, 3)}});
+    PlayerView view;
+    view.position = ground;
+    view.forward = dvec3(0, 0, 1);
+    game.update(view, {}, 0.1);
+    CHECK(game.crateInReach());
+    CHECK(game.prompt().find("salvage crate") != std::string::npos);
+    game.update(view, {false, false, false, true}, 0.1);
+    CHECK(game.rules().state().jobProgress == 1);
+    CHECK(game.rules().state().credits == 0); // not until it is brought home
+
+    ShipRecord ship;
+    ship.placed = ship.landed = true;
+    ship.position = ground + dvec3(0, 0, 5);
+    game.reportShip(ship);
+    game.update(view, {}, 0.1);
+    CHECK(game.rules().state().job.empty());
+    CHECK(game.rules().state().credits == 1500);
+    std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("session: with a ship in the game, repairs are made beside it") {
     auto content = Content::load(EXO_GAME_DATA_DIR);
     REQUIRE(content.ok());

@@ -38,6 +38,13 @@ struct PlayerRecord {
     f64 yaw = 0.0, pitch = 0.0; // radians; yaw is east of north, as flight::Ship::placeAbove takes it
 };
 
+// The hover bike as it was left. It is brought along as soon as it is owned and not yet placed.
+struct BikeRecord {
+    bool placed = false;
+    dvec3 position{0.0};        // planet surface frame
+    dvec3 facing{0.0, 0.0, -1.0};
+};
+
 struct HeatState {
     i64 level = 0;
     f64 timer = 0.0; // seconds the current escape condition has held
@@ -63,9 +70,12 @@ struct GameState {
     std::set<std::string> offered;                       // choices waiting for an answer
     std::map<std::string, std::string> chosen;           // choice -> option
     std::vector<std::string> radio;                      // lines heard, oldest first
+    std::string job;     // the job taken, or empty
+    i64 jobProgress = 0; // towards what it asks
     HeatState heat;
     ShipRecord ship;
     PlayerRecord player;
+    BikeRecord bike;
 };
 
 } // namespace exo::gameplay
