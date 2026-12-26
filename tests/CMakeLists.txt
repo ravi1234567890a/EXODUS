@@ -62,7 +62,8 @@ if(EXODUS_GPU_TESTS)
                  --screenshot ${CMAKE_BINARY_DIR}/captures/window.png)
         set(window_timeout 120)
         if(EXODUS_SANITIZER)
-            set(window_timeout 600) # instrumented, a hosted runner has needed more than 120 s for the 20 frames
+            # Instrumented, it has needed 95 s on a hosted runner, and more than 120 s with the richer starting area.
+            set(window_timeout 600)
         endif()
         set_tests_properties(window_smoke PROPERTIES TIMEOUT ${window_timeout} RESOURCE_LOCK display)
         list(APPEND gpu_tests window_smoke)
