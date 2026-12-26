@@ -1,7 +1,8 @@
 #pragma once
 // The game played on the planet: buttons in, the session's state on screen. drawHud() is the player's display;
-// drawUi() is a developer panel (F1). The mineral markers are development graphics, to be replaced by models.
+// drawUi() is a developer panel (F1).
 #include "core/config.h"
+#include "deposit_view.h"
 #include "gameplay/session.h"
 #include "hud.h"
 #include "planet_view.h"
@@ -49,6 +50,7 @@ private:
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
+    std::unique_ptr<DepositView> m_deposits;
     std::unique_ptr<StationView> m_station; // only over the home planet
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;

@@ -41,6 +41,9 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
+    auto deposits = DepositView::create(renderer, assetDirectory);
+    if (!deposits) return Error{deposits.error()};
+    view->m_deposits = std::move(*deposits);
     // The station hangs over the landing area. Only the home planet has one, and only it has story sites.
     if (!planet.sites().empty()) {
         auto station = StationView::create(renderer, assetDirectory,
@@ -167,18 +170,7 @@ void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {
         scene.instances.push_back(part);
     }
     const gameplay::Deposit* target = m_session->target();
-    const PlanetDesc& planet = m_planet.surface().desc();
-    for (const gameplay::Deposit& d : m_session->nearby()) {
-        const vec4 colour = &d == target               ? vec4(1.0f, 1.0f, 1.0f, 1.0f)
-                            : d.scannable == "ferrite" ? vec4(1.0f, 0.35f, 0.1f, 1.0f)
-                                                       : vec4(0.2f, 0.8f, 1.0f, 1.0f);
-        const dvec3 foot = d.direction * (planet.radius + m_planet.surface().elevation(d.direction, 1.0));
-        scene.debugLine(foot, foot + d.direction * 3.0, colour);
-        const TangentFrame t = tangentFrame(d.direction);
-        const dvec3 middle = foot + d.direction * 0.5;
-        scene.debugLine(middle - t.east * 0.6, middle + t.east * 0.6, colour);
-        scene.debugLine(middle - t.north * 0.6, middle + t.north * 0.6, colour);
-    }
+    m_deposits->render(scene, m_planet.surface(), m_session->nearby(), target ? target->id : 0, viewportHeight);
 }
 
 void PlayView::drawHud(const ShipMode& ship, f64 delta) {

@@ -61,7 +61,7 @@ endif()
 # The screenshot tool (shoot.cpp): built with the tests so that it keeps compiling, but run by hand.
 set(g ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_shoot shoot.cpp ${g}/planet_view.cpp ${g}/creature_view.cpp ${g}/scenery.cpp
-    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp ${g}/station_view.cpp ${g}/sky_view.cpp)
+    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/deposit_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp ${g}/station_view.cpp ${g}/sky_view.cpp)
 target_include_directories(exodus_shoot PRIVATE ${g})
 target_link_libraries(exodus_shoot PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay exo_flight
     exo_universe SDL3::SDL3-static)
@@ -72,7 +72,7 @@ set_target_properties(exodus_shoot PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_
 # The first loop of the game, played with keys and mouse.
 set(game ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_game_loop game_loop.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp ${game}/scenery.cpp
-    ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp
+    ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/deposit_view.cpp ${game}/hud.cpp
     ${game}/model_mesh.cpp ${game}/wreck_view.cpp ${game}/station_view.cpp)
 target_include_directories(exodus_game_loop PRIVATE ${game})
 target_link_libraries(exodus_game_loop PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay
@@ -95,7 +95,7 @@ endif()
 # Travel between bodies: the world around the ship destroyed and built again. It runs under the
 # sanitizers too: that is where something still used after its world is gone would show.
 add_executable(exodus_world_rebuild world_rebuild.cpp ${game}/voyage.cpp ${game}/sky_view.cpp ${game}/body_world.cpp ${game}/planet_view.cpp
-    ${game}/creature_view.cpp ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp
+    ${game}/creature_view.cpp ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/deposit_view.cpp ${game}/hud.cpp
     ${game}/model_mesh.cpp ${game}/wreck_view.cpp ${game}/station_view.cpp)
 target_include_directories(exodus_world_rebuild PRIVATE ${game})
 target_link_libraries(exodus_world_rebuild PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter
@@ -113,7 +113,7 @@ endif()
 
 # A visit to the station: dock, trade and cast off. Short, so it runs under the sanitizers too.
 add_executable(exodus_station_visit station_visit.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp
-    ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp ${game}/model_mesh.cpp
+    ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/deposit_view.cpp ${game}/hud.cpp ${game}/model_mesh.cpp
     ${game}/wreck_view.cpp ${game}/station_view.cpp)
 target_include_directories(exodus_station_visit PRIVATE ${game})
 target_link_libraries(exodus_station_visit PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter

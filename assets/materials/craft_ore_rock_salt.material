@@ -1,0 +1,9 @@
+# Deposit material (tools/assets/build_craft.py). Red salt blocks.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 1.7 0.55 0.45
+metallic = 0
+[textures]
+base_color = textures/marble_cliff_05/albedo.ktx2
+normal = textures/marble_cliff_05/normal.ktx2
+orm = textures/marble_cliff_05/orm.ktx2

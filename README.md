@@ -81,6 +81,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Day and night, with a lit night and stars.
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
+- Each mineral has its own shape and colour (rust heaps, crystal clusters, metal plates, salt blocks), built from
+  scanned real surfaces. The one you aim at lights up.
 - A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
 - Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
 - Saving and loading.

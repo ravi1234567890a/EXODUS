@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the player ship, the three wrecks of the Meridian, the hover bike and the station in orbit.
+"""Build the player ship, the three wrecks of the Meridian, the hover bike, the station and the mineral deposits.
 
     python tools/assets/build_craft.py      # writes assets/models/*.emodel
 
@@ -18,8 +18,11 @@ import shapes as sh
 
 # Metres covered by one repeat of each material's texture.
 TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 1.0, "craft_accent": 1.35,
-         "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0}
-HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW = TILES
+         "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0,
+         # The mineral deposits: one surface each, and the rock they sit in.
+         "craft_ore_rock": 1.2, "craft_ore_ferrite": 0.7, "craft_ore_lumen_quartz": 1.5, "craft_ore_ilmenite": 0.8,
+         "craft_ore_impact_glass": 1.0, "craft_ore_rock_salt": 1.0, "craft_ore_sunstone": 1.2}
+HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW = list(TILES)[:9]
 
 
 def mix(a, b, t):
@@ -559,6 +562,86 @@ def station():
     return {"station": parts}
 
 
+# --- Mineral deposits ----------------------------------------------------------------------------------------------
+# Origin on the ground. One variant for each mineral, named after its scannable (game/data/discoveries.ini): lumps of
+# rock with the mineral breaking out of them, in a shape that tells them apart at a distance.
+def chunk(rng, material, centre, radius, squash=1.0, points=7, detail=2):
+    """An irregular faceted lump."""
+    rings = []
+    for level, width in ((-0.8, 0.55), (-0.2, 1.0), (0.45, 0.8), (0.9, 0.3)):
+        angles = (np.arange(points) + rng.uniform(-0.25, 0.25, points)) * 2 * np.pi / points
+        reach = radius * width * rng.uniform(0.75, 1.15, points)
+        ring = np.stack([np.cos(angles) * reach, np.full(points, level * radius * squash),
+                         np.sin(angles) * reach], axis=1)
+        rings.append(ring + centre)
+    return sh.loft(material, rings, detail)
+
+
+def crystal(material, base, direction, length, radius, sides=6, detail=2):
+    """A prism that ends in a point."""
+    side, up, d = sh.frame_of(direction)
+    base = np.asarray(base, float)
+    rings = [sh.circle(base, side, up, radius, sides), sh.circle(base + d * length * 0.72, side, up, radius * 0.9, sides),
+             sh.circle(base + d * length, side, up, radius * 0.06, sides)]
+    return sh.loft(material, rings, detail)
+
+
+def cluster(rng, material, count, length, radius, lean, sides=6):
+    """Crystals splaying from one root. The first is the tallest and nearly upright."""
+    parts = []
+    for k in range(count):
+        a = k * 2.4 + rng.uniform(-0.4, 0.4)
+        out = 0.0 if k == 0 else rng.uniform(0.5, 1.0)
+        base = (np.cos(a) * out * 0.45, 0.1, np.sin(a) * out * 0.45)
+        direction = (np.cos(a) * out * lean, 1.0, np.sin(a) * out * lean)
+        size = 1.0 if k == 0 else rng.uniform(0.4, 0.75)
+        parts.append(crystal(material, base, direction, length * size, radius * (0.5 + 0.5 * size), sides,
+                             2 if k < 4 else 1))
+    return parts
+
+
+def lumps(rng, material, count, spread, low, high, squash=0.8):
+    parts = []
+    for k in range(count):
+        a = k * 2.4
+        out = spread * np.sqrt(k / count)
+        radius = rng.uniform(low, high)
+        parts.append(chunk(rng, material, (np.cos(a) * out, radius * 0.45, np.sin(a) * out), radius, squash,
+                           detail=2 if k < 4 else 1))
+    return parts
+
+
+def deposits():
+    rock = "craft_ore_rock"
+    variants = {}
+
+    def add(name, seed, make):
+        rng = np.random.default_rng(seed)
+        # A ring of broken host rock, partly sunk, so that no deposit floats on uneven ground.
+        base = lumps(rng, rock, 6, 0.8, 0.22, 0.42, 0.6)
+        variants[name] = base + make(rng)
+
+    # A heap tall enough to stand clear of grass and of ground that rises on one side.
+    add("ferrite", 11, lambda rng: [chunk(rng, "craft_ore_ferrite", (0, 0.65, 0), 0.6, 1.1),
+                                    chunk(rng, "craft_ore_ferrite", (0.1, 1.3, 0.05), 0.32, 1.0),
+                                    chunk(rng, "craft_ore_ferrite", (-0.55, 0.55, 0.25), 0.4, 1.0),
+                                    chunk(rng, "craft_ore_ferrite", (0.45, 0.45, -0.45), 0.42, 1.0),
+                                    *lumps(rng, "craft_ore_ferrite", 6, 0.9, 0.18, 0.3, 1.0)])
+    add("lumen_quartz", 12, lambda rng: cluster(rng, "craft_ore_lumen_quartz", 8, 1.5, 0.17, 0.6))
+    add("ilmenite", 13, lambda rng: [
+        sh.box("craft_ore_ilmenite", (np.cos(k * 2.4) * 0.3, 0.25 + 0.09 * k, np.sin(k * 2.4) * 0.3),
+               (0.75 - 0.05 * k, 0.16, 0.6 - 0.04 * k), 0.03,
+               (rng.uniform(-18, 18), rng.uniform(0, 180), rng.uniform(-18, 18))) for k in range(7)])
+    add("impact_glass", 14, lambda rng: cluster(rng, "craft_ore_impact_glass", 9, 1.1, 0.16, 1.1, 3))
+    add("rock_salt", 15, lambda rng: [
+        sh.box("craft_ore_rock_salt", (np.cos(k * 2.4) * 0.12 * k, 0.28 + (0.3 if k == 0 else 0.0),
+                                       np.sin(k * 2.4) * 0.12 * k), (s, s, s), 0.04,
+               (rng.uniform(-25, 25), rng.uniform(0, 90), rng.uniform(-25, 25)))
+        for k, s in enumerate((0.62, 0.45, 0.4, 0.36, 0.3, 0.28))])
+    add("sunstone", 16, lambda rng: cluster(rng, "craft_ore_sunstone", 6, 0.9, 0.24, 0.8, 5))
+    return variants
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
 def anchors_text(wrecks):
     """Where the game finds doors and things to use, in each model's own metres."""
@@ -585,7 +668,7 @@ def solids(parts):
 
 
 def build(assets_dir):
-    models = {"ship": ship(), "hover_bike": bike(), "station": station()}
+    models = {"ship": ship(), "hover_bike": bike(), "station": station(), "deposits": deposits()}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
@@ -595,13 +678,14 @@ def build(assets_dir):
     target.mkdir(parents=True, exist_ok=True)
     for name, variants in models.items():
         (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
-        collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
+        if name != "deposits":
+            collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
     (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
     return models
 
 
 def main(argv=None, assets_dir=bt.ASSETS):
-    parser = argparse.ArgumentParser(description="Build the ship, wrecks, bike and station.")
+    parser = argparse.ArgumentParser(description="Build the ship, wrecks, bike, station and deposits.")
     parser.parse_args(argv)
     build(assets_dir)
     return 0
