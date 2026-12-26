@@ -129,7 +129,9 @@ void main() {
         vec4 beside = frame.inverseViewProjection * vec4(ndc + vec2(2.0 / frame.renderSize.x, 0.0), 1.0, 1.0);
         float pixel = max(length(normalize(beside.xyz / beside.w) - direction), 1e-4);
         float lost = dot(air.light * frame.sunIlluminance, vec3(0.2126, 0.7152, 0.0722));
-        light += stars(fixedSky, pixel) * air.transmittance * exp(-lost / 300.0);
+        // Under thin air the sky alone is too faint to hide them, so by day they are put out from inside the air.
+        float shown = mix(1.0, nightShare(dot(normalize(origin), frame.sunDirection)), high);
+        light += stars(fixedSky, pixel) * air.transmittance * exp(-lost / 300.0) * shown;
         float cosine = dot(direction, frame.sunDirection);
         // The sun's disc, with the limb darker than the middle. 1 - cos keeps no precision here, so compare angles.
         float angle = length(cross(direction, frame.sunDirection));

@@ -66,6 +66,7 @@ render::MeshData crateredSphere(Seed seed) {
 
 vec3 planetColor(universe::BodyKind kind) {
     switch (kind) {
+    case universe::BodyKind::Home: return {0.25f, 0.45f, 0.85f};
     case universe::BodyKind::Scorched: return {0.45f, 0.22f, 0.12f};
     case universe::BodyKind::Ice: return {0.55f, 0.70f, 0.85f};
     case universe::BodyKind::GasGiant: return {0.70f, 0.55f, 0.35f};
@@ -105,6 +106,8 @@ Result<std::unique_ptr<SkyView>> SkyView::create(render::Renderer& renderer, con
             if (!globe) return Error{globe.error()};
             material.baseColor = vec3(0.06f, 0.12f, 0.25f);
             sky->m_near.push_back({i, *globe, renderer.addMaterial(material)});
+            material.baseColor = vec3(0.0f); // a point of light from further off
+            sky->m_planets.push_back({i, *ball, renderer.addMaterial(material)});
         } else if (b.parent < 0) {
             material.baseColor = vec3(0.0f); // drawn by its own light, worked out in render()
             sky->m_planets.push_back({i, *ball, renderer.addMaterial(material)});
@@ -137,8 +140,9 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     scene.sunAngularRadius = static_cast<f32>(star.radius / distance);
 
     // What is near is where it is, at its true size, lit like anything else.
+    const bool atHome = m_body == m_system.home || m_system.bodies[m_body].parent == static_cast<i32>(m_system.home);
     for (const Shown& moon : m_near) {
-        if (moon.body == m_body && m_underfoot) continue;
+        if (!atHome || (moon.body == m_body && m_underfoot)) continue;
         render::MeshInstance i;
         i.mesh = moon.mesh;
         i.material = moon.material;
@@ -152,7 +156,7 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     const f64 pixel = 2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}) / viewportHeight; // radians
     const dvec3 fromStar = m_system.state(m_body, m_time).position;
     for (const Shown& planet : m_planets) {
-        if (planet.body == m_body) continue;
+        if (planet.body == m_body || (atHome && planet.body == m_system.home)) continue;
         const dvec3 there = m_system.state(planet.body, m_time).position;
         const dvec3 offset = m_system.seenFrom(m_body, planet.body, m_time);
         const f64 away = glm::length(offset);

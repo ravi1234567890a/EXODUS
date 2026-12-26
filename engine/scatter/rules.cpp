@@ -19,7 +19,7 @@ std::string trimmed(const std::string& s) {
 }
 
 // "boreal forest:1, tundra:0.1"
-Status parseBiomes(const std::string& text, Kind& kind) {
+Status parseBiomes(const std::string& text, std::span<const char* const> names, Kind& kind) {
     std::istringstream list(text);
     std::string item;
     while (std::getline(list, item, ',')) {
@@ -30,9 +30,12 @@ Status parseBiomes(const std::string& text, Kind& kind) {
         number.set("v", trimmed(item.substr(colon + 1)));
         const f64 share = number.getFloat("v", -1.0);
         if (!(share >= 0.0 && share <= 1.0)) return Error{"biomes: share of '" + name + "' must be 0..1"};
+        const int count = names.empty() ? planet::kBiomeCount : static_cast<int>(names.size());
         int biome = 0;
-        while (biome < planet::kBiomeCount && name != planet::biomeName(static_cast<planet::Biome>(biome))) ++biome;
-        if (biome == planet::kBiomeCount) return Error{"unknown biome '" + name + "'"};
+        while (biome < count && name != (names.empty() ? planet::biomeName(static_cast<planet::Biome>(biome))
+                                                       : names[static_cast<size_t>(biome)]))
+            ++biome;
+        if (biome == count) return Error{"unknown biome '" + name + "'"};
         kind.biomes[static_cast<size_t>(biome)] = share;
     }
     return Ok{};
@@ -40,7 +43,7 @@ Status parseBiomes(const std::string& text, Kind& kind) {
 
 } // namespace
 
-Result<Rules> Rules::parse(const Config& config) {
+Result<Rules> Rules::parse(const Config& config, std::span<const char* const> biomeNames) {
     Rules rules;
     // Keys are "range.near.level" or "kind.fern.density".
     std::map<std::string, std::set<std::string>> kinds;
@@ -99,7 +102,7 @@ Result<Rules> Rules::parse(const Config& config) {
         if (!(kind.density > 0 && std::isfinite(kind.density))) return Error{prefix + "density must be above 0"};
         if (!(kind.align >= 0 && kind.align <= 1 && kind.clump >= 0 && kind.clump <= 1 && kind.clumpSize >= 0))
             return Error{prefix + "align and clump must be 0..1"};
-        if (auto status = parseBiomes(config.getString(prefix + "biomes"), kind); !status)
+        if (auto status = parseBiomes(config.getString(prefix + "biomes"), biomeNames, kind); !status)
             return Error{prefix + status.error()};
         rules.kinds.push_back(std::move(kind));
     }
@@ -107,10 +110,10 @@ Result<Rules> Rules::parse(const Config& config) {
     return rules;
 }
 
-Result<Rules> Rules::load(const std::string& path) {
+Result<Rules> Rules::load(const std::string& path, std::span<const char* const> biomeNames) {
     auto config = Config::load(path);
     if (!config) return Error{config.error()};
-    auto rules = parse(*config);
+    auto rules = parse(*config, biomeNames);
     if (!rules) return Error{path + ": " + rules.error()};
     return rules;
 }

@@ -746,3 +746,15 @@ TEST_CASE("ambient occlusion: darkens the corner between two surfaces, leaves op
     const Picture sunnyOff = f.render(size, 8);
     CHECK(value(sunny, corner) > 0.93f * value(sunnyOff, corner));
 }
+
+TEST_CASE("meshes: a table slot freed and taken again within one frame is uploaded without a hazard") {
+    RenderFixture f; // its destructor checks that validation saw nothing
+    f.frame([&] {
+        auto first = f.renderer->meshes().add(makeSphere(1.0f, 4, 8));
+        REQUIRE_MESSAGE(first.ok(), first.error());
+        f.renderer->meshes().remove(*first);
+        auto second = f.renderer->meshes().add(makeSphere(2.0f, 4, 8));
+        REQUIRE_MESSAGE(second.ok(), second.error());
+        CHECK(second->index == first->index);
+    });
+}
