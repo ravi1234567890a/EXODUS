@@ -1,0 +1,48 @@
+# Loose rock on the ice moon. Keys as in earthlike.scatter, and drawn with the models of earthlike.models.
+
+[range.near]
+level = 15
+enter = 180
+exit = 220
+priority = 4
+
+[range.middle]
+level = 13
+enter = 850
+exit = 980
+priority = 2
+
+[range.far]
+level = 11
+enter = 3500
+exit = 4000
+priority = 1
+
+[kind.stone]
+range = near
+gameplay = false
+density = 6000
+biomes = moraine:1, rock:0.5, snowfield:0.01
+scale = 0.12 0.5
+align = 1
+sink = 0.35
+clump_size = 30
+clump = 0.7
+
+[kind.rock]
+range = middle
+gameplay = true
+density = 140
+biomes = moraine:1, rock:0.7, snowfield:0.02
+scale = 0.5 2.5
+align = 1
+sink = 0.3
+
+[kind.boulder]
+range = far
+gameplay = true
+density = 20
+biomes = moraine:1, rock:0.6, snowfield:0.03
+scale = 1 4
+align = 1
+sink = 0.3

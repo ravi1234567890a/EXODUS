@@ -119,3 +119,17 @@ materials tint a photographed set so that they sit together, all at about 2 m a 
 | Scree | `rocks_ground_01` | rust, as it is grey (`dune_red_scree`) |
 | Dry lake beds | `cracked_red_ground` | pale (`dune_red_clay`) |
 | Steep ground | `cliff_side` | none |
+
+## The ice moon's ground
+
+All CC0 (Poly Haven and ambientCG); authors and links are in `ASSET_LICENSES.md`. Nothing is generated: the `ice_*`
+materials tint a photographed set. Neither source has a photographed ice surface (ambientCG's ice is made in software),
+so the frozen sea is a finely veined pale stone tinted blue-white.
+
+| Ground (`terrain/ice.biomes`) | Texture set | Tint |
+|---|---|---|
+| Snowfields | `Snow006` | none |
+| Frozen sea | `marble_cliff_05` | blue-white (`ice_sheet`) |
+| Moraine and rock flats | `snow_03` | none |
+| Steep ice | `marble_cliff_05` | cold grey (`ice_cliff`) |
+| Bare rock of the ranges | `dark_rock_02` | cold (`ice_rock`) |

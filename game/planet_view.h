@@ -30,6 +30,10 @@ struct PlanetViewSettings {
     // Set for a dry world with thin air: rust plains, dunes, mesas and canyons, with loose rock but no water, plants,
     // animals or story. The seed above and the sites are then unused.
     std::optional<PlanetDesc> desert;
+    // Set for a frozen world with thin air: snowfields, frozen seas with cracks, and bare peaks, with loose rock but
+    // no open water, plants, animals or story. The seed above and the sites are then unused.
+    std::optional<PlanetDesc> ice;
+    f64 sunlight = 1.0; // of what home gets; how far the eye opens on the ice world
     // Where the game starts when there are no sites: a unit vector in the surface frame. Unset picks a spot.
     std::optional<dvec3> startUp;
 };
@@ -103,6 +107,8 @@ private:
     u32 m_drawn = 0;
     bool m_living = true;
     bool m_dusty = false; // thin air full of rust-coloured dust
+    bool m_icy = false;   // thin, clear, cold air far from the sun
+    f32 m_iceExposure = 14.0f;
 };
 
 } // namespace exo::game

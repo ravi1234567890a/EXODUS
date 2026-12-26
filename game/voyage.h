@@ -16,7 +16,7 @@ class Voyage : NonCopyable {
 public:
     static constexpr f64 kArrivalClearance = 10'000.0; // metres above the ground at which the drive lets go
 
-    // Starts on the home planet, or with debug.start_on_moon or debug.start_on_desert on that world. `context` is
+    // Starts on the home planet, or with debug.start_on_moon, start_on_desert or start_on_ice on that world. `context` is
     // kept, and what it refers to must outlive the voyage. `view` is the home planet's. Between Device::beginFrame and endFrame.
     static Result<std::unique_ptr<Voyage>> create(BodyWorldContext context, PlanetViewSettings view,
                                                   gameplay::Content content);
