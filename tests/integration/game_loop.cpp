@@ -1,6 +1,6 @@
 // Plays the first story of the game with keys and mouse, as a player would: take off from the start, land, get out,
 // walk to minerals, scan and collect them, repair the scanner at the ship, take off, save and load, visit the three
-// wrecks, fit the engine core, fly to orbit and answer the offer. It uses the game's own planet, ship and play
+// wrecks, repair and ride the hover bike, fit the engine core, fly to orbit and answer the offer. It uses the game's own planet, ship and play
 // classes, wired as game/main.cpp wires them, and only what a player has: no free camera and no calls into the
 // session. Pictures of key moments are written beside the save, with the game's display on them if run in a window
 // (--window); the test does not judge them. With --no-story it stops after save and load, for instrumented builds, which are too slow for
@@ -32,7 +32,8 @@ public:
 
 private:
     enum class Step { Start, TakeOff, Land, LeaveShip, Gather, Return, Repair, Board, TakeOffAgain, Save, Drift, Load,
-                      SaveOnFoot, WalkOff, LoadOnFoot, BoardForStory, Fly, OutAtWreck, UseWreck, BackToShip, Fit,
+                      SaveOnFoot, WalkOff, LoadOnFoot, BoardForStory, Fly, OutAtWreck, UseWreck, BackToShip,
+                      BikeParts, BikeHome, BikeRepair, BikeMount, BikeRide, BikeOff, Fit,
                       Aboard, ToOrbit, Choose, Done };
 
     Status onStart() override {
@@ -173,7 +174,9 @@ private:
                 finish(m_ship->onFoot(), Step::Gather, "get out of the ship (B) onto the ground");
             }
             break;
-        case Step::Gather: gather(); break;
+        case Step::Gather:
+            gather(6, 4, Step::Return);
+            break;
         case Step::Return: {
             const dvec3 beside = ship.position + ship.orientation * dvec3(-7.0, -1.0, -1.0);
             const bool there = glm::distance(m_planet->position(), beside) < 3.0;
@@ -302,8 +305,7 @@ private:
                 break;
             }
             m_at = mark->interactable;
-            if (m_trail.empty() || glm::distance(m_planet->position(), m_trail.back()) > 2.0)
-                m_trail.push_back(m_planet->position()); // the way back out
+            leaveTrail();
             // The way in is on one side. If walking straight at it gets nowhere, go round and try from another.
             const u32 turn = m_inStep / 500, part = m_inStep % 500;
             const TangentFrame there = tangentFrame(glm::normalize(mark->usePoint));
@@ -327,24 +329,46 @@ private:
             break;
         }
         case Step::BackToShip: {
-            const dvec3 hatch = ship.position + ship.orientation * dvec3(-2.0, -1.0, -1.0);
-            const bool there = glm::distance(m_planet->position(), hatch) < 4.0;
-            while (!m_trail.empty() && glm::distance(m_planet->position(), m_trail.back()) < 2.5) m_trail.pop_back();
-            if (glm::distance(m_planet->position(), ship.position) < 15.0) m_trail.clear();
-            // A point of the way back that cannot be reached is skipped, for the one before it.
-            if (m_trail.size() != m_trailLeft) m_trailLeft = m_trail.size(), m_sinceTrail = 0;
-            if (++m_sinceTrail > 200 && !m_trail.empty()) m_trail.pop_back();
-            if (!there && !m_trail.empty()) walkTowards(m_trail.back());
-            else if (!there) walkRound(ship, hatch);
-            if (!there && m_inStep % 300 == 299) {
-                const dvec3 local = glm::inverse(ship.orientation) * (m_planet->position() - ship.position);
-                std::printf("      at %.1f %.1f %.1f from the ship, %zu steps of the way back left\n", local.x, local.y,
-                            local.z, m_trail.size());
-            }
-            finish(there, nextWreck() ? Step::BoardForStory : Step::Fit, "walk back to the ship", 6000);
-            if (there) m_trail.clear();
+            const bool there = goBack(ship);
+            const Step then = nextWreck() ? Step::BoardForStory : Step::Fit;
+            // The Bow gave up a frame, stored aboard: get the bike going before leaving.
+            const bool bike = state().storage.contains("bike_frame") && state().storage.at("bike_frame") > 0;
+            finish(there, bike ? Step::BikeParts : then, "walk back to the ship", 6000);
             break;
         }
+        case Step::BikeParts:
+            leaveTrail();
+            gather(8, 0, Step::BikeHome);
+            break;
+        case Step::BikeHome:
+            finish(goBack(ship), Step::BikeRepair, "walk back to the ship with the ferrite", 6000);
+            break;
+        case Step::BikeRepair:
+            tap(SDL_SCANCODE_T);
+            if (m_inStep > 2) {
+                note(state().upgrades.contains("hover_bike"), "repair the hover bike (T)");
+                next(Step::BikeMount);
+            }
+            break;
+        case Step::BikeMount: {
+            const gameplay::BikeRecord bike = m_ship->bikeRecord();
+            // It stands to the left of the ship, on the hatch side.
+            if (glm::distance(m_planet->position(), bike.position) > 2.5) walkTowards(bike.position);
+            else if (m_inStep % 10 == 0) hold(SDL_SCANCODE_B);
+            if (finish(m_ship->riding(), Step::BikeRide, "walk to the bike and get on (B)", 1500))
+                m_bikeStart = bike.position;
+            break;
+        }
+        case Step::BikeRide:
+            hold(SDL_SCANCODE_W);
+            if (m_inStep == 60) m_picture = "8-riding";
+            finish(glm::distance(m_ship->bikeRecord().position, m_bikeStart) > 60.0, Step::BikeOff,
+                   "ride it away from the ship (W)", 600);
+            break;
+        case Step::BikeOff:
+            if (m_inStep % 20 == 0 && m_ship->riding()) hold(SDL_SCANCODE_B); // once it has slowed
+            finish(!m_ship->riding(), nextWreck() ? Step::BoardForStory : Step::Fit, "stop and get off the bike (B)", 600);
+            break;
         case Step::Fit:
             tap(SDL_SCANCODE_T);
             if (m_inStep > 1) {
@@ -431,6 +455,32 @@ private:
         return nullptr;
     }
 
+    // Remembers where the player has walked: the way back.
+    void leaveTrail() {
+        if (m_trail.empty() || glm::distance(m_planet->position(), m_trail.back()) > 2.0)
+            m_trail.push_back(m_planet->position());
+    }
+
+    // Walks back the way it came and then to the hatch. True once there.
+    bool goBack(const gameplay::ShipRecord& ship) {
+        const dvec3 hatch = ship.position + ship.orientation * dvec3(-2.0, -1.0, -1.0);
+        const bool there = glm::distance(m_planet->position(), hatch) < 4.0;
+        while (!m_trail.empty() && glm::distance(m_planet->position(), m_trail.back()) < 2.5) m_trail.pop_back();
+        if (glm::distance(m_planet->position(), ship.position) < 15.0) m_trail.clear();
+        // A point of the way back that cannot be reached is skipped, for the one before it.
+        if (m_trail.size() != m_trailLeft) m_trailLeft = m_trail.size(), m_sinceTrail = 0;
+        if (++m_sinceTrail > 200 && !m_trail.empty()) m_trail.pop_back();
+        if (!there && !m_trail.empty()) walkTowards(m_trail.back());
+        else if (!there) walkRound(ship, hatch);
+        if (!there && m_inStep % 300 == 299) {
+            const dvec3 local = glm::inverse(ship.orientation) * (m_planet->position() - ship.position);
+            std::printf("      at %.1f %.1f %.1f from the ship, %zu steps of the way back left\n", local.x, local.y,
+                        local.z, m_trail.size());
+        }
+        if (there) m_trail.clear();
+        return there;
+    }
+
     // Walks to the hatch and presses B.
     void board(const gameplay::ShipRecord& ship) {
         const dvec3 hatch = ship.position + ship.orientation * dvec3(-2.0, -1.0, -1.0);
@@ -483,20 +533,22 @@ private:
     }
 
     // Goes to the nearest mineral still needed, scans it and picks it up.
-    void gather() {
-        const bool ferrite = carried("ferrite") < 6, quartz = carried("lumen_quartz") < 4;
+    void gather(i64 wantFerrite, i64 wantQuartz, Step then) {
+        const bool ferrite = carried("ferrite") < wantFerrite, quartz = carried("lumen_quartz") < wantQuartz;
+        const std::string what = "scan and collect " + std::to_string(wantFerrite) + " ferrite and " +
+                                 std::to_string(wantQuartz) + " quartz";
         gameplay::Session& session = m_play->session();
         if (!ferrite && !quartz) {
-            note(true, "scan and collect 6 ferrite and 4 quartz");
+            note(true, what);
             note(state().discoveries.contains("ferrite") && state().discoveries.contains("lumen_quartz"),
                  "both minerals are recorded as discovered");
-            next(Step::Return);
+            next(then);
             return;
         }
         if (m_inStep > 6 * kStepLimit) {
-            note(false, "scan and collect 6 ferrite and 4 quartz: got " + std::to_string(carried("ferrite")) + " and " +
+            note(false, what + ": got " + std::to_string(carried("ferrite")) + " and " +
                             std::to_string(carried("lumen_quartz")));
-            next(Step::Return);
+            next(then);
             return;
         }
         const PlanetDesc& planet = m_planet->surface().desc();
@@ -555,6 +607,7 @@ private:
     u32 m_inStep = 0, m_onGoal = 0, m_failures = 0;
     u64 m_goal = 0;
     u32 m_stuck = 0, m_onGround = 0, m_low = 0;
+    dvec3 m_bikeStart{0.0};
     size_t m_trailLeft = 0;
     u32 m_sinceTrail = 0;
     bool m_clear = false; // walking round the ship: out past the wing

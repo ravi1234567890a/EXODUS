@@ -101,6 +101,9 @@ vec4 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
         // Without air, the stand-in for sky light fades through twilight (the sun 12 degrees below the horizon).
         ambient *= smoothstep(-0.21, 0.1, sunAboveHorizon(frame, position));
     }
+    // Only near a planet with air: without it there is the stand-in above.
+    if (a.bottomRadius > 0.0 && length(position - a.center) < a.topRadius)
+        ambient += kNightSky * nightShare(dot(normalize(position - a.center), frame.sunDirection));
     vec3 diffuseAround = ambient, mirrored = ambient;
     if (frame.planetRadius > 0.0) {
         // The sky is above and the lit ground below. Level ground sees only sky, so it is lit as before; walls, hulls
