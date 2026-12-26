@@ -79,12 +79,17 @@ private:
         if (std::exchange(m_taken, false)) { ++m_at; m_frame = 0; }
         if (m_at >= m_shots.size()) return requestExit();
         Shot& s = m_shots[m_at];
-        options.fixedDelta = m_frame < 80 && (s.name[1] <= '2' && (s.name.starts_with("01") || s.name.starts_with("02"))) ? 0.05 : 1e-4;
-        if (m_frame == 0) { s.setup(); m_start = Clock::now(); m_fullAt = ~0u; }
+        options.fixedDelta = 1e-4;
+        if (m_frame == 0) { s.setup(); m_start = Clock::now(); m_fullAt = ~0u; m_morph = 0; }
         const f64 waited = std::chrono::duration<f64>(Clock::now() - m_start).count();
         if (m_fullAt == ~0u) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            if (m_frame > 20 && waited > s.settle) { if (s.after) s.after(); m_fullAt = 0; }
+            // Once the terrain has streamed in, some seconds of game time, or its level-of-detail morph never
+            // finishes and the ground stays coarse under rocks, wrecks and the ship.
+            if (m_frame > 20 && waited > s.settle) {
+                options.fixedDelta = 0.05;
+                if (++m_morph > kMorphFrames) { if (s.after) s.after(); m_fullAt = 0; }
+            }
         } else {
             options.fixedDelta = s.delta;
             const bool now = s.act ? s.act(m_fullAt) : m_fullAt + 1 >= s.full;
@@ -181,6 +186,8 @@ private:
     std::vector<Shot> m_shots;
     size_t m_at = 0; u32 m_frame = 0, m_fullAt = ~0u; bool m_take = false, m_taken = false;
     u64 m_goal = 0;
+    static constexpr u32 kMorphFrames = 60; // 3 s
+    u32 m_morph = 0;
     dvec3 m_mark{0};
     Clock::time_point m_start;
     f64 m_delta = 0;
