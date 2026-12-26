@@ -224,8 +224,8 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         if (const size_t colon = wanted.find(": "); data.heat > 0 && colon != std::string::npos) wanted.erase(0, colon + 2);
         if (data.heat > 0) c.add("WANTED", 30, kAlert, true);
         const size_t barsAfter = c.lines.size();
-        if (!wanted.empty()) c.add(wanted, 20, data.heat > 0 ? kWhite : kAccent, false, data.heat > 0 ? 20 : 2);
-        c.add(std::format("{} cr", data.credits), 30, kWhite, true, data.heat > 0 && wanted.empty() ? 20 : 8);
+        if (!wanted.empty()) c.add(wanted, 20, data.heat > 0 ? kWhite : kAccent, false, data.heat > 0 ? 20.0f : 2.0f);
+        c.add(std::format("{} cr", data.credits), 30, kWhite, true, data.heat > 0 && wanted.empty() ? 20.0f : 8.0f);
         if (data.debt > 0) c.add(std::format("debt {} cr", data.debt), 20, kDim);
         c.add(std::format("cargo {} / {}", data.cargo, data.capacity), 20,
               data.cargo >= data.capacity && data.capacity > 0 ? kAccent : kDim);
@@ -268,7 +268,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         Column c;
         c.add(data.offer, 24, kWhite, true);
         for (size_t i = 0; i < data.options.size(); ++i)
-            c.add(std::format("[{}]  {}", i + 1, data.options[i]), 23, kAccent, false, i == 0 ? 14 : 6);
+            c.add(std::format("[{}]  {}", i + 1, data.options[i]), 23, kAccent, false, i == 0 ? 14.0f : 6.0f);
         const float height = c.measure(pen, wrap).y;
         const float at = std::max(screen.y * 0.24f, top + 8 * s);
         backed({middle.x - wrap * s / 2 - pad, at}, {middle.x + wrap * s / 2 + pad, at + height + 2 * pad}, kAccent);
@@ -399,7 +399,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (size_t from = 0; from < data.prompt.size();) {
             const size_t end = std::min(data.prompt.find('\n', from), data.prompt.size());
             c.add(data.prompt.substr(from, end - from), 23, kWhite, false,
-                  c.lines.size() == barRow && barRow ? 20 : 4);
+                  c.lines.size() == barRow && barRow ? 20.0f : 4.0f);
             from = end + 1;
         }
         if (!ship.freeCamera) {
