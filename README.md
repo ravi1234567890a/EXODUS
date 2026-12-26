@@ -10,6 +10,18 @@ Every picture on this page was rendered by the game on a software driver with no
 
 ![The player's ship parked on the planet, with the game's on-screen display](docs/images/landed.jpg)
 
+## Latest updates (2026-12-26)
+
+- New display: compass, speed and height scales, and a pause menu on **Esc**.
+- New sounds for landing gear, touchdown, crashes, the hover bike, birds, crickets and desert wind.
+- The ship has new scanned textures: riveted blue plating, grey repair panels and chipped yellow trim.
+- The station is solid.
+- Minerals to collect on the moon and the desert planet, with station contracts for them.
+- Less processor time spent each frame on plants, rocks and footprints (not yet measured on a gaming laptop).
+- A station in orbit to fly to and dock at.
+- A second world to land on: the desert planet.
+- A third world to land on: the ice moon, with a gas giant in its sky.
+
 ## Pictures
 
 | | |
@@ -24,6 +36,7 @@ Every picture on this page was rendered by the game on a software driver with no
 | ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
 | ![Snow](docs/images/snow.jpg)<br>Snow | ![Landed on the ice moon](docs/images/ice-moon.jpg)<br>Landed on the ice moon |
 | ![The title screen](docs/images/title.jpg)<br>The title screen | ![A Warden, a patrol drone, beside a wreck](docs/images/warden.jpg)<br>A Warden beside a wreck |
+| ![The ship with its new textures](docs/images/ship.jpg)<br>The ship's new textures | ![The pause menu](docs/images/menu.jpg)<br>The pause menu |
 
 ## Get and run it on Windows
 
@@ -48,16 +61,17 @@ first planet is done you can dock at Kestrel Relay, a station in orbit above the
 take contracts, buy a different ship and pay off your debt. From above the air press **J** to travel to
 the moon, or **N** first to choose the desert planet or the ice moon.
 
-## Controls
+## Controls and the display
 
-Press **H** in the game to see them.
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the radio log, the full list, settings, save, load and quit. Money, factions and wreck markers appear once the story has brought them up.
 
 | Flying | |
 |---|---|
 | Space / Left Ctrl | Up / down |
 | W / S, X | More / less throttle, stop |
 | A / D, Q / E | Slide left and right, roll |
-| Arrow keys, or left click then mouse | Pitch and turn (Esc frees the mouse) |
+| Arrow keys, or left click then mouse | Pitch and turn |
+| Esc | Pause menu (also frees the mouse) |
 | Right mouse (hold) | Look around |
 | Left Shift, G, Z, C | Boost, landing gear, flight assist, view |
 | B | Get out, when landed |
@@ -85,7 +99,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   you.
 - Each mineral has its own shape and colour (rust heaps, crystal clusters, metal plates, salt blocks), built from
   scanned real surfaces. The one you aim at lights up.
-- A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
+- A solid station in orbit that you fly to and dock at from below, with a market, a contract board and your debt. Hitting
+  it faster than 10 m/s damages the ship.
 - A shipyard at the station that sells two more ships: the Mule with a big hold, and the faster Dart.
 - Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
   snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
@@ -93,7 +108,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   radio call.
 - Wardens are patrol drones that sound an alert, salvage crates are real crates, and each wreck has a flashing distress
   mast until you have searched it.
-- Sound.
+- A ship, wrecks, hover bike and station surfaced with scanned CC0 textures; none is generated.
+- Sound (see below).
 
 ## What does not work yet, or has not been checked
 
@@ -150,13 +166,7 @@ The second line downloads about 1.5 GB of textures and models, which are not sto
 them the planet is drawn in plain colours. Linux builds are used for development and tests; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the radio log, the full list, settings, save, load and quit. Money, factions and wreck markers appear once the story has brought them up.
-
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
-
-## The ship
-
-The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted plating, weathered grey replacement panels and chipped yellow trim ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Nothing on it is a generated texture.
 
 ## Missions and jobs
 

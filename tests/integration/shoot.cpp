@@ -4,6 +4,7 @@
 //   xvfb-run -a -s "-screen 0 1920x1080x24" exodus_shoot OUTDIR [shot-name,shot-name]
 #include "app/application.h"
 #include "flight/station.h"
+#include "menu.h"
 #include "play_view.h"
 #include "sky_view.h"
 #include "story_sites.h"
@@ -21,7 +22,7 @@ using namespace exo;
 using Clock = std::chrono::steady_clock;
 
 struct Shot {
-    std::string name; bool hud = false;
+    std::string name; bool hud = false, menu = false; // menu: the pause menu over it
     std::function<void()> setup;           // first frame
     std::function<void()> after;           // once terrain has settled
     std::function<bool(u32)> act;          // every full frame i; true = take it now
@@ -71,7 +72,14 @@ private:
     }
     void onStop() override { m_play.reset(); m_ship.reset(); m_sky.reset(); m_planet.reset(); }
     void onFixedUpdate(f64 step) override { if (m_ship) m_ship->fixedUpdate(step); }
-    void onHud() override { if (m_play && m_at < m_shots.size() && m_shots[m_at].hud) m_play->drawHud(*m_ship, m_delta); }
+    void onHud() override {
+        if (!m_play || m_at >= m_shots.size() || !m_shots[m_at].hud) return;
+        m_play->drawHud(*m_ship, m_delta);
+        if (!m_shots[m_at].menu) return;
+        game::PauseMenu menu;
+        menu.back(); // opens it
+        m_hud.drawMenu(menu, {});
+    }
 
     void onUpdate(f64 delta, f64 alpha) override {
         if (!m_play) return;
