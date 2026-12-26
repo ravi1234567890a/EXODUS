@@ -3,6 +3,7 @@
 // only with one) and the built textures and models in assets/:
 //   xvfb-run -a -s "-screen 0 1920x1080x24" exodus_shoot OUTDIR [shot-name,shot-name]
 #include "app/application.h"
+#include "flight/station.h"
 #include "play_view.h"
 #include "sky_view.h"
 #include "story_sites.h"
