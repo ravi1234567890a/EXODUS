@@ -1,6 +1,7 @@
 #include "universe/system.h"
 #include "universe/travel.h"
 
+#include <vector>
 #include <doctest.h>
 
 #include <cmath>
@@ -198,14 +199,33 @@ TEST_CASE("universe: a surface frame turns there and back") {
         CHECK(glm::length(sys.fromSurface(i, sys.toSurface(i, v, 5.0e4), 5.0e4) - v) < 1e-12);
 }
 
+TEST_CASE("universe: there is nearly always an ice moon with thin air, circling the first gas giant") {
+    int found = 0;
+    for (u64 seed = 0; seed < 40; ++seed) {
+        CAPTURE(seed);
+        const StarSystem sys = generateSystem({seed}, homeDesc());
+        if (!sys.iceMoon) continue;
+        ++found;
+        const Body& moon = sys.bodies[*sys.iceMoon];
+        CHECK(moon.kind == BodyKind::Moon);
+        CHECK(moon.landable);
+        CHECK(moon.desc.atmosphereHeight > 0.0);
+        CHECK(sys.bodies[sys.planetOf(*sys.iceMoon)].kind == BodyKind::GasGiant);
+    }
+    CHECK(found >= 36);
+    CHECK(generateSystem({7}, homeDesc()).iceMoon.has_value()); // the game's own system
+}
+
 TEST_CASE("universe: the drive goes to the moon, another planet and back without flying through anything") {
     for (u64 seed = 0; seed < 12; ++seed) {
         const StarSystem sys = generateSystem({seed}, homeDesc());
         const u32 moon = sys.home + 1;
         u32 next = moon;
         while (sys.bodies[next].parent >= 0) ++next;
-        for (const auto& [from, to] :
-             {std::pair{sys.home, moon}, std::pair{sys.home, next}, std::pair{moon, sys.home}}) {
+        std::vector<std::pair<u32, u32>> routes = {{sys.home, moon}, {sys.home, next}, {moon, sys.home}};
+        if (const auto ice = sys.iceMoon)
+            routes.insert(routes.end(), {{sys.home, *ice}, {*ice, sys.home}, {next, *ice}, {*ice, next}});
+        for (const auto& [from, to] : routes) {
             // Every side of the body, including the one facing away from the target.
             for (const dvec3 side :
                  {dvec3(1, 0, 0), dvec3(-1, 0, 0), dvec3(0, 0, 1), dvec3(0, 0, -1), dvec3(0, 1, 0)}) {
@@ -223,6 +243,11 @@ TEST_CASE("universe: the drive goes to the moon, another planet and back without
                     clock += 36.0 / 60.0; // the game's clock: a day in 40 minutes
                     const u32 near = drive.state().reference;
                     lowest = std::min(lowest, glm::length(drive.state().offset) - sys.bodies[near].desc.radius);
+                    // Nor through the planet that either end circles.
+                    const dvec3 ship = sys.state(near, clock).position + drive.state().offset;
+                    for (const u32 body : {sys.planetOf(from), sys.planetOf(to)})
+                        lowest = std::min(lowest, glm::distance(ship, sys.state(body, clock).position) -
+                                                      sys.bodies[body].desc.radius);
                 }
                 REQUIRE(drive.state().arrived);
                 CHECK(played < 90.0);

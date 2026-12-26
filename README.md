@@ -2,7 +2,7 @@
 
 A space exploration game for Windows on its own C++ engine, with no Unity, Unreal or Godot. You start parked on a
 generated planet, fly, walk, scan and collect, pick your way through a wrecked freighter, deal with three factions,
-climb to orbit and go on to the moon and a desert planet.
+climb to orbit and go on to the moon, a desert planet and an ice moon.
 
 **Status: early, playable build.** It has never run on a real graphics card, so **no frame rate has been measured**.
 Every picture on this page was rendered by the game on a software driver with no GPU
@@ -22,7 +22,7 @@ Every picture on this page was rendered by the game on a software driver with no
 | ![Above the clouds with a low sun](docs/images/sunset.jpg)<br>Low sun above the clouds | ![Landed on the moon](docs/images/moon.jpg)<br>Landed on the moon |
 | ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![The planet from space](docs/images/planet.jpg)<br>The planet from space |
 | ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
-| ![Snow](docs/images/snow.jpg)<br>Snow |  |
+| ![Snow](docs/images/snow.jpg)<br>Snow | ![Landed on the ice moon](docs/images/ice-moon.jpg)<br>Landed on the ice moon |
 
 ## Get and run it on Windows
 
@@ -44,7 +44,7 @@ The display says what comes next and marks where to go. Take off and land, get o
 your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
 first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
 take contracts and pay off your debt. From above the air press **J** to travel to
-the moon, or **N** first to choose the desert planet.
+the moon, or **N** first to choose the desert planet or the ice moon.
 
 ## Controls
 
@@ -84,7 +84,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Each mineral has its own shape and colour (rust heaps, crystal clusters, metal plates, salt blocks), built from
   scanned real surfaces. The one you aim at lights up.
 - A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
-- Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
+- Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
+  snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
 - Saving and loading.
 - Sound.
 
@@ -96,8 +97,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   camera.
 - The sound has not been listened to and gamepads have not been tested.
 - The ship passes through the station: it is not solid yet.
-- The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
-  there in the running game yet.
+- The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
+  there in the running game yet, or on the ice moon.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
@@ -153,7 +154,7 @@ The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted pla
 - **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
 - **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
 - **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
-- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone. The station buys all four, and always lists one contract for one of them.
+- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone, the ice moon methane clathrate and cryolite. The station buys all six, and always lists one contract for one of them.
 
 Missions, items and prices are plain text in `game/data/*.ini`.
 

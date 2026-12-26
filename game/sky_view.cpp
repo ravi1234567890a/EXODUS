@@ -91,20 +91,22 @@ Result<std::unique_ptr<SkyView>> SkyView::create(render::Renderer& renderer, con
     sky->m_body = system.home;
     auto ball = renderer.meshes().add(render::makeSphere(1.0f, 12, 24));
     if (!ball) return Error{ball.error()};
+    const u32 giant = system.iceMoon ? system.planetOf(*system.iceMoon) : system.home;
     for (u32 i = 0; i < system.bodies.size(); ++i) {
         const universe::Body& b = system.bodies[i];
         MaterialDef material;
         material.roughness = 1.0f;
-        if (b.parent == static_cast<i32>(system.home)) {
+        const u32 planet = system.planetOf(i);
+        if (b.parent >= 0 && (planet == system.home || planet == giant)) {
             auto mesh = renderer.meshes().add(crateredSphere(b.desc.seed));
             if (!mesh) return Error{mesh.error()};
             material.baseColor = vec3(0.30f, 0.29f, 0.27f);
             sky->m_near.push_back({i, *mesh, renderer.addMaterial(material)});
-        } else if (i == system.home) { // seen from its moons
+        } else if (i == system.home || i == giant) { // seen from its moons
             // Round enough to be looked at from close by, on the way past.
             auto globe = renderer.meshes().add(render::makeSphere(1.0f, 128, 256));
             if (!globe) return Error{globe.error()};
-            material.baseColor = vec3(0.06f, 0.12f, 0.25f);
+            material.baseColor = i == system.home ? vec3(0.06f, 0.12f, 0.25f) : vec3(0.45f, 0.33f, 0.20f);
             sky->m_near.push_back({i, *globe, renderer.addMaterial(material)});
             material.baseColor = vec3(0.0f); // a point of light from further off
             sky->m_planets.push_back({i, *ball, renderer.addMaterial(material)});
@@ -140,9 +142,12 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     scene.sunAngularRadius = static_cast<f32>(star.radius / distance);
 
     // What is near is where it is, at its true size, lit like anything else.
-    const bool atHome = m_body == m_system.home || m_system.bodies[m_body].parent == static_cast<i32>(m_system.home);
+    const u32 here = m_system.planetOf(m_body);
+    bool nearby = false; // the planet here is drawn as a ball, with its moons
     for (const Shown& moon : m_near) {
-        if (!atHome || (moon.body == m_body && m_underfoot)) continue;
+        if (m_system.planetOf(moon.body) != here) continue;
+        nearby = true;
+        if (moon.body == m_body && m_underfoot) continue;
         render::MeshInstance i;
         i.mesh = moon.mesh;
         i.material = moon.material;
@@ -156,7 +161,7 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     const f64 pixel = 2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}) / viewportHeight; // radians
     const dvec3 fromStar = m_system.state(m_body, m_time).position;
     for (const Shown& planet : m_planets) {
-        if (planet.body == m_body || (atHome && planet.body == m_system.home)) continue;
+        if (planet.body == m_body || (nearby && planet.body == here)) continue;
         const dvec3 there = m_system.state(planet.body, m_time).position;
         const dvec3 offset = m_system.seenFrom(m_body, planet.body, m_time);
         const f64 away = glm::length(offset);
