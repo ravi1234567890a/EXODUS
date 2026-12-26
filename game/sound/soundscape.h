@@ -21,6 +21,17 @@ struct Heard {
     f64 speed = 0.0;       // flying, m/s
     f64 air = 1.0;         // density around the player, 0 (space) to 1 (ground)
     bool engineOn = false; // someone is at the ship's controls
+    bool riding = false;   // on the hover bike
+    // The ship, for the noises it makes as it is flown. Only while at its controls.
+    bool piloting = false;
+    bool landed = false, gearDown = false;
+    f64 hull = 1.0;        // 0..1
+    f64 climb = 0.0;       // m/s, up positive
+    dvec3 ship{0.0};
+    // Where the player is, for the sounds of the place.
+    f64 life = 0.0;        // 0..1: birds and insects nearby; 0 without any, or high above the ground
+    f64 barren = 0.0;      // 0..1: near the ground of a dry world with air
+    f64 sun = 1.0;         // sine of the sun's height: 1 overhead, negative at night
     bool scanning = false;
 };
 
@@ -42,13 +53,19 @@ public:
     [[nodiscard]] u32 footsteps() const { return m_footsteps; }
 
 private:
-    enum Name { Wind, EngineHum, EngineWhine, Step1, Step2, Step3, Scan, Collect, Count };
+    enum Name {
+        Wind, EngineHum, EngineWhine, Step1, Step2, Step3, Scan, Collect,
+        Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, Count
+    };
     static const char* fileName(int name);
     void play(Name name, f32 gain = 1.0f, f32 pitch = 1.0f);
     void loop(Name name, f64 gain, f64 pitch = 1.0);
 
     audio::Mixer m_mixer;
     std::array<std::optional<audio::SoundId>, Count> m_sounds{};
+    void shipNoises(const Heard& heard);
+
+    Heard m_last; // the frame before, to hear what changed
     dvec3 m_feet{0.0};
     bool m_hadFeet = false;
     f64 m_walked = 0.0, m_untilBeep = 0.0;

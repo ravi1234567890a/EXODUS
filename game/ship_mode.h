@@ -52,7 +52,7 @@ public:
     void debugUi() const;
     [[nodiscard]] ShipReadout readout() const;
     // What can be heard of the player and the ship. Leaves `scanning` to the caller.
-    [[nodiscard]] Heard heard() const;
+    [[nodiscard]] Heard heard(const dvec3& sun) const; // `sun`: its direction, surface frame
 
     // The travel drive runs from above the air, or above the mountains where there is none, with the engine core.
     [[nodiscard]] bool canTravel() const;

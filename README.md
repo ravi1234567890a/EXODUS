@@ -151,6 +151,10 @@ To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsyn
 
 Missions, items and prices are plain text in `game/data/*.ini`.
 
+## Sound
+
+The ship, hover bike, footsteps, scanner and wind are heard, as are the landing gear, touchdown and hard impacts. The home planet has birds by day and crickets by night, the desert planet its own wind, and space is silent. All are real recordings, credited in [ASSET_LICENSES.md](ASSET_LICENSES.md); `python tools/assets/game_assets.py` fetches them. Set `audio.volume` (0 to 1) to change the loudness.
+
 ## Documents
 
 | | |

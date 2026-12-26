@@ -113,8 +113,13 @@ private:
     void updateSound(f64 delta) {
         game::BodyWorld* world = m_voyage->world();
         game::Heard heard;
-        if (world) heard = world->ship().heard();
-        if (m_voyage->travelling()) heard.engineOn = heard.boost = true, heard.throttle = 1.0;
+        if (world) heard = world->ship().heard(m_voyage->sunDirection());
+        if (m_voyage->travelling()) { // in space, under drive
+            heard = {};
+            heard.air = 0.0;
+            heard.engineOn = heard.boost = true;
+            heard.throttle = 1.0;
+        }
         if (world) heard.scanning = world->play().session().scanProgress() > 0.0;
         m_sound.update(heard, delta);
         if (!world) return;

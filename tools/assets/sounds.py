@@ -4,12 +4,16 @@
     python tools/assets/sounds.py               # download, check against sounds.lock.json and convert
     python tools/assets/sounds.py --licenses    # refresh the ASSET_LICENSES.md table
 
-Every recording is CC0, from freesound.org. The downloads are the site's public high-quality previews (compressed
-Ogg), since the original files need an account. They are only cut, mixed to mono, resampled and levelled.
+Every recording is CC0 and was made or uploaded on freesound.org. The downloads are either the site's public
+high-quality previews (compressed Ogg, since the original files need an account) or the clips of the FSD50K dataset
+(WAV, from a copy on Hugging Face, whose metadata names each clip's licence and uploader). They are only cut, mixed to
+mono, resampled and levelled.
 """
 import argparse
 import json
 import sys
+from pathlib import Path
+from urllib.parse import urlsplit
 
 import fetch_textures as ft
 
@@ -75,7 +79,8 @@ def process(data, rate, asset):
 def build(asset, external, lock, out):
     import soundfile
 
-    source = external / "source" / "sounds" / f"{asset['id']}.ogg"
+    suffix = Path(urlsplit(asset["url"]).path).suffix
+    source = external / "source" / "sounds" / f"{asset['id']}{suffix}"
     locked = lock.get(asset["id"])
     if not source.is_file() or (locked and ft.hash_file(source) != locked):
         with ft.open_url(asset["url"]) as response:
