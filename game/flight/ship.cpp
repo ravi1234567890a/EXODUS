@@ -198,7 +198,7 @@ f64 Ship::tilt() const {
 
 void Ship::damage(f64 amount) {
     if (amount <= 0.0 || m_hull <= 0.0) return;
-    m_hull = std::max(0.0, m_hull - amount);
+    m_hull = std::max(0.0, m_hull - amount / tune.armour);
     if (m_hull <= 0.0) emit(ShipEventType::Destroyed);
 }
 
@@ -226,7 +226,7 @@ void Ship::measure() {
     m_telemetry.speed = glm::length(s.velocity);
     m_telemetry.verticalSpeed = glm::dot(s.velocity, up);
     m_telemetry.airDensity = physics::airDensity(planet, m_telemetry.altitude);
-    m_telemetry.speedLimit = assistedSpeedLimit(std::max(0.0, m_telemetry.groundClearance));
+    m_telemetry.speedLimit = assistedSpeedLimit(std::max(0.0, m_telemetry.groundClearance)) * tune.speed;
     if (!upgrades.engineCore) m_telemetry.speedLimit = std::min(m_telemetry.speedLimit, kHopSpeed);
     m_telemetry.onWater = planet.hasOcean && ground <= planet.radius + planet.seaLevel &&
                           m_telemetry.groundClearance < 1.0;

@@ -67,6 +67,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
     m_rules.advance(seconds);
     m_state.player = {view.onFoot, view.position, view.yaw, view.pitch};
     m_docked = view.flying && view.docked;
+    if (!m_docked) m_rules.closeShipyard();
     refreshNearby(view.position);
 
     const f64 radius = glm::length(view.position);

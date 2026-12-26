@@ -14,6 +14,7 @@
 #include "sound/soundscape.h"
 #include "platform/window.h"
 
+#include <map>
 #include <memory>
 
 namespace exo::game {
@@ -45,6 +46,12 @@ public:
 
     // The hover bike's model. Without it the bike works but is not drawn. Between Device::beginFrame and endFrame.
     [[nodiscard]] Status loadBike(const std::string& assetDirectory);
+    // The models of the other ships that can be bought. A missing one is drawn as the first ship. Between
+    // Device::beginFrame and endFrame.
+    [[nodiscard]] Status loadShips(const std::string& assetDirectory, const std::vector<std::string>& models);
+    // Which ship is being flown: its model and how it differs.
+    void setShipType(const std::string& model, const flight::ShipTune& tune);
+    void repair() { m_ship.repair(); }
     void fixedUpdate(f64 step);
     // `window` may be null. Handles getting in and out, and the free camera, which freezes ship and walker.
     void update(const Input& input, Window* window, f64 delta, f64 alpha);
@@ -132,8 +139,13 @@ private:
         f32 error = 0.0f; // metres from the finest level
         std::vector<Part> parts;
     };
-    [[nodiscard]] Status loadShipModel(const std::string& assetDirectory);
-    std::vector<Level> m_hull, m_gear; // finest first; gear is drawn only when it is down
+    struct Look {
+        std::vector<Level> hull, gear; // finest first; gear is drawn only when it is down
+    };
+    [[nodiscard]] Result<Look> loadLook(const std::string& assetDirectory, const std::string& name);
+    Look m_first;                        // assets/models/ship.emodel
+    std::map<std::string, Look> m_looks; // the others, by model name
+    std::string m_flown = "ship";
     bool m_standIn = false;            // the plain shape, whose mesh with gear includes the hull
     // Solid boxes of the model, from assets/collision/ship.ini. Empty without the model or the file.
     physics::Collider m_hullSolid, m_gearSolid;

@@ -174,6 +174,8 @@ std::string writeSave(const GameState& s) {
     c.set("station.size", std::format("{}", s.contractSize));
     c.set("station.progress", std::format("{}", s.contractProgress));
     for (const auto& [id, n] : s.sold) c.set("sold." + escape(id), std::format("{}", n));
+    c.set("ships.flown", escape(s.hullType));
+    c.set("ships.owned", join(s.ownedShips));
     c.set("heat.level", std::format("{}", s.heat.level));
     c.set("heat.timer", std::format("{}", s.heat.timer));
     for (const auto& [id, n] : s.cargo) c.set("cargo." + escape(id), std::format("{}", n));
@@ -248,6 +250,8 @@ Result<GameState> readSave(std::string_view text) {
     s.contract = unescape(r.text("station.contract"));
     s.contractSize = r.integer("station.size", 1, 100, 1);
     s.contractProgress = r.integer("station.progress", 0, kMany);
+    s.hullType = unescape(r.text("ships.flown"));
+    s.ownedShips = r.names("ships.owned");
     s.heat.level = r.integer("heat.level", 0, 5);
     s.heat.timer = std::max(0.0, r.number("heat.timer", 0.0));
     const auto pile = [&](const char* section, std::map<std::string, i64>& out) {
