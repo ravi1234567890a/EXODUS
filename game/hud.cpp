@@ -194,9 +194,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     // What the factions offer, on the right: at the ship, or while wanted.
     if (!data.services.empty()) {
         const float x = screen.x - margin;
-        float at = screen.y * 0.46f;
+        float at = screen.y * 0.36f; // room for a full list above the controls
         at += pen.write({x, at}, "RADIO", 18, kAccent, true, 1) + 4 * s;
-        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 6); ++i) {
+        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 9); ++i) {
             const auto& [text, refusal] = data.services[i];
             at += pen.write({x, at}, std::format("[{}]  {}", i + 1, text), 20, refusal.empty() ? kWhite : kDim, false, 1);
             if (!refusal.empty()) at += pen.write({x, at}, refusal, 17, kDim, false, 1);

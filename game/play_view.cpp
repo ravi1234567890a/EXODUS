@@ -26,6 +26,9 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                                                     {"ui.choice4", "key:4"},
                                                                     {"ui.choice5", "key:5"},
                                                                     {"ui.choice6", "key:6"},
+                                                                    {"ui.choice7", "key:7"},
+                                                                    {"ui.choice8", "key:8"},
+                                                                    {"ui.choice9", "key:9"},
                                                                     {"ui.help", "key:H"}})
         defaults.set(std::string("bindings.") + action, keys);
     input.loadBindings(defaults);
@@ -115,7 +118,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         break;
     }
     if (!offered && !ship.freeCamera())
-        for (size_t i = 0; i < 6; ++i)
+        for (size_t i = 0; i < 9; ++i) // as many as there are number keys
             if (input.pressed("ui.choice" + std::to_string(i + 1))) m_session->buy(i);
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
