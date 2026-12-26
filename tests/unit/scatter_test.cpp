@@ -72,7 +72,7 @@ public:
 
 TEST_CASE("scatter: the rule file loads, and mistakes in one are reported") {
     const Rules rules = shipped();
-    CHECK(rules.kinds.size() == 8);
+    CHECK(rules.kinds.size() == 10);
     for (const char* bad : {"[kind.x]\nrange = near\ndensity = 1", "[range.near]\nlevel=15\nenter=10\nexit=5\n"}) {
         const auto parsed = Rules::parse(*Config::parse(bad));
         CHECK_FALSE(parsed.ok());

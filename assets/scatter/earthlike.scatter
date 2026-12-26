@@ -22,7 +22,7 @@ priority = 1
 [kind.grass_tuft]
 range = near
 gameplay = false
-density = 40000    # per square kilometre where fully suitable
+density = 1000000  # per square kilometre where fully suitable
 biomes = grassland:1, temperate forest:0.4, rainforest:0.5, boreal forest:0.2, tundra:0.15
 max_slope = 0.7
 min_height = 1
@@ -47,12 +47,36 @@ clump = 0.9
 [kind.pebble]
 range = near
 gameplay = false
-density = 8000
+density = 30000
 biomes = rock:1, desert:0.4, beach:0.3, tundra:0.5, volcanic:0.8, salt flat:0.1
 min_height = 0     # not on the seabed
 scale = 0.3 1.2
 align = 1
 sink = 0.2
+
+[kind.stone]
+range = near        # loose rocks underfoot; too small to matter, so not saved with the game
+gameplay = false
+density = 12000
+biomes = rock:1, desert:0.8, grassland:0.5, tundra:0.7, volcanic:1, beach:0.2
+min_height = 0      # not on the seabed
+scale = 0.12 0.55
+align = 1
+sink = 0.25
+clump_size = 30
+clump = 0.6
+
+[kind.scrub]
+range = near        # low bushes between the grass
+gameplay = false
+density = 22000
+biomes = grassland:1, desert:0.5, temperate forest:0.6, tundra:0.4
+max_slope = 0.6
+min_height = 1
+scale = 0.6 1.4
+align = 0.3
+clump_size = 45
+clump = 0.85
 
 [kind.shrub]
 range = middle

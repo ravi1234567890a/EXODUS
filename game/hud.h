@@ -54,6 +54,7 @@ private:
     u64 m_seen = 0;
     f64 m_modeAge = 0; // seconds since getting in or out, for the controls list
     bool m_wasOnFoot = false;
+    bool m_wasRiding = false;
     bool m_helpPinned = false;
 };
 

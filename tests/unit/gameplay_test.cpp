@@ -236,6 +236,7 @@ TEST_CASE("gameplay: a save brings everything back") {
     state.ship.throttle = 0.5;
     state.ship.gearDown = true;
     state.ship.assist = false;
+    state.bike = {true, {5.0, -2e6, 0.25}, {0.0, 0.0, 1.0}};
     state.ship.placed = true;
     state.ship.hull = 0.25;
     state.player = {true, {4, 5, 6}, 0.1, -0.2};
@@ -246,6 +247,9 @@ TEST_CASE("gameplay: a save brings everything back") {
     auto back = readSave(text);
     REQUIRE_MESSAGE(back.ok(), (back.ok() ? "" : back.error()));
     CHECK(writeSave(*back) == text);
+    CHECK(back->bike.placed);
+    CHECK(back->bike.position == state.bike.position);
+    CHECK(back->bike.facing == state.bike.facing);
     CHECK(back->planetSeed == std::numeric_limits<u64>::max());
     CHECK(back->discoveries.at("ferrite").customName == "50% # [odd] = name, ok");
     CHECK(back->ship.position == state.ship.position);

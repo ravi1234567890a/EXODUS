@@ -1,3 +1,4 @@
+#include "flight/bike.h"
 #include "flight/camera.h"
 #include "flight/controls.h"
 #include "flight/ship.h"
@@ -453,4 +454,72 @@ TEST_CASE("walk: walls of a hull stop the walker, its doorway lets them in and i
     const dvec3 inside = go(dvec3(r, 0, 0), 6.0);
     CHECK(inside.z == doctest::Approx(-11.9 + Walker::kRadius).epsilon(0.02));
     CHECK(height(walker, ball) == doctest::Approx(0.3).epsilon(0.05));
+}
+
+namespace {
+void ride(Bike& bike, const BikeInput& input, f64 seconds, std::span<const Obstacle> obstacles = {}) {
+    for (int i = 0; i < static_cast<int>(seconds / kStep); ++i) bike.step(input, obstacles, kStep);
+}
+f64 height(const Bike& bike, const PlanetSurface& surface) {
+    return glm::length(bike.position()) - surface.desc().radius - surface.elevation(glm::normalize(bike.position()), 1.0);
+}
+} // namespace
+
+TEST_CASE("bike: floats at its ride height, speeds up, brakes, turns and hops") {
+    Ball ball;
+    Bike bike(ball);
+    bike.place(dvec3(ball.desc().radius, 0, 0), dvec3(0, 1, 0));
+    ride(bike, {}, 3.0);
+    CHECK(height(bike, ball) == doctest::Approx(Bike::kRideHeight).epsilon(0.02));
+    CHECK(bike.speed() == doctest::Approx(0.0));
+    ride(bike, {.throttle = 1}, 5.0);
+    CHECK(bike.speed() == doctest::Approx(Bike::kSpeed).epsilon(0.01));
+    CHECK(height(bike, ball) == doctest::Approx(Bike::kRideHeight).epsilon(0.1));
+    ride(bike, {.throttle = -1}, 1.3);
+    CHECK(std::abs(bike.speed()) < 6.0);
+    ride(bike, {}, 3.0);
+    CHECK(bike.speed() < 0.1);
+    const dvec3 before = bike.facing();
+    ride(bike, {.steer = 1}, 0.8);
+    CHECK(glm::dot(bike.facing(), glm::cross(before, glm::normalize(bike.position()))) > 0.4); // turned right
+    ride(bike, {}, 2.0);
+    bike.step({.hop = true}, {}, kStep);
+    f64 highest = 0.0;
+    for (int i = 0; i < 180; ++i) {
+        bike.step({}, {}, kStep);
+        highest = std::max(highest, height(bike, ball));
+    }
+    CHECK(highest > 2.0);
+    CHECK(height(bike, ball) == doctest::Approx(Bike::kRideHeight).epsilon(0.1));
+}
+
+TEST_CASE("bike: climbs a hill, and stops at a cliff, a rock and deep water") {
+    for (const f64 slope : {0.4, 2.0}) {
+        CAPTURE(slope);
+        Ball ball(slope);
+        Bike bike(ball);
+        bike.place(dvec3(ball.desc().radius, 0, 0), dvec3(0, 0, 1));
+        ride(bike, {.throttle = 1}, 3.0);
+        const f64 climbed = glm::length(bike.position()) - ball.desc().radius - Bike::kRideHeight;
+        if (slope < Bike::kSteepest) {
+            CHECK(climbed > 10.0);
+            CHECK(height(bike, ball) > 0.4);
+        } else {
+            CHECK(climbed < 3.0);
+        }
+    }
+    Ball ball;
+    Bike bike(ball);
+    const f64 r = ball.desc().radius;
+    bike.place(dvec3(r, 0, 0), dvec3(0, 1, 0));
+    const Obstacle rock{glm::normalize(dvec3(r, 20.0, 0)) * r, 1.0, 2.0};
+    ride(bike, {.throttle = 1}, 4.0, std::span(&rock, 1));
+    CHECK(glm::distance(bike.position(), rock.base) < 3.0);
+    CHECK(bike.speed() < 3.0);
+
+    Ball sea(0.0, true); // 100 m of water
+    Bike boat(sea);
+    boat.place(dvec3(sea.desc().radius, 0, 0), dvec3(0, 1, 0));
+    ride(boat, {.throttle = 1}, 2.0);
+    CHECK(boat.speed() < 0.1);
 }
