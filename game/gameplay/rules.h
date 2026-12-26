@@ -99,6 +99,12 @@ public:
     [[nodiscard]] std::string jobText() const; // what is left to do; empty without a job
     bool pullCrate();                          // at the salvage job's wreck
     void reportAtShip();                       // pays a finished job
+    // The relay station (station.cpp). It answers from orbit, once the story allows and nobody is after the player.
+    [[nodiscard]] bool stationOpen() const;
+    [[nodiscard]] std::vector<Offer> stationOffers(); // ids "station:..."; moves the market on if it is time
+    bool stationBuy(const std::string& id);
+    [[nodiscard]] std::string contractText() const;         // what is left to do; empty without a contract
+    [[nodiscard]] i64 price(const std::string& item) const; // what the station pays for one unit now
     // The first faction that is hunting the player, or empty.
     [[nodiscard]] std::string hunter() const;
     void ambushed(); // one of their hunters got to the player
@@ -120,6 +126,12 @@ private:
     [[nodiscard]] std::string refusal(const Service& s) const;
     void loseCrate();
     void updateObjectives();
+    void updateMarket();
+    void debtCleared();
+    [[nodiscard]] const Contract* contract() const;
+    [[nodiscard]] std::vector<std::string> board() const;
+    [[nodiscard]] i64 contractSize(const std::string& id) const; // as offered this period
+    [[nodiscard]] std::vector<Effect> contractPay(const Contract& c, i64 size) const;
     [[nodiscard]] bool stateTaskMet(const Task& t) const;
     void setHeat(i64 level);
     void loseCargo();

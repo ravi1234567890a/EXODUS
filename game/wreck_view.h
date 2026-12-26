@@ -4,6 +4,7 @@
 #include "gameplay/session.h"
 #include "planet/sites.h"
 #include "render/renderer.h"
+#include "render_assets.h"
 
 #include <memory>
 #include <span>
@@ -43,8 +44,9 @@ private:
         std::vector<Level> levels; // finest first
         physics::Collider collider; // empty if there is no collision file
     };
-    WreckView() = default;
+    explicit WreckView(render::Renderer& renderer) : m_assets(renderer) {}
 
+    RenderAssets m_assets;
     std::vector<Wreck> m_wrecks;
     std::vector<gameplay::Landmark> m_landmarks;
     std::vector<dvec3> m_posts;

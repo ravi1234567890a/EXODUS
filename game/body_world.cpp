@@ -1,0 +1,28 @@
+#include "body_world.h"
+
+namespace exo::game {
+
+Result<std::unique_ptr<BodyWorld>> BodyWorld::create(const BodyWorldContext& context, const PlanetViewSettings& view,
+                                                     gameplay::Content content) {
+    std::unique_ptr<BodyWorld> world(new BodyWorld);
+    auto planet =
+        PlanetView::create(context.renderer, context.jobs, context.planetFrames.surface, context.assetDirectory, view);
+    if (!planet) return Error{planet.error()};
+    world->m_planet = std::move(*planet);
+
+    auto ship = ShipMode::create(context.renderer, context.frames, context.planetFrames, *world->m_planet,
+                                 context.input, context.settings, context.assetDirectory);
+    if (!ship) return Error{ship.error()};
+    world->m_ship = std::move(*ship);
+    if (const Status bike = world->m_ship->loadBike(context.assetDirectory); !bike) return Error{bike.error()};
+
+    auto play = PlayView::create(context.input, context.settings, *world->m_planet, context.renderer, context.hud,
+                                 std::move(content), context.assetDirectory, context.savePath);
+    if (!play) return Error{play.error()};
+    world->m_play = std::move(*play);
+    world->m_play->session().useShip();
+    world->m_ship->setHulls(world->m_play->hulls());
+    return world;
+}
+
+} // namespace exo::game

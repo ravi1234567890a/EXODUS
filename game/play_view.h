@@ -6,6 +6,7 @@
 #include "hud.h"
 #include "planet_view.h"
 #include "platform/input.h"
+#include "render_assets.h"
 #include "ship_mode.h"
 #include "wreck_view.h"
 
@@ -18,7 +19,7 @@ public:
     // Reads the mission files and binds the foot.* actions; the player's own bindings in `settings` win.
     // `content` is what the planet's sites were placed from. Between Device::beginFrame and endFrame.
     static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
-                                                    render::Renderer& renderer, gameplay::Content content,
+                                                    render::Renderer& renderer, Hud& hud, gameplay::Content content,
                                                     const std::string& assetDirectory, const std::string& savePath);
 
     // After the ship's update. Passes its events and state on; the foot.* buttons act only out of the pilot's seat,
@@ -26,23 +27,29 @@ public:
     void update(const Input& input, f64 delta, ShipMode& ship);
     // The wrecks, and the markers. After the planet has set the camera.
     void render(render::RenderScene& scene, u32 viewportHeight);
+    // The sky is the game's, not this view's: it says what time a save should hold, and takes the time a load found.
+    void setSkyTime(f64 seconds) { m_session->reportSkyTime(seconds); }
+    [[nodiscard]] std::optional<f64> takeLoadedSkyTime() { return std::exchange(m_loadedSkyTime, std::nullopt); }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
 private:
-    PlayView(PlanetView& planet, gameplay::Content content) : m_planet(planet), m_content(std::move(content)) {}
+    PlayView(PlanetView& planet, render::Renderer& renderer, Hud& hud, gameplay::Content content)
+        : m_assets(renderer), m_planet(planet), m_content(std::move(content)), m_hud(hud) {}
 
+    RenderAssets m_assets;
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
-    Hud m_hud;
+    Hud& m_hud;
     render::Camera m_camera; // as the last frame was drawn, for placing markers on screen
     bool m_save = false, m_load = false; // asked for by a panel button
+    std::optional<f64> m_loadedSkyTime;
 };
 
 } // namespace exo::game

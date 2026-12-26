@@ -52,6 +52,8 @@ public:
     Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
 
     void newGame();
+    // For a body with no minerals to find: the ones known so far are the home planet's.
+    void setBarren() { m_barren = true; }
     // `creature` is the animal nearest the middle of the view, if the world has one there.
     void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
                 const std::optional<ScanTarget>& creature = std::nullopt);
@@ -60,7 +62,7 @@ public:
     // The animal the scanner points at. While there is one, no mineral is targeted.
     [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
     // Where the game starts now, metres from the planet's centre. A save from before the landing area moved (world
-    // generator 3) is brought here with its ship.
+    // generator 4) is brought here with its ship.
     void setHome(const dvec3& position) { m_home = position; }
     // Where the story's things are in this world. Not saved: they follow from the planet's seed.
     void setLandmarks(std::vector<Landmark> landmarks) { m_landmarks = std::move(landmarks); }
@@ -79,7 +81,7 @@ public:
     [[nodiscard]] std::string wantedLine() const; // empty when there is nothing to say
     void choose(const std::string& choice, const std::string& option);
     // What the factions offer here, and taking the one at `index` of that list.
-    [[nodiscard]] std::vector<Offer> services() const;
+    [[nodiscard]] std::vector<Offer> services(); // not const: asking the station moves its market on
     void buy(size_t index);
     [[nodiscard]] bool crateInReach() const { return m_crate; }
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
@@ -90,6 +92,7 @@ public:
     [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
     void reportBike(const BikeRecord& bike) { m_state.bike = bike; }
+    void reportSkyTime(f64 seconds) { m_state.skyTime = seconds; }
 
     [[nodiscard]] Status save();
     // Returns where the player was. The game in progress is untouched if loading fails.
@@ -139,6 +142,8 @@ private:
     bool m_crate = false;
     bool m_hasShip = false;
     bool m_inOrbit = false;
+    bool m_atRelay = false; // flying above the atmosphere, where the station answers
+    bool m_barren = false;
 };
 
 } // namespace exo::gameplay

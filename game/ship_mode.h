@@ -9,6 +9,7 @@
 #include "gameplay/rules.h"
 #include "gameplay/state.h"
 #include "planet_view.h"
+#include "render_assets.h"
 #include "sound/soundscape.h"
 #include "platform/window.h"
 
@@ -40,7 +41,7 @@ public:
                                                     const Config& settings, const std::string& assetDirectory);
 
     // The hover bike's model. Without it the bike works but is not drawn. Between Device::beginFrame and endFrame.
-    [[nodiscard]] Status loadBike(render::Renderer& renderer, const std::string& assetDirectory);
+    [[nodiscard]] Status loadBike(const std::string& assetDirectory);
     void fixedUpdate(f64 step);
     // `window` may be null. Handles getting in and out, and the free camera, which freezes ship and walker.
     void update(const Input& input, Window* window, f64 delta, f64 alpha);
@@ -72,9 +73,10 @@ public:
     void restore(const gameplay::ShipRecord& record, const dvec3& player, bool onFoot);
 
 private:
-    ShipMode(FrameTree& frames, flight::PlanetFrames planetFrames, PlanetView& view)
-        : m_frames(frames), m_planetFrames(planetFrames), m_view(view), m_surface(view.sharedSurface()),
-          m_ship(*m_surface, frames, planetFrames), m_walker(*m_surface), m_bike(*m_surface) {}
+    ShipMode(render::Renderer& renderer, FrameTree& frames, flight::PlanetFrames planetFrames, PlanetView& view)
+        : m_assets(renderer), m_frames(frames), m_planetFrames(planetFrames), m_view(view),
+          m_surface(view.sharedSurface()), m_ship(*m_surface, frames, planetFrames), m_walker(*m_surface),
+          m_bike(*m_surface) {}
 
     static constexpr f64 kBoardReach = 4.0;   // metres from the hatch
     static constexpr f64 kWreckSeconds = 4.0; // a wreck is left to be seen before it is replaced
@@ -90,6 +92,7 @@ private:
     void rideCamera(f64 alpha);
     void replaceWreck();
 
+    RenderAssets m_assets;
     FrameTree& m_frames;
     flight::PlanetFrames m_planetFrames;
     PlanetView& m_view;
@@ -107,7 +110,7 @@ private:
         f32 error = 0.0f; // metres from the finest level
         std::vector<Part> parts;
     };
-    [[nodiscard]] Status loadShipModel(render::Renderer& renderer, const std::string& assetDirectory);
+    [[nodiscard]] Status loadShipModel(const std::string& assetDirectory);
     std::vector<Level> m_hull, m_gear; // finest first; gear is drawn only when it is down
     bool m_standIn = false;            // the plain shape, whose mesh with gear includes the hull
     flight::Walker m_walker;

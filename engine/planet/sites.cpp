@@ -62,6 +62,19 @@ bool suits(const PlanetSurface& surface, const SiteRequest& want, const dvec3& d
 
 // ------------------------------------------------------------------ views
 
+// Whether the straight way from `home` to `there` is dry but for the odd stream.
+bool dryWalk(const PlanetSurface& surface, const dvec3& home, const dvec3& there) {
+    constexpr int kSteps = 64;
+    dvec3 points[kSteps];
+    for (int i = 0; i < kSteps; ++i) points[i] = unit(home + (there - home) * ((i + 0.5) / kSteps));
+    f64 ground[kSteps], water[kSteps];
+    surface.elevationsAndWater(points, 20.0, ground, water);
+    int wet = 0;
+    for (int i = 0; i < kSteps; ++i)
+        if (water[i] > ground[i]) ++wet;
+    return wet <= kSteps / 20;
+}
+
 constexpr int kViewCandidates = 30000;// places looked at briefly
 constexpr int kViewKept = 48;         // of those, looked at closely
 
@@ -122,7 +135,7 @@ f64 viewScore(const PlanetSurface& surface, const dvec3& home, f64 elevation) {
     surface.elevationsAndWater(points, 30.0, ground, water);
 
     f64 skyline[kBearings];
-    f64 shore = 0.0;
+    f64 shore = 0.0, height = 0.0; // of the highest ground in front, above the pad
     for (int b = 0; b < kBearings; ++b) {
         skyline[b] = -1.0;
         const bool infront = b <= 3 || b >= kBearings - 3; // within 45 degrees of north
@@ -131,6 +144,7 @@ f64 viewScore(const PlanetSurface& surface, const dvec3& home, f64 elevation) {
             const f64 seen = std::max(ground[at], water[at]);
             skyline[b] = std::max(skyline[b], rise(seen - elevation - 8.0, kDistances[k], radius));
             if (infront && water[at] > ground[at]) shore = 0.03;
+            if (infront) height = std::max(height, ground[at] - elevation);
         }
     }
     f64 landmark = -1.0, sides = 0.0;
@@ -145,6 +159,8 @@ f64 viewScore(const PlanetSurface& surface, const dvec3& home, f64 elevation) {
     f64 score = std::clamp(landmark, 0.0, 0.24) - std::max(0.0, landmark - 0.24);
     score += 0.8 * std::clamp(landmark - usual, 0.0, 0.18) + sides + shore;
     score -= std::max(0.0, sorted[kBearings / 4] - 0.12);
+    // A real mountain, with its crags and gullies, is worth more than a mound close by that looks as high.
+    score += std::min(height, 1500.0) / 10000.0;
     return score;
 }
 
@@ -224,6 +240,8 @@ Result<std::vector<PlacedSite>> placeSites(const PlanetSurface& surface, std::sp
                 });
                 f64 elevation = 0.0;
                 if (crowded || !suits(surface, want, direction, elevation)) continue;
+                // Water around the landing area is part of the view, but the player has to get to the story on foot.
+                if (requests[0].view && !placed.empty() && !dryWalk(surface, placed[0].direction, direction)) continue;
                 placed.push_back({want.id, direction, elevation, random.range(0.0, kTurn), want.padRadius});
                 found = true;
             }

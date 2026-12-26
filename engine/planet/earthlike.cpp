@@ -46,6 +46,7 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     // Landforms: real sizes in metres.
     f.range = {{30e3, 10, 2.0, 0.45}, seed.child("mountain ridges")};
     f.crest = {{52e3, 2}, seed.child("mountain crests")};
+    f.gully = {{2600, 6, 2.2, 0.5}, seed.child("mountain gullies")};
     f.hills = {{9e3, 7, 2.0, 0.46}, seed.child("hills")};
     f.mesa = {{16e3, 8, 2.1, 0.45}, seed.child("mesas")};
     f.canyon = {{70e3, 7, 2.1, 0.45}, seed.child("canyons")};
@@ -59,9 +60,9 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     int slots = f.continentWarp.assignSlots(0);
     slots = f.duneWarp.assignSlots(slots);
     slots = f.meander.assignSlots(slots);
-    for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.roughness, &f.hills,
-                                  &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall, &f.volcanicProvince,
-                                  &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
+    for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.gully, &f.roughness,
+                                  &f.hills, &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall,
+                                  &f.volcanicProvince, &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
         slots = field->assignSlots(slots);
     EXO_ASSERT(slots <= noise::CornerCache::kSlots);
 

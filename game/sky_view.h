@@ -20,7 +20,13 @@ public:
 
     // Moves the clock on by `delta` seconds of play. `up` is where the player is, for the length of the night.
     void update(f64 delta, const dvec3& up);
-    [[nodiscard]] dvec3 sunDirection() const { return m_system.sunDirection(m_system.home, m_time); }
+    // Seconds in the star system, kept in saves.
+    [[nodiscard]] f64 time() const { return m_time; }
+    void setTime(f64 seconds) { m_time = seconds; }
+    [[nodiscard]] dvec3 sunDirection() const { return m_system.sunDirection(m_body, m_time); }
+    // The body the player is at: the sky is drawn from there. The home planet to begin with.
+    void setBody(u32 body) { m_body = body; }
+    [[nodiscard]] const universe::StarSystem& system() const { return m_system; }
     // Sets the sun's light and adds the moon and planets. The camera and its frame must already be set.
     void render(render::RenderScene& scene, u32 viewportHeight);
 
@@ -35,7 +41,8 @@ private:
 
     render::Renderer& m_renderer;
     universe::StarSystem m_system;
-    std::vector<Shown> m_moons, m_planets;
+    std::vector<Shown> m_near, m_planets; // m_near: the home planet and its moons, drawn at their true size
+    u32 m_body = 0;
     f64 m_time = 0.0; // seconds in the star system
     f64 m_rate = 1.0; // of those per second of play
     f64 m_nightSpeed = 1.0;

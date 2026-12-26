@@ -130,9 +130,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const float wrap = 440;
         float height = 24 * s + pen.measure(data.objectives[0].first, 30, true, wrap).y +
                        pen.measure(data.objectives[0].second, 20, false, wrap).y;
-        const auto line = [&](size_t i) { // a job says what is left to do, other objectives only their names
+        const auto line = [&](size_t i) { // jobs and contracts say what is left to do, objectives only their names
             const auto& [title, hint] = data.objectives[i];
-            return title == "Job" ? "Job: " + hint : title;
+            return title == "Job" || title == "Contract" ? title + ": " + hint : title;
         };
         for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
             height += pen.measure(line(i), 20, false, wrap).y + 4 * s;

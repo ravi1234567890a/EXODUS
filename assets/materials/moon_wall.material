@@ -1,0 +1,11 @@
+# The moon: walls of young craters. A sourced texture of the rocks_ground_01 set, tinted grey; source and license: ASSET_LICENSES.md
+[material]
+base_color = 0.65 0.77 1.0
+metallic = 0
+tile_metres = 2
+height_metres = 0.06148   # estimated from the normal map
+[textures]
+base_color = textures/rocks_ground_01/albedo.ktx2
+normal = textures/rocks_ground_01/normal.ktx2
+orm = textures/rocks_ground_01/orm.ktx2
+height = textures/rocks_ground_01/height.ktx2

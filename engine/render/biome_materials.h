@@ -19,8 +19,10 @@ Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config
                                                             std::span<const std::string> biomeNames);
 
 // Adds the materials as streamed ones and sets them on renderer.terrain(). Between beginFrame and endFrame.
+// Returns what it added, for the caller to remove once the terrain is drawn with others or not at all.
 // Missing texture files are not an error; they are reported and drawn plain.
-Status loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory, const std::string& file,
-                          std::span<const std::string> biomeNames);
+Result<std::vector<MaterialHandle>> loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory,
+                                                       const std::string& file,
+                                                       std::span<const std::string> biomeNames);
 
 } // namespace exo::render

@@ -1,6 +1,7 @@
 #pragma once
 // Rocks and plants on the planet: streams the cells around the camera and adds their models to the scene.
 #include "render/renderer.h"
+#include "render_assets.h"
 #include "scatter/streaming.h"
 #include "scatter/visible.h"
 
@@ -43,8 +44,9 @@ private:
     };
     using Lods = std::vector<std::vector<Part>>;
 
-    Scenery(streaming::Scheduler& scheduler) : m_scheduler(scheduler) {}
+    Scenery(render::Renderer& renderer, streaming::Scheduler& scheduler) : m_assets(renderer), m_scheduler(scheduler) {}
 
+    RenderAssets m_assets;
     streaming::Scheduler& m_scheduler;
     std::unique_ptr<scatter::ScatterStreamer> m_streamer;
     std::vector<scatter::KindShapes> m_shapes;          // by kind

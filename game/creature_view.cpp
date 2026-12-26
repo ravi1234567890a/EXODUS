@@ -31,17 +31,17 @@ Result<std::unique_ptr<CreatureView>> CreatureView::create(render::Renderer& ren
                                                            const std::string& assetDirectory) {
     auto bestiary = ecosystem::Bestiary::load(assetDirectory + "/ecosystem/earthlike.creatures");
     if (!bestiary) return Error{bestiary.error()};
-    std::unique_ptr<CreatureView> view(new CreatureView);
+    std::unique_ptr<CreatureView> view(new CreatureView(renderer));
     view->m_ecosystem = std::make_unique<ecosystem::Ecosystem>(surface, std::move(*bestiary));
 
     const auto add = [&](const ecosystem::Mesh& mesh, const vec3& color, const vec3& glow) -> Result<Part> {
-        auto handle = renderer.meshes().add(meshData(mesh));
+        auto handle = view->m_assets.mesh(meshData(mesh));
         if (!handle) return Error{handle.error()};
         MaterialDef material;
         material.baseColor = color;
         material.roughness = 0.85f;
         material.emissive = glow;
-        return Part{*handle, renderer.addMaterial(material)};
+        return Part{*handle, view->m_assets.material(material)};
     };
     for (size_t plan = 0; plan < view->m_bodies.size(); ++plan)
         for (const ecosystem::BodyPart& part : ecosystem::makeBody(static_cast<ecosystem::BodyPlan>(plan)).parts) {

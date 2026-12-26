@@ -1,8 +1,9 @@
 #pragma once
 // An airless, cratered ball of rock: the moon.
 //
-// Craters come in sizes that halve from a quarter of the radius down to a few metres. Each size has its own grid of
-// cells in space, and each cell may hold one crater, so any point needs only its eight nearest cells per size.
+// Craters come in sizes that halve, from cells half the radius across (craters under a quarter of it) down to a few
+// metres. Each size has its own grid of cells in space, and each cell may hold one crater, so any point needs only its
+// eight nearest cells per size.
 #include "noise/fractal.h"
 #include "world/planet.h"
 
