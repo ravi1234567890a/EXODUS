@@ -92,6 +92,18 @@ TEST_CASE("wardens: a player who stays is caught and loses what they carry") {
     CHECK(caught);
 }
 
+TEST_CASE("wardens: after a catch there is a moment to get clear before they look again") {
+    Guarded g;
+    g.rules.alarm(1);
+    for (int i = 0; i < 400 && g.heat() > 0; ++i) g.run(at(5), 0.05);
+    REQUIRE(g.heat() == 0); // caught
+    g.run(at(5), Wardens::kGrace - 1.0);
+    CHECK(g.heat() == 0);
+    CHECK(g.wardens.suspicion() == 0.0);
+    g.run(at(4), 3.0); // still there when it is over
+    CHECK(g.heat() == 1);
+}
+
 TEST_CASE("wardens: getting away loses the Heat, and they go back to their posts") {
     Guarded g;
     g.state.cargo["ferrite"] = 5;

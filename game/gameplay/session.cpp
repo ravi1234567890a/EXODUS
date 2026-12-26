@@ -39,6 +39,8 @@ void Session::adopt(GameState state) {
     m_state = std::move(state);
     m_rules.resume();
     (void)m_rules.takeNotices(); // none of it is news
+    m_messages.clear();          // nor is what this world's own new game said before the old one was brought to it
+    m_heard.clear();
     m_wardens.reset();
     m_inOrbit = false;
     m_nearby.clear();
@@ -314,7 +316,7 @@ void Session::report() {
         case Notice::Type::Offer: post(m_content.choices.at(n.subject).prompt); break;
         case Notice::Type::Heat: post(n.amount > 0 ? std::format("Heat {}", n.amount) : std::string("No longer wanted")); break;
         case Notice::Type::JobDone: post(std::format("Job done: +{} credits", n.amount)); break;
-        case Notice::Type::Caught: post("Caught. Your carried cargo is gone."); break;
+        case Notice::Type::Caught: post("Caught. Get clear before they look again."); break;
         case Notice::Type::ShipLost: post("Ship lost. Your carried cargo is gone."); break;
         }
     }

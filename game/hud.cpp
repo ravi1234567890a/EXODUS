@@ -446,7 +446,11 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     }
 
     // The instruments, either side of the ship.
-    const float level = screen.y * 0.54f, out = std::min(430 * s, screen.x * 0.5f - 200 * s);
+    const float level = screen.y * 0.54f;
+    float out = std::min(430 * s, screen.x * 0.5f - 200 * s);
+    // They draw in towards the middle rather than run under the radio's list.
+    if (!data.services.empty())
+        out = std::max(150 * s, std::min(out, static_cast<float>(radio.x0) - middle.x - 130 * s));
     const auto keep = [&](float x, float reach) { reserve({x - reach, level - 165 * s}, {x + reach, level + 215 * s}); };
     if (ship.freeCamera) {
         pen.spaced({margin, screen.y - margin - 24 * s}, "Free camera   F2 to return", 20, kWhite);

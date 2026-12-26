@@ -22,11 +22,12 @@ constexpr f64 kStep = 1.0 / 60.0;
 class Ball final : public PlanetSurface {
 public:
     // `from`: metres along +z where a slope begins, flat before it; negative for a slope everywhere.
-    explicit Ball(f64 slope = 0.0, bool ocean = false, f64 from = -1.0) : m_slope(slope), m_from(from) {
+    explicit Ball(f64 slope = 0.0, bool ocean = false, f64 from = -1.0, bool airless = false)
+        : m_slope(slope), m_from(from) {
         m_desc.radius = 1.5e6;
         m_desc.maxElevation = 8000;
         m_desc.minElevation = -8000;
-        m_desc.atmosphereHeight = 60e3;
+        m_desc.atmosphereHeight = airless ? 0.0 : 60e3;
         m_desc.hasOcean = ocean;
     }
     const PlanetDesc& desc() const override { return m_desc; }
@@ -47,8 +48,8 @@ private:
 };
 
 struct World {
-    explicit World(f64 slope = 0.0, bool ocean = false, f64 from = -1.0)
-        : surface(slope, ocean, from), planet(PlanetFrames::create(tree, {}, surface.desc())), ship(surface, tree, planet) {
+    explicit World(f64 slope = 0.0, bool ocean = false, f64 from = -1.0, bool airless = false)
+        : surface(slope, ocean, from, airless), planet(PlanetFrames::create(tree, {}, surface.desc())), ship(surface, tree, planet) {
         ship.placeAbove(dvec3(1, 0, 0), 0.0);
     }
     Ball surface;
@@ -551,4 +552,15 @@ TEST_CASE("bike: climbs a hill, and stops at a cliff, a rock and deep water") {
     boat.place(dvec3(sea.desc().radius, 0, 0), dvec3(0, 1, 0));
     ride(boat, {.throttle = 1}, 2.0);
     CHECK(boat.speed() < 0.1);
+}
+
+TEST_CASE("flight: holding down from high over an airless world lands without harm") {
+    World w(0.0, false, -1.0, true);
+    w.ship.upgrades.engineCore = true;
+    w.ship.setPilot(true);
+    w.ship.placeAbove(dvec3(1, 0, 0), 10'000.0);
+    w.run(150.0, lift(-1.0));
+    CHECK(w.ship.hull() == 1.0);
+    CHECK(w.ship.landed());
+    CHECK(w.count(ShipEventType::Destroyed) == 0);
 }

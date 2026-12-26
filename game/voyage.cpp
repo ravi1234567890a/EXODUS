@@ -99,6 +99,7 @@ Status Voyage::build(u32 body) {
     state.player = {};
     state.player.position = m_world->planet().position();
     m_world->play().session().adopt(std::move(state));
+    m_context.hud.newSession();
     m_world->ship().setEngineCore(m_carried.upgrades.contains("engine_core"));
     m_world->planet().setSun(m_sky->sunDirection());
     return Ok{};
