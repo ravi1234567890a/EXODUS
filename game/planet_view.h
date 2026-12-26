@@ -24,6 +24,11 @@ struct PlanetViewSettings {
     u64 sceneryTriangles = 6'000'000; // triangle budget for them, before shadows
     // Places the story needs, levelled into the ground. The first is where the game starts.
     std::vector<planet::SiteRequest> sites;
+    // Set for a body without air, such as a moon: cratered ground of this size, with no water, rocks, plants, animals
+    // or story. The seed above and the sites are then unused.
+    std::optional<PlanetDesc> airless;
+    // Where the game starts when there are no sites: a unit vector in the surface frame. Unset picks a spot.
+    std::optional<dvec3> startUp;
 };
 
 class PlanetView final : public landscape::PatchSink {
@@ -60,7 +65,7 @@ public:
     [[nodiscard]] u32 patchesDrawn() const { return m_drawn; }
     [[nodiscard]] CreatureView& creatures() { return *m_creatures; }
     [[nodiscard]] const std::vector<planet::PlacedSite>& sites() const { return m_sites; }
-    [[nodiscard]] size_t objectsDrawn() const { return m_scenery->objectsDrawn(); }
+    [[nodiscard]] size_t objectsDrawn() const { return m_scenery ? m_scenery->objectsDrawn() : 0; }
 
     std::optional<u64> upload(const TerrainPatch& patch) override;
     void remove(u64 handle) override;

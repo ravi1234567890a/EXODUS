@@ -99,7 +99,7 @@ add_executable(exodus_world_rebuild world_rebuild.cpp ${game}/body_world.cpp ${g
     ${game}/model_mesh.cpp ${game}/wreck_view.cpp)
 target_include_directories(exodus_world_rebuild PRIVATE ${game})
 target_link_libraries(exodus_world_rebuild PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter
-    exo_gameplay exo_flight SDL3::SDL3-static)
+    exo_gameplay exo_flight exo_universe SDL3::SDL3-static)
 target_compile_definitions(exodus_world_rebuild PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets"
     EXODUS_SOURCE_DATA="${game}/data")
 add_dependencies(exodus_world_rebuild shaders)

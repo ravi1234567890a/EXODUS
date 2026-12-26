@@ -54,22 +54,14 @@ private:
             // The planet's inertial frame and the surface that turns with it. The scene is built in the latter.
             const FrameId inertial = frames.create({});
             m_planetFrames = {inertial, frames.create(inertial)};
-            auto world = game::BodyWorld::create({.renderer = *renderer,
-                                                  .jobs = *jobs,
-                                                  .frames = frames,
-                                                  .planetFrames = m_planetFrames,
-                                                  .input = input,
-                                                  .settings = settings,
-                                                  .hud = m_hud,
-                                                  .assetDirectory = assetDirectory(),
-                                                  .savePath = userDataDirectory() + "/saves/slot1.sav"},
-                                                 m_view, m_content);
-            if (!world) return Error{world.error()};
-            m_world = std::move(*world);
+            if (const Status world = buildWorld(); !world) return Error{world.error()};
             auto sky = game::SkyView::create(*renderer, m_world->planet().surface().desc(), m_view.seed,
                                              glm::normalize(m_world->planet().position()), settings);
             if (!sky) return Error{sky.error()};
             m_sky = std::move(*sky);
+            // For looking at the moon until the travel drive takes the player there.
+            if (settings.getBool("debug.start_on_moon", false))
+                if (const Status moved = goToMoon(); !moved) return Error{moved.error()};
             m_world->planet().setSun(m_sky->sunDirection());
             if (!options.headless) startSound();
             return Ok{};
@@ -96,6 +88,38 @@ private:
             }
 
         return Ok{};
+    }
+
+    Status buildWorld() {
+        auto world = game::BodyWorld::create({.renderer = *renderer,
+                                              .jobs = *jobs,
+                                              .frames = frames,
+                                              .planetFrames = m_planetFrames,
+                                              .input = input,
+                                              .settings = settings,
+                                              .hud = m_hud,
+                                              .assetDirectory = assetDirectory(),
+                                              .savePath = userDataDirectory() + "/saves/slot1.sav"},
+                                             m_view, m_content);
+        if (!world) return Error{world.error()};
+        m_world = std::move(*world);
+        return Ok{};
+    }
+
+    Status goToMoon() {
+        const universe::StarSystem& system = m_sky->system();
+        for (u32 i = 0; i < system.bodies.size(); ++i) {
+            if (system.bodies[i].parent != static_cast<i32>(system.home)) continue;
+            m_world.reset(); // two worlds do not fit in the renderer
+            m_view.airless = system.bodies[i].desc;
+            m_view.sites.clear();
+            m_sky->setBody(i);
+            // Down on the day side, with the sun well up and to one side, so that craters cast shadows.
+            const dvec3 sun = m_sky->sunDirection();
+            m_view.startUp = glm::normalize(sun + 1.2 * tangentFrame(sun).east);
+            return buildWorld();
+        }
+        return Error{"the home planet has no moon"};
     }
 
     // The game is playable without sound, so a machine without a sound device only warns.

@@ -1,5 +1,7 @@
 #include "planet_view.h"
 
+#include "planet/crater_surface.h"
+
 #include "core/random.h"
 #include "render/biome_materials.h"
 #include "render/terrain_renderer.h"
@@ -43,21 +45,28 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
                                                        const std::string& assetDirectory,
                                                        const PlanetViewSettings& settings) {
     std::unique_ptr<PlanetView> view(new PlanetView(renderer, frame));
-    view->m_surface =
-        std::make_shared<planet::EarthlikeSurface>(planet::EarthlikeRecipe{.seed = Seed{settings.seed}});
-    if (!settings.sites.empty()) {
-        auto placed = planet::placeSites(*view->m_surface, settings.sites);
-        if (!placed) return Error{placed.error()};
-        view->m_sites = *placed;
-        view->m_surface = std::make_shared<planet::SiteSurface>(view->m_surface, std::move(*placed));
+    std::vector<std::string> biomes;
+    if (settings.airless) {
+        view->m_surface = std::make_shared<planet::CraterSurface>(*settings.airless);
+        for (const char* name : planet::kCraterBiomeNames) biomes.emplace_back(name);
+    } else {
+        view->m_surface =
+            std::make_shared<planet::EarthlikeSurface>(planet::EarthlikeRecipe{.seed = Seed{settings.seed}});
+        if (!settings.sites.empty()) {
+            auto placed = planet::placeSites(*view->m_surface, settings.sites);
+            if (!placed) return Error{placed.error()};
+            view->m_sites = *placed;
+            view->m_surface = std::make_shared<planet::SiteSurface>(view->m_surface, std::move(*placed));
+        }
+        for (int i = 0; i < planet::kBiomeCount; ++i)
+            biomes.emplace_back(planet::biomeName(static_cast<planet::Biome>(i)));
     }
 
     renderer.terrain().setTopology(view->m_cells);
     renderer.terrain().setBudget(kPatchStore);
-    std::vector<std::string> biomes;
-    for (int i = 0; i < planet::kBiomeCount; ++i)
-        biomes.emplace_back(planet::biomeName(static_cast<planet::Biome>(i)));
-    auto materials = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes);
+    auto materials = render::loadBiomeMaterials(renderer, assetDirectory,
+                                                settings.airless ? "terrain/moon.biomes" : "terrain/earthlike.biomes",
+                                                biomes);
     if (!materials) return Error{materials.error()};
     for (const render::MaterialHandle h : *materials) view->m_assets.adopt(h);
 
@@ -75,19 +84,23 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
                                          .lod = {.pixelError = settings.pixelError},
                                          .sink = view.get()});
 
-    auto scenery = Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory);
-    if (!scenery) return Error{scenery.error()};
-    view->m_scenery = std::move(*scenery);
-    view->m_scenery->view.maxParts = settings.sceneryInstances;
-    view->m_scenery->view.maxTriangles = settings.sceneryTriangles;
+    if (!settings.airless) {
+        auto scenery = Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory);
+        if (!scenery) return Error{scenery.error()};
+        view->m_scenery = std::move(*scenery);
+        view->m_scenery->view.maxParts = settings.sceneryInstances;
+        view->m_scenery->view.maxTriangles = settings.sceneryTriangles;
 
-    for (size_t i = 1; i < view->m_sites.size(); ++i) { // the first is open ground to land on
-        const planet::PlacedSite& site = view->m_sites[i];
-        view->m_scenery->clearings.push_back(
-            {site.direction * (view->m_surface->desc().radius + site.elevation), site.padRadius});
+        for (size_t i = 1; i < view->m_sites.size(); ++i) { // the first is open ground to land on
+            const planet::PlacedSite& site = view->m_sites[i];
+            view->m_scenery->clearings.push_back(
+                {site.direction * (view->m_surface->desc().radius + site.elevation), site.padRadius});
+        }
     }
 
-    const dvec3 up = view->m_sites.empty() ? landingSpot(*view->m_surface, settings.seed) : view->m_sites[0].direction;
+    const dvec3 up = !view->m_sites.empty() ? view->m_sites[0].direction
+                   : settings.startUp     ? *settings.startUp
+                                          : landingSpot(*view->m_surface, settings.seed);
     const f64 ground = std::max(view->m_surface->elevation(up, 0.0), view->m_surface->desc().seaLevel);
     view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
     const TangentFrame here = tangentFrame(up);
@@ -192,10 +205,11 @@ void PlanetView::update(const Input& input, f64 delta) {
 }
 
 void PlanetView::solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const {
-    m_scenery->solidsNear(position, radius, out);
+    if (m_scenery) m_scenery->solidsNear(position, radius, out);
 }
 
 void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
+    if (!m_scenery) return; // nothing lives where nothing grows
     m_creatures->update(delta, {position, loudness, low}, {m_sun, false});
 }
 
@@ -204,18 +218,23 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     scene.camera.orientation = orientation();
     scene.camera.verticalFov = glm::radians(60.0f);
     scene.sunDirection = vec3(m_sun);
+    // Without air the sky is black and nothing scatters light, so a little is given to the shadows: the glare of the
+    // ground around them.
+    const bool air = m_surface->desc().atmosphereHeight > 0.0;
+    scene.atmosphere.enabled = air;
+    scene.ambientLuminance = air ? vec3(0.0f) : vec3(600.0f);
     scene.exposureEv100 = 14.0f; // a stop brighter than the renderer's sunny-day 15, so that daytime reads as day
 
     m_uploadsLeft = kUploadsPerFrame;
     const terrain::LodView view{m_position,
                                 viewportHeight / (2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}))};
     const terrain::LodFrame& lod = m_terrain->update(view, delta);
-    m_scenery->stream(m_position);
+    if (m_scenery) m_scenery->stream(m_position);
     m_scheduler->update();
     // Only the eye is lifted, so the lift ends when finer terrain arrives.
     const dvec3 eye = aboveDrawnGround(m_position);
     scene.camera.position = eye;
-    m_scenery->draw(scene, view.pixelsPerRadian);
+    if (m_scenery) m_scenery->draw(scene, view.pixelsPerRadian);
 
     scene.terrain.morph = lod.morph;
     for (const terrain::DrawnPatch& d : lod.drawn)

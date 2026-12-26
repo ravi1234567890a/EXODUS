@@ -87,6 +87,7 @@ Result<std::unique_ptr<SkyView>> SkyView::create(render::Renderer& renderer, con
     sky->m_time = universe::morningTime(system, system.home, start, kMorning) +
                   settings.getFloat("game.start_hours", 0.0) * 3600.0;
 
+    sky->m_body = system.home;
     auto ball = renderer.meshes().add(render::makeSphere(1.0f, 12, 24));
     if (!ball) return Error{ball.error()};
     for (u32 i = 0; i < system.bodies.size(); ++i) {
@@ -97,8 +98,11 @@ Result<std::unique_ptr<SkyView>> SkyView::create(render::Renderer& renderer, con
             auto mesh = renderer.meshes().add(crateredSphere(b.desc.seed));
             if (!mesh) return Error{mesh.error()};
             material.baseColor = vec3(0.30f, 0.29f, 0.27f);
-            sky->m_moons.push_back({i, *mesh, renderer.addMaterial(material)});
-        } else if (b.parent < 0 && i != system.home) {
+            sky->m_near.push_back({i, *mesh, renderer.addMaterial(material)});
+        } else if (i == system.home) { // seen from its moons
+            material.baseColor = vec3(0.06f, 0.12f, 0.25f);
+            sky->m_near.push_back({i, *ball, renderer.addMaterial(material)});
+        } else if (b.parent < 0) {
             material.baseColor = vec3(0.0f); // drawn by its own light, worked out in render()
             sky->m_planets.push_back({i, *ball, renderer.addMaterial(material)});
         }
@@ -114,22 +118,22 @@ void SkyView::update(f64 delta, const dvec3& up) {
 
 void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     const universe::Star& star = m_system.star;
-    const u32 home = m_system.home;
     const dvec3 sun = sunDirection();
-    const f64 distance = glm::length(m_system.state(home, m_time).position);
+    const f64 distance = glm::length(m_system.state(m_body, m_time).position);
     // Eyes get used to the colour of their sun, so only part of the star's tint is kept.
     const vec3 tint = glm::mix(vec3(1.0f), star.color, 0.35f);
     const f32 luminance = glm::dot(tint, vec3(0.2126f, 0.7152f, 0.0722f));
     scene.sunDirection = vec3(sun);
-    scene.sunIlluminance = tint * static_cast<f32>(kSunlight * m_system.sunlight(home, m_time)) / luminance;
+    scene.sunIlluminance = tint * static_cast<f32>(kSunlight * m_system.sunlight(m_body, m_time)) / luminance;
     scene.sunAngularRadius = static_cast<f32>(star.radius / distance);
 
-    // The moon is where it is, at its true size, lit like anything else.
-    for (const Shown& moon : m_moons) {
+    // What is near is where it is, at its true size, lit like anything else.
+    for (const Shown& moon : m_near) {
+        if (moon.body == m_body) continue; // underfoot
         render::MeshInstance i;
         i.mesh = moon.mesh;
         i.material = moon.material;
-        i.position = m_system.seenFrom(home, moon.body, m_time);
+        i.position = m_system.seenFrom(m_body, moon.body, m_time);
         i.scale = vec3(static_cast<f32>(m_system.bodies[moon.body].desc.radius));
         scene.instances.push_back(i);
     }
@@ -137,10 +141,11 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     // Planets are points of light. The renderer has one sun direction, which is wrong for them, so each glows by
     // itself, brighter the more of its day side faces us.
     const f64 pixel = 2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}) / viewportHeight; // radians
-    const dvec3 fromStar = m_system.state(home, m_time).position;
+    const dvec3 fromStar = m_system.state(m_body, m_time).position;
     for (const Shown& planet : m_planets) {
+        if (planet.body == m_body) continue;
         const dvec3 there = m_system.state(planet.body, m_time).position;
-        const dvec3 offset = m_system.seenFrom(home, planet.body, m_time);
+        const dvec3 offset = m_system.seenFrom(m_body, planet.body, m_time);
         const f64 away = glm::length(offset);
         const f64 lit = 0.5 + 0.5 * glm::dot(glm::normalize(-there), glm::normalize(fromStar - there));
         const f64 real = m_system.bodies[planet.body].desc.radius / away; // angular radius
