@@ -94,7 +94,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   camera.
 - The sound has not been listened to and gamepads have not been tested.
 - The ship passes through the station: it is not solid yet.
-- The moon and the desert planet have ground to land on, but no story, plants or wildlife.
+- The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
+  there in the running game yet.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
@@ -137,6 +138,16 @@ them the planet is drawn in plain colours. Linux builds are used for development
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
+
+## Missions and jobs
+
+- **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.
+- **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
+- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
+- **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
+- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone. The station buys all four, and always lists one contract for one of them.
+
+Missions, items and prices are plain text in `game/data/*.ini`.
 
 ## Documents
 

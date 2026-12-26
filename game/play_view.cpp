@@ -49,7 +49,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
         if (!station) return Error{station.error()};
         view->m_station = std::move(*station);
     }
-    if (!planet.living()) view->m_session->setBarren(); // a moon or a desert world
+    view->m_session->setWorld(planet.world());
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
     // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.

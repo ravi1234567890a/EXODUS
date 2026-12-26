@@ -16,8 +16,10 @@ struct Deposit {
     f64 elevation = 0.0;  // metres
 };
 
-// Deposits within `radius` metres (straight line, on the reference sphere) of `centre`, ordered by id.
+// Deposits within `radius` metres (straight line, on the reference sphere) of `centre`, ordered by id. Only the
+// minerals of `world` lie there: "moon", "desert", or empty for the home planet.
 [[nodiscard]] std::vector<Deposit> depositsNear(const PlanetSurface& surface, const Content& content,
-                                                const dvec3& centre, f64 radius);
+                                                const dvec3& centre, f64 radius,
+                                                const std::string& world = {});
 
 } // namespace exo::gameplay

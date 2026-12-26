@@ -16,6 +16,9 @@ inline constexpr const char* kBiomeNames[] = {
     "ocean floor", "beach",         "desert", "salt flat", "grassland", "temperate forest",
     "rainforest",  "boreal forest", "tundra", "ice",       "rock",      "volcanic"};
 inline constexpr int kBiomeNameCount = static_cast<int>(std::size(kBiomeNames));
+// The same for the other worlds that have something to find (engine/planet/crater_surface.h, desert_surface.h).
+inline constexpr const char* kMoonBiomeNames[] = {"regolith", "ejecta"};
+inline constexpr const char* kDesertBiomeNames[] = {"dunes", "plain", "rock", "salt"};
 
 // Something that happens once: a reward, a consequence, a line of radio. Written as "verb subject amount".
 struct Effect {
@@ -49,7 +52,8 @@ struct Scannable {
     std::string item;       // what a deposit of this yields; empty if nothing can be collected
     i64 yield = 0;          // units per deposit
     f64 density = 0.0;      // chance per deposit cell, 0..1
-    std::vector<u8> biomes; // where deposits occur
+    std::vector<u8> biomes; // where deposits occur, as indices into that world's biome names
+    std::string world;      // "moon" or "desert"; empty is the home planet
 };
 
 struct Faction {
@@ -223,6 +227,9 @@ struct Content {
     std::map<std::string, RadioLine> radio;
     std::vector<HeatLevel> heat;                 // [0] is level 1
     std::map<std::string, std::string> upgrades; // id -> name
+
+    // An item that is only found away from the home planet.
+    [[nodiscard]] bool offWorld(const std::string& item) const;
 
     // Parses the files' text and checks that every reference leads somewhere.
     static Result<Content> parse(const std::vector<std::string_view>& files);
