@@ -74,6 +74,18 @@ void Hud::loadFonts(const std::string& directory) {
     m_bold = load("Rajdhani-Bold.ttf");
 }
 
+void Hud::drawTravel(const std::string& destination, f64 metres) {
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    if (screen.x <= 0 || screen.y <= 0) return;
+    ImFont* fallback = ImGui::GetFont();
+    const Pen pen{*ImGui::GetBackgroundDrawList(), m_text ? m_text : fallback, m_bold ? m_bold : fallback,
+                  screen.y / 1080.0f};
+    const ImVec2 at(screen.x * 0.5f, screen.y * 0.82f);
+    pen.write(at, "Travelling to " + destination, 34, kAccent, true, 0.5f);
+    pen.write(ImVec2(at.x, at.y + 44 * pen.s), std::to_string(static_cast<i64>(metres / 1000.0)) + " km to go", 24,
+              kShip, false, 0.5f);
+}
+
 void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     if (screen.x <= 0 || screen.y <= 0) return;

@@ -20,6 +20,12 @@ engine core, until the missions fit it; set `game.engine_core = 1` in `settings.
 - The simulation runs in the planet's inertial frame high up and in its rotating surface frame near the ground.
 - A landed ship sleeps, so it cannot creep while the player is away.
 
+## Between bodies
+
+J (gamepad D-pad up) engages the travel drive: to the moon from home, and home again. It needs the engine core
+and open space above the air (above the mountains where there is none). The flight takes about half a minute, and lets
+go 10 km over the other body with the ship level and at rest. A save says which body it was made on.
+
 ## Controls
 
 | | Keyboard and mouse | Gamepad |
