@@ -69,13 +69,15 @@ public:
     }
     std::vector<std::string> list(const char* key) { return split(text(key), ','); }
 
-    // The biomes listed, as indices into the names of `world`: "", "moon" or "desert".
+    // The biomes listed, as indices into the names of `world`: "", "moon", "desert" or "ice".
     std::vector<u8> biomes(const char* key, const std::string& world = {}) {
         std::vector<std::string_view> names(std::begin(kBiomeNames), std::end(kBiomeNames));
         if (world == "moon")
             names.assign(std::begin(kMoonBiomeNames), std::end(kMoonBiomeNames));
         else if (world == "desert")
             names.assign(std::begin(kDesertBiomeNames), std::end(kDesertBiomeNames));
+        else if (world == "ice")
+            names.assign(std::begin(kIceBiomeNames), std::end(kIceBiomeNames));
         else if (!world.empty())
             fail("unknown world '" + world + "'");
         std::vector<u8> out;
