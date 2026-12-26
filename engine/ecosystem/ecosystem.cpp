@@ -357,6 +357,12 @@ void Ecosystem::footprints(const dvec3& position, f64 radius, std::vector<Footpr
     out.clear();
     const f64 planetRadius = m_surface.desc().radius;
     const dvec3 here = glm::normalize(position);
+    // Finding the ground under a print is the costly part, so prints that cannot be in range are dropped first. No
+    // ground is lower than this, so the distance along this sphere is never more than the true distance.
+    const f64 lowest = planetRadius + std::min(m_surface.desc().minElevation, 0.0);
+    const auto outOfReach = [&](const dvec3& direction, f64 reach) {
+        return glm::distance(glm::normalize(direction), here) * lowest > reach;
+    };
 
     for (const Trail& trail : m_trails) {
         const Species& species = m_bestiary.species[trail.species];
@@ -375,7 +381,10 @@ void Ecosystem::footprints(const dvec3& position, f64 radius, std::vector<Footpr
             const f64 d = i * stride;
             const f64 wander = std::sin(d / 37.0) * 5.0 + std::sin(d / 13.0) * 1.5;
             const f64 foot = (i & 1 ? 0.3 : -0.3) * species.height;
-            const dvec3 p = ground(trail.from + along * (d / length) + side * ((wander + foot) / planetRadius));
+            const dvec3 direction = trail.from + along * (d / length) + side * ((wander + foot) / planetRadius);
+            if (outOfReach(direction, radius)) continue;
+            const u64 key = static_cast<u64>(&trail - m_trails.data()) << 32 | static_cast<u64>(i);
+            const dvec3 p = printGround(key, [&] { return ground(direction); });
             if (glm::distance(p, position) <= radius)
                 out.push_back({p, level(forward, glm::normalize(p), forward), species.height * 0.22});
         }
@@ -387,9 +396,13 @@ void Ecosystem::footprints(const dvec3& position, f64 radius, std::vector<Footpr
         if (species.hunt == 0) continue;
         const f64 ring = std::max(species.roam * 0.6, 8.0);
         const int count = static_cast<int>(kTwoPi * ring / (species.height * 1.2));
+        if (outOfReach(live.group.home, radius + ring + 1.0)) continue;
+        const u64 lairKey = mix64(id);
+        const dvec3 lair = printGround(lairKey, [&] { return ground(live.group.home); });
         for (int i = 0; i < count; ++i) {
             const f64 bearing = kTwoPi * i / count;
-            const dvec3 p = offset(ground(live.group.home), bearing, ring + (i & 1 ? 0.35 : -0.35));
+            const dvec3 p = printGround(lairKey + static_cast<u64>(i) + 1,
+                                        [&] { return offset(lair, bearing, ring + (i & 1 ? 0.35 : -0.35)); });
             if (glm::distance(p, position) > radius) continue;
             const TangentFrame t = tangentFrame(glm::normalize(p));
             out.push_back({p, t.east * std::cos(bearing) - t.north * std::sin(bearing), species.height * 0.3});

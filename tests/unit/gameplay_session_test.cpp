@@ -306,21 +306,11 @@ TEST_CASE("session: standing and the wanted level are on screen and survive a sa
     std::filesystem::remove_all(dir);
 }
 
-TEST_CASE("session: the station answers on the number keys only when flying above the atmosphere") {
+TEST_CASE("session: the station's market is on the number keys only while the ship is in its berth") {
     auto content = Content::load(EXO_GAME_DATA_DIR);
     REQUIRE(content.ok());
     content->station.opens.clear(); // the story is tested elsewhere
-    class Airy final : public PlanetSurface {
-    public:
-        Airy() { m_desc = Field().desc(), m_desc.atmosphereHeight = 60000.0; }
-        const PlanetDesc& desc() const override { return m_desc; }
-        f64 elevation(const dvec3&, f64) const override { return 10.0; }
-        SurfaceSample sample(const dvec3&, f64) const override { return {}; }
-        void airless() { m_desc.atmosphereHeight = 0.0; }
-
-    private:
-        PlanetDesc m_desc;
-    } world;
+    const Field world;
     Session game(*content, world, 2, "unused.sav");
     const auto hasStation = [&] {
         for (const Offer& o : game.services())
@@ -330,20 +320,13 @@ TEST_CASE("session: the station answers on the number keys only when flying abov
     PlayerView view;
     view.onFoot = false;
     view.flying = true;
-    view.position = dvec3(world.desc().radius + 30000.0, 0.0, 0.0);
+    view.position = dvec3(world.desc().radius + 80000.0, 0.0, 0.0);
     game.update(view, {}, 0.1);
-    CHECK_FALSE(hasStation());
-    view.position.x = world.desc().radius + 90000.0;
-    game.update(view, {}, 0.1);
-    CHECK(hasStation());
-    world.airless();
-    view.position.x = world.desc().radius + 100.0; // skimming a moon is not orbit
-    game.update(view, {}, 0.1);
-    CHECK_FALSE(hasStation());
-    view.position.x = world.desc().radius + 30000.0;
+    CHECK_FALSE(hasStation()); // no longer answered by radio from orbit
+    view.docked = true;
     game.update(view, {}, 0.1);
     CHECK(hasStation());
-    view.flying = false; // a free camera up there is not the ship
+    view.flying = false; // a free camera is not the ship
     game.update(view, {}, 0.1);
     CHECK_FALSE(hasStation());
 }
