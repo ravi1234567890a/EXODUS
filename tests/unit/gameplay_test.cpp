@@ -237,6 +237,7 @@ TEST_CASE("gameplay: a save brings everything back") {
     state.ship.gearDown = true;
     state.ship.assist = false;
     state.bike = {true, {5.0, -2e6, 0.25}, {0.0, 0.0, 1.0}};
+    state.skyTime = 123456.75;
     state.ship.placed = true;
     state.ship.hull = 0.25;
     state.player = {true, {4, 5, 6}, 0.1, -0.2};
@@ -247,6 +248,7 @@ TEST_CASE("gameplay: a save brings everything back") {
     auto back = readSave(text);
     REQUIRE_MESSAGE(back.ok(), (back.ok() ? "" : back.error()));
     CHECK(writeSave(*back) == text);
+    CHECK(back->skyTime == state.skyTime);
     CHECK(back->bike.placed);
     CHECK(back->bike.position == state.bike.position);
     CHECK(back->bike.facing == state.bike.facing);

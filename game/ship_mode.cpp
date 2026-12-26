@@ -43,18 +43,18 @@ gameplay::ShipEvent toGameplay(flight::ShipEventType type) {
 Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, FrameTree& frames,
                                                    flight::PlanetFrames planetFrames, PlanetView& view, Input& input,
                                                    const Config& settings, const std::string& assetDirectory) {
-    std::unique_ptr<ShipMode> mode(new ShipMode(frames, planetFrames, view));
+    std::unique_ptr<ShipMode> mode(new ShipMode(renderer, frames, planetFrames, view));
 
-    if (const Status model = mode->loadShipModel(renderer, assetDirectory); !model) {
+    if (const Status model = mode->loadShipModel(assetDirectory); !model) {
         LOG_WARN("ship", "drawn as a plain shape: {}", model.error());
         MaterialDef paint;
         paint.baseColor = vec3(0.55f, 0.57f, 0.6f);
         paint.metallic = 0.7f;
         paint.roughness = 0.45f;
-        const render::MaterialHandle material = renderer.addMaterial(paint);
-        auto hull = renderer.meshes().add(meshOf(flight::makeShipShape(false)));
+        const render::MaterialHandle material = mode->m_assets.material(paint);
+        auto hull = mode->m_assets.mesh(meshOf(flight::makeShipShape(false)));
         if (!hull) return Error{hull.error()};
-        auto withGear = renderer.meshes().add(meshOf(flight::makeShipShape(true)));
+        auto withGear = mode->m_assets.mesh(meshOf(flight::makeShipShape(true)));
         if (!withGear) return Error{withGear.error()};
         mode->m_hull = {{0.0f, {{*hull, material}}}};
         mode->m_gear = {{0.0f, {{*withGear, material}}}};
@@ -84,7 +84,7 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
     return mode;
 }
 
-Status ShipMode::loadBike(render::Renderer& renderer, const std::string& assetDirectory) {
+Status ShipMode::loadBike(const std::string& assetDirectory) {
     auto model = loadModel(assetDirectory + "/models/hover_bike.emodel");
     if (!model) {
         LOG_WARN("bike", "the hover bike is not drawn: {}", model.error());
@@ -92,26 +92,26 @@ Status ShipMode::loadBike(render::Renderer& renderer, const std::string& assetDi
     }
     std::vector<render::MaterialHandle> materials;
     for (const std::string& name : model->materials) {
-        auto material = loadModelMaterial(renderer, assetDirectory, name);
+        auto material = m_assets.modelMaterial(assetDirectory, name);
         if (!material) return Error{material.error()};
         materials.push_back(*material);
     }
     // One bike, seldom far away: the finest level of detail will do.
     const ModelLod& lod = model->variants.at(0).lods.at(0);
     for (const ModelSubmesh& submesh : lod.submeshes) {
-        auto mesh = renderer.meshes().add(submeshData(lod, submesh));
+        auto mesh = m_assets.mesh(submeshData(lod, submesh));
         if (!mesh) return Error{mesh.error()};
         m_bikeParts.push_back({*mesh, materials.at(submesh.material)});
     }
     return Ok{};
 }
 
-Status ShipMode::loadShipModel(render::Renderer& renderer, const std::string& assetDirectory) {
+Status ShipMode::loadShipModel(const std::string& assetDirectory) {
     auto model = loadModel(assetDirectory + "/models/ship.emodel");
     if (!model) return Error{model.error()};
     std::vector<render::MaterialHandle> materials;
     for (const std::string& name : model->materials) {
-        auto material = loadModelMaterial(renderer, assetDirectory, name);
+        auto material = m_assets.modelMaterial(assetDirectory, name);
         if (!material) return Error{material.error()};
         materials.push_back(*material);
     }
@@ -120,7 +120,7 @@ Status ShipMode::loadShipModel(render::Renderer& renderer, const std::string& as
         for (const ModelLod& lod : variant.lods) {
             Level level{lod.error, {}};
             for (const ModelSubmesh& submesh : lod.submeshes) {
-                auto mesh = renderer.meshes().add(submeshData(lod, submesh));
+                auto mesh = m_assets.mesh(submeshData(lod, submesh));
                 if (!mesh) return Error{mesh.error()};
                 level.parts.push_back({*mesh, materials.at(submesh.material)});
             }

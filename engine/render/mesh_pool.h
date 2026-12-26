@@ -34,6 +34,7 @@ public:
     void remove(MeshHandle h); // the space is reused once no frame in flight can read it
     void beginFrame();         // releases space retired long enough ago
 
+    [[nodiscard]] size_t size() const { return m_meshes.size(); }
     [[nodiscard]] bool alive(MeshHandle h) const { return m_meshes.get(h) != nullptr; }
     [[nodiscard]] u32 triangles(MeshHandle h) const;
     [[nodiscard]] vec4 boundingSphere(MeshHandle h) const; // mesh space centre, radius; the mesh must be alive

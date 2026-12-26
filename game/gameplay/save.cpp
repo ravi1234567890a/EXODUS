@@ -157,6 +157,7 @@ std::string writeSave(const GameState& s) {
     c.set("bike.placed", s.bike.placed ? "1" : "0");
     c.set("bike.position", vector3(s.bike.position));
     c.set("bike.facing", vector3(s.bike.facing));
+    c.set("world.sky_time", std::format("{}", s.skyTime));
     c.set("story.flags", join(s.flags));
     c.set("story.used", join(s.used));
     c.set("story.completed", join(s.completed));
@@ -224,6 +225,7 @@ Result<GameState> readSave(std::string_view text) {
     s.bike.position = r.point("bike.position");
     s.bike.facing = r.point("bike.facing");
     s.bike.placed = r.text("bike.placed") == "1" && glm::length(s.bike.position) > 1.0;
+    s.skyTime = r.number("world.sky_time", -1.0);
     s.flags = r.names("story.flags");
     s.used = r.names("story.used");
     s.completed = r.names("story.completed");
