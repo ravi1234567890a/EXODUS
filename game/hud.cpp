@@ -112,7 +112,10 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     for (const HudMarker& m : data.markers) {
         const ScreenPoint p = placeMarker(m.position, camera.position, camera.orientation, camera.verticalFov,
                                           screen.x, screen.y, 70 * s);
-        const ImVec2 at(static_cast<float>(p.x), static_cast<float>(p.y));
+        ImVec2 at(static_cast<float>(p.x), static_cast<float>(p.y));
+        // Kept clear of the two readouts at the top: a marker under one of them moves down, below it.
+        if (at.x > screen.x - margin - 280 * s) at.y = std::max(at.y, m_rightBottom + 16 * s);
+        if (at.x < margin + 530 * s) at.y = std::max(at.y, m_leftBottom + 16 * s);
         const ImU32 colour = m.ship ? kShip : kAccent;
         const float r = (p.inView ? 9 : 7) * s;
         const ImVec2 diamond[] = {{at.x, at.y - r}, {at.x + r, at.y}, {at.x, at.y + r}, {at.x - r, at.y}};
@@ -136,6 +139,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     }
 
     // Objective, top left.
+    m_leftBottom = 0;
     if (!data.objectives.empty()) {
         float y = margin;
         const float x = margin + 16 * s;
@@ -149,6 +153,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
             height += pen.measure(line(i), 20, false, wrap).y + 4 * s;
         pen.panel({margin, y - 10 * s}, {margin + (wrap + 32) * s, y + height + 10 * s}, kAccent);
+        m_leftBottom = y + height + 10 * s;
         y += pen.write({x, y}, "OBJECTIVE", 17, kAccent, true) + 4 * s;
         y += pen.write({x, y}, data.objectives[0].first, 30, kWhite, true, 0, wrap) + 2 * s;
         y += pen.write({x, y}, data.objectives[0].second, 20, kDim, false, 0, wrap) + 6 * s;
@@ -181,6 +186,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (const std::string& item : data.cargoItems) y += pen.write({x, y}, item, 19, kWhite, false, 1);
         y += 10 * s;
         for (const std::string& line : data.standings) y += pen.write({x, y}, line, 18, kDim, false, 1);
+        m_rightBottom = y;
     }
 
     // What has just happened, top centre, fading out.
