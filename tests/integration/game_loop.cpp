@@ -309,10 +309,10 @@ private:
             const TangentFrame there = tangentFrame(glm::normalize(mark->usePoint));
             const f64 side = 0.7853981633974483 * static_cast<f64>(turn * 3);
             const dvec3 ring = mark->usePoint + (there.north * std::cos(side) + there.east * std::sin(side)) * 28.0;
-            if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkTowards(ring);
+            if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkPast(ship, ring);
             // A player can use it from anywhere within reach, and wreckage may stop them getting any closer.
             else if (glm::distance(m_planet->position(), mark->usePoint) > gameplay::Session::kReach - 1.0)
-                walkTowards(mark->usePoint);
+                walkPast(ship, mark->usePoint);
             else {
                 lookAt(mark->usePoint);
                 if (m_inStep % 10 == 0) hold(SDL_SCANCODE_V);
@@ -415,6 +415,21 @@ private:
                              : m_clear ? dvec3(10.0, -1.0, end)
                                        : dvec3(10.0, -1.0, local.z);
         walkTowards(ship.position + ship.orientation * corner);
+    }
+    // To anywhere: if the ship stands in the way, out past the wing and round the nose.
+    void walkPast(const gameplay::ShipRecord& ship, const dvec3& goal) {
+        const dquat toShip = glm::inverse(ship.orientation);
+        const dvec3 from = toShip * (m_planet->position() - ship.position);
+        const dvec3 to = toShip * (goal - ship.position);
+        bool blocked = false;
+        for (int i = 1; i <= 100; ++i) {
+            const dvec3 p = glm::mix(from, to, i / 100.0);
+            blocked = blocked || (std::abs(p.x) < 6.5 && p.z > -8.0 && p.z < 7.5);
+        }
+        if (!blocked) return walkTowards(goal);
+        const f64 side = from.z > -10.0 ? (from.x < 0.0 ? -1.0 : 1.0) : (to.x < 0.0 ? -1.0 : 1.0);
+        const f64 along = from.z > -10.0 && std::abs(from.x) < 8.0 ? from.z : -12.0;
+        walkTowards(ship.position + ship.orientation * dvec3(side * 10.0, -1.0, along));
     }
     void tapNow(u32 key) {
         if (m_stuck % 15 == 0) hold(key);
