@@ -100,12 +100,13 @@ colours now around the pixel, which removes what has newly appeared.
 ## Clouds (`shaders/clouds.comp`)
 
 A layer around the planet, 1.5 to 4.5 km up by default (`RenderScene::clouds`, `CloudDesc`), in scenes that have air.
-Density is computed where it is sampled from value noise: climate over hundreds of kilometres, weather over tens, groups of
-clouds over about 24 km, cloud
-shapes over kilometres and eroded edges nearby. No textures are used, made or shipped; the shapes are computed like the
-terrain's. Each ray takes up to 80 steps, with 5 more towards the sun from each step inside a cloud. Light scattered
-many times is a stand-in (an even glow that fades with depth as diffusion does), and the sky light comes from the
-atmosphere's table. The air between camera and cloud hazes it. Octaves finer than a pixel are averaged out.
+Density is computed where it is sampled from value noise. Climate and weather, twisted into swirls, and groups of clouds
+over about 24 km decide where clouds are; a second noise decides how high they tower; rounded lumps about a kilometre
+across and finer creases shape their surface. Seen from space, where a pixel holds many clouds and gaps, they are thinned
+so that fringes show the ground through. No textures are used, made or shipped. Each ray takes up to 96 steps, with 6
+more towards the sun from each step inside a cloud. Sunlight is added in three octaves of scattering plus an even glow
+for the rest, and the sky light comes from the atmosphere's table. The air between camera and cloud hazes it. Octaves
+finer than a pixel are averaged out, in the lighting too, or distant clouds turn grainy.
 
 - `RenderSettings::clouds` turns them off; the debug overlay has the checkbox. They are off in debug views.
 - Traced at half the width and height into one HDR image (8 MiB at 2560x1600), enlarged with the depth buffer in mind.
@@ -133,7 +134,7 @@ The anti-aliasing, cloud and occlusion switches are read from `settings.ini` (`g
 
 - Stars, cloud shadows, and volumetric shadows in the air.
 
-- Bounced light: the ground does not light the undersides and shaded sides of things, so shadows are dark.
+- Bounced light beyond one constant ground colour: interiors and hollows are dim.
 - Screen-space reflections, global illumination, ray tracing, upscaling.
 - Motion vectors of moving objects (see Anti-aliasing).
 - Displacement. Height maps only steer blending; `Material::heightMetres` is passed to the GPU but unused.
