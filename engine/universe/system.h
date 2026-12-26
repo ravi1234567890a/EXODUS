@@ -49,6 +49,9 @@ struct StarSystem {
     [[nodiscard]] dvec3 sunDirection(u32 body, f64 seconds) const;
     // Where `target`'s middle is, in metres from `observer`'s middle, in the observer's rotating surface frame.
     [[nodiscard]] dvec3 seenFrom(u32 observer, u32 target, f64 seconds) const;
+    // Turns a direction or offset between system axes and a body's rotating surface frame.
+    [[nodiscard]] dvec3 toSurface(u32 body, const dvec3& v, f64 seconds) const;
+    [[nodiscard]] dvec3 fromSurface(u32 body, const dvec3& v, f64 seconds) const;
     // Sunlight at the body compared with the home planet at its mean distance.
     [[nodiscard]] f64 sunlight(u32 body, f64 seconds) const;
 };
