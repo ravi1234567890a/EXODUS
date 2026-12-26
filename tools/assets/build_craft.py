@@ -490,7 +490,18 @@ BERTH = (0.0, -44.5, 0.0)
 
 def ring(material, inner, outer, low, high, sides=64, detail=2):
     profile = [(0.0, inner), (0.0, outer), (high - low, outer), (high - low, inner)]
-    return sh.revolve(material, profile, (0, low, 0), (0, 1, 0), sides, detail)
+    part = sh.revolve(material, profile, (0, low, 0), (0, 1, 0), sides, detail)
+    # One box around a ring would fill its middle, so it is solid as a chain of boxes.
+    part.boxes = []
+    count = 32 if outer > 20 else 8
+    for k in range(count):
+        a = (k + 0.5) * 2 * np.pi / count
+        radial = np.array((np.cos(a), 0.0, np.sin(a)))
+        axes = np.stack([radial, (0.0, 1.0, 0.0), np.cross(radial, (0.0, 1.0, 0.0))], axis=1)
+        centre = radial * (inner + outer) / 2 + (0, (low + high) / 2, 0)
+        half = np.array(((outer - inner) / 2, (high - low) / 2, outer * np.sin(np.pi / count)))
+        part.boxes.append((centre, half, axes))
+    return part
 
 
 def station():
@@ -542,8 +553,8 @@ def station():
     parts.append(ring(DARK, 2.0, 5.0, top, top + 1.2, 24))
     parts.append(ring(GLOW, 4.2, 4.8, top - 0.2, top, 24, 1))
     for side in (-1, 1):
-        parts += sh.tube(HULL, [(side * 8, -20, 0), (side * 14, -30, 0), (side * 14, BERTH[1] - 2, 0)], 0.8, 8)
-        for y in (-32.0, -38.0, BERTH[1] - 2):
+        parts += sh.tube(HULL, [(side * 8, -20, 0), (side * 14, -27, 0), (side * 14, -36, 0)], 0.8, 8)
+        for y in (-29.0, -32.5, -36.0):
             parts.append(sh.box(GLOW, (side * 14, y, 0), (2.0, 0.6, 2.0), 0.1))
     return {"station": parts}
 
@@ -568,8 +579,9 @@ def anchors_text(wrecks):
 
 def solids(parts):
     """A box for every part that is big enough to stop someone; small fittings can be walked through."""
-    return [collision.around_solid(p.faces) for p in parts
-            if p.detail >= 1 and np.ptp(p.faces.reshape(-1, 3), axis=0).max() > 0.6]
+    return [box for p in parts
+            if p.detail >= 1 and np.ptp(p.faces.reshape(-1, 3), axis=0).max() > 0.6
+            for box in getattr(p, "boxes", None) or [collision.around_solid(p.faces)]]
 
 
 def build(assets_dir):

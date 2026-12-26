@@ -3,6 +3,7 @@
 #include "flight/station.h"
 #include "render_assets.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,7 +33,8 @@ private:
     };
     RenderAssets m_assets;
     flight::StationSite m_site;
-    std::vector<Level> m_levels; // finest first
+    std::vector<Level> m_levels;   // finest first
+    physics::Collider m_solid;     // assets/collision/station.ini; the site points at it
 };
 
 } // namespace exo::game

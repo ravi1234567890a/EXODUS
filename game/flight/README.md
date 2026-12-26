@@ -40,8 +40,10 @@ slows down on the way in when heading for the berth (`station.h`). `tests/integr
 takes a contract and leaves.
 
 Choices: it does not orbit, so that finding it is easy; docking is a key press and not a manoeuvre; the radio no longer
-reaches the market from orbit, so that the flight there matters. The ship passes through the station's structure:
-it is not solid yet.
+reaches the market from orbit, so that the flight there matters.
+
+The structure is solid to the ship (`assets/collision/station.ini`): hitting it faster than 10 m/s damages the hull.
+All of it is above the berth, so the way in from the sides and below is open.
 
 ## Controls
 
