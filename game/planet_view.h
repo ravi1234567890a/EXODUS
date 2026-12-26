@@ -56,6 +56,8 @@ public:
     // Lets the animals carry on while something other than the free camera is in charge.
     // Rocks and other things that stop a walker.
     void solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const;
+    // Keeps rocks and plants out of a circle, for what is built there. Positions in the planet surface frame.
+    void keepClear(const dvec3& centre, f64 radius);
     void updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low);
     // Streams terrain for the camera and fills the scene. Between Device::beginFrame and endFrame.
     void render(render::RenderScene& scene, u32 viewportHeight, f64 delta);

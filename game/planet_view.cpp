@@ -219,6 +219,10 @@ void PlanetView::solidsNear(const dvec3& position, f64 radius, std::vector<scatt
     if (m_scenery) m_scenery->solidsNear(position, radius, out);
 }
 
+void PlanetView::keepClear(const dvec3& centre, f64 radius) {
+    if (m_scenery) m_scenery->clearings.push_back({centre, radius});
+}
+
 void PlanetView::updateCreatures(f64 delta, const dvec3& position, f64 loudness, bool low) {
     if (!m_living) return;
     m_creatures->update(delta, {position, loudness, low}, {m_sun, false});

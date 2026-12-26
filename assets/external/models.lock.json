@@ -1,4 +1,44 @@
 {
+  "Barrel_01": {
+    "resolution": "1k",
+    "sha256": {
+      "Barrel_01.bin": "fe8369c1ac796059b62a091c0db7367dc420aa2cee212672e48f991f4208da98",
+      "Barrel_01_1k.gltf": "e084945dedd6a3379c6f3e97842cac89df7169797707e123a5e5b42c135d6888",
+      "textures/Barrel_01_explosive_arm_1k.jpg": "eab507df7719f0e7a3615bd22bb7bc0c09fed83bfc44e72a51451f8069c2d374",
+      "textures/Barrel_01_explosive_diff_1k.jpg": "a7e5a7b03bbe0c9c56bf1ac09b24121a5d19148428e9e6eac326c803fc297098",
+      "textures/Barrel_01_explosive_nor_gl_1k.jpg": "fa4750d64c6f568c8de3e36bc631348710329cf2d6d9c8c87bd2e47a96bc4fcb"
+    }
+  },
+  "Barrel_02": {
+    "resolution": "1k",
+    "sha256": {
+      "Barrel_02.bin": "a9a848743a7616710e2b3aee0b61c6fb69abc3910a150856ad21776a6089f29a",
+      "Barrel_02_1k.gltf": "82204368af4d7211c440e7ebcd30979f48ba349d4439f3bf0212f86d4ba5d9d8",
+      "textures/Barrel_02_arm_1k.jpg": "bd69aa2c5c069482cb48a14aed1f3a1d079bd868d865247206427df5a53202e3",
+      "textures/Barrel_02_diff_1k.jpg": "2dd828ce25b5b6b0ffc9b7901d1778767f1897be1c8004f4ec047fc91742cf12",
+      "textures/Barrel_02_nor_gl_1k.jpg": "f7029669d04979d20bbe1a80d34e689aff4b1ebe1bcc37a3ee62c8e384229a77"
+    }
+  },
+  "barrel_03": {
+    "resolution": "1k",
+    "sha256": {
+      "barrel_03.bin": "10f3202e9ac9acf8dd896f1562c64db58311ffef89efb402d8433e03ad486427",
+      "barrel_03_1k.gltf": "80e2faf48b7423bb522b573e459d99c5656a16763285ec8268e957fc7d41f9b8",
+      "textures/barrel_03_arm_1k.jpg": "2cec2338b36d7322bef55e6a1d0884b223c5ed383cf986a58bfa461478c64c7e",
+      "textures/barrel_03_diff_1k.jpg": "62feb27dfa9a0daf3f323fdc1ddc2d8e4a5996cf2c72fe50197b55c2b9cba7f3",
+      "textures/barrel_03_nor_gl_1k.jpg": "ade97c52985047858a4f38226a9b8a888e3a766ba0434700b4618fb25424c4b6"
+    }
+  },
+  "barrel_stove": {
+    "resolution": "1k",
+    "sha256": {
+      "barrel_stove.bin": "09d7eb63b75a4a214fdb9f03349e5ddf990ea9865b3fbfb3fede6e5ccfa19e68",
+      "barrel_stove_1k.gltf": "33006d0166cda06b377b749553571220c9dcbb6f89d42d123d74d0308cf4df32",
+      "textures/barrel_stove_arm_1k.jpg": "f0ec5ddee6660953cad654e883e641f60e0c814afcbab2fa7c90a75843790145",
+      "textures/barrel_stove_diff_1k.jpg": "7661395a02b37db8dde222dd16947e41fa3b06d2ee9a198c57b6d015222afaeb",
+      "textures/barrel_stove_nor_gl_1k.jpg": "533b75cb95ae236aab74c3a5b8ccbeff567b4a402c5bc3373c20c9afea48d680"
+    }
+  },
   "boulder_01": {
     "resolution": "2k",
     "sha256": {
@@ -7,6 +47,16 @@
       "textures/boulder_01_arm_2k.jpg": "ab52859dde519b4822111aa60916b6d21f8a6966c67b6cec44d1cd0775b8a86a",
       "textures/boulder_01_diff_2k.jpg": "90bbaa17c1fe0254d2b0b6e5148264fa834953a72724d566f14af029eebe3ca3",
       "textures/boulder_01_nor_gl_2k.jpg": "5174b318712ac7725cbcb55d422607f9c66d7f8d035c5412ab897b5939e2db6b"
+    }
+  },
+  "covered_car": {
+    "resolution": "1k",
+    "sha256": {
+      "covered_car.bin": "dcbd7bf82d415e30d02c3e7056013b44729de7b712868b5ab9bf29f2b3b8bc57",
+      "covered_car_1k.gltf": "80b210b08673833a8085812b9ee71286213b2af92654886e5a1a368977265aa7",
+      "textures/covered_car_arm_1k.jpg": "e77f73234311701dd8088ec572e61d4ec7838bd28e9ea13ffe5e28f79da8e085",
+      "textures/covered_car_diff_1k.jpg": "c4616a5c7c1327e4bc127b600e59d9dcb2123f8926f1570a1ca4a068d97f4d34",
+      "textures/covered_car_nor_gl_1k.jpg": "6769694abe28c53e5c35ad1cefdd462b56416e7d89a6bcf5a9d9f6c922b46d05"
     }
   },
   "dead_tree_trunk_02": {
@@ -75,6 +125,16 @@
       "textures/grass_medium_02_arm_2k.jpg": "8878f8c5a6287c265231f0818c437a6f9dcf1d9fc01d085decf07324ecba1fd9",
       "textures/grass_medium_02_diff_2k.jpg": "70c0e294fd94b980d01ed91bde30ab19fe7eeed1f2717088cc88ab20bb115c87",
       "textures/grass_medium_02_nor_gl_2k.jpg": "98ab154f35798b1e28660c28016e9a9f768859efbe86dbcb2c5bff1aebcd6318"
+    }
+  },
+  "industrial_storage_cart": {
+    "resolution": "1k",
+    "sha256": {
+      "industrial_storage_cart.bin": "ae46bc3aceda8234515054b3b4595db14e7eb72148100b5c2cafe1de7393410c",
+      "industrial_storage_cart_1k.gltf": "f420b66b2e56513542b9598f038eb5f5ce120746735997807e58552049884043",
+      "textures/industrial_storage_cart_arm_1k.jpg": "956ee8d02021aba0b5fdbf393029b0aaabd7d29076caa3a5678e394f79adcca1",
+      "textures/industrial_storage_cart_diff_1k.jpg": "7e779d7f7385307ebb332aec41bafff10c21972aaf92382f30cacb16957e7d37",
+      "textures/industrial_storage_cart_nor_gl_1k.jpg": "a4fcd4309516e6005b5f3636399bd801df72fc75986831fad9cc5c31b737070a"
     }
   },
   "island_tree_02": {
@@ -169,6 +229,40 @@
       "textures/namaqualand_stones_01_arm_1k.jpg": "03fe5cc74dd04f81ba52dc0b0be236bd825d9f811b20c0622ec71296e33ffca7",
       "textures/namaqualand_stones_01_diff_1k.jpg": "d7e5de69810c991fd71df0edd0d2c40408b906ab72a7263ca02ea8118d75ce74",
       "textures/namaqualand_stones_01_nor_gl_1k.jpg": "94dd39818d510b6db680866eec82ffb1afafb4058c521b2722e906042576f842"
+    }
+  },
+  "old_military_compressor": {
+    "resolution": "1k",
+    "sha256": {
+      "old_military_compressor.bin": "cb4f99372897713112e468283fa399a4122adf145b8059c8d57b057def4408a3",
+      "old_military_compressor_1k.gltf": "dd43d023cf1005bc4f71fb6e32fc7f28aa648c40221478f570adf8b6341ad6be",
+      "textures/alpha.png": "2f1bed1eb907b2ddcdc7a96b6f9e1564b87f31812bb04d15109220d0cd511734",
+      "textures/old_military_compressor_arm_1k.jpg": "41a93c81e36e45073de5985de94afde0bcd83ce68c00cea2f5398aafe015e4d2",
+      "textures/old_military_compressor_diff_1k.jpg": "cb02b7b02cee27c7f04187be26b9a9079a58725353c56726c939b051178424a4",
+      "textures/old_military_compressor_nor_gl_1k.jpg": "f7e289152c3edf5c4edd406ac470b9d69412dceb8c700a5d7b3e5e0cb7f6e7b8"
+    }
+  },
+  "old_military_crate": {
+    "resolution": "1k",
+    "sha256": {
+      "old_military_crate.bin": "80eb5ad690aaa6f4f401df0f8e323666bf8f3f9943c7cb703eb37002f5084ce1",
+      "old_military_crate_1k.gltf": "ef4b69dca61542c4d724c4807233161129150220695742b5137ed65d8d2e1f24",
+      "textures/old_military_crate_arm_1k.jpg": "7b3a94f18f15783d9940fe4bd25316e8daffd0bdcbdfbe3e234b3cbb636bf5da",
+      "textures/old_military_crate_diff_1k.jpg": "9e74a72787364fee09a450e442db97a687d237051e98f8ed709af516434e895d",
+      "textures/old_military_crate_nor_gl_1k.jpg": "88935171626be79c4a44d0c52a33bc8d88b7b232ae48157d639a9ada0ab6e92b"
+    }
+  },
+  "outdoor_table_chair_set_01": {
+    "resolution": "1k",
+    "sha256": {
+      "outdoor_table_chair_set_01.bin": "d62458c79c6c902d1195bff875e42bf7579c6b309c6b96f9cd7543af43170220",
+      "outdoor_table_chair_set_01_1k.gltf": "1b718deb56a9f07b260a5f95926fb7caa5fd27918cacca283414c840e46415f2",
+      "textures/outdoor_table_chair_set_01_chair_arm_1k.jpg": "71ac20bb124af45c3ff2fc5eee11d7c9d277ac245ac14ee4ba87291bb768937d",
+      "textures/outdoor_table_chair_set_01_chair_diff_1k.jpg": "60ed02a2c36098069235ad82937b2602e8940346f1d6a75c6386e78e03dbacb3",
+      "textures/outdoor_table_chair_set_01_chair_nor_gl_1k.jpg": "9b57cd67775146b0865f3e5409b54661080625789042846569f7f65ab37258b3",
+      "textures/outdoor_table_chair_set_01_table_arm_1k.jpg": "fecbe0e42db83d6f0ee8186afece1fd5c3a5834ff07926c00ac18468757d4377",
+      "textures/outdoor_table_chair_set_01_table_diff_1k.jpg": "7743a55a3a646ebdd9969e72594cb8b94e318d38956f2172a5e6934609a68bf4",
+      "textures/outdoor_table_chair_set_01_table_nor_gl_1k.jpg": "e30e3f639bea22013149e73bcbaeb95805bf831c7b93b80ab83a33e42672b044"
     }
   },
   "quiver_tree_02": {

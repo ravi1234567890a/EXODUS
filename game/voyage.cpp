@@ -82,8 +82,7 @@ Status Voyage::build(u32 body) {
             view.desert = there.desc;
         view.sites.clear();
         // Down on the day side, with the sun well up and to one side, so that the ground shows its shape.
-        const dvec3 sun = m_sky->sunDirection();
-        view.startUp = glm::normalize(sun + 1.2 * tangentFrame(sun).east);
+        view.startUp = place::arrivalSite(m_sky->sunDirection()); // beside an outpost
     }
     auto world = BodyWorld::create(m_context, view, m_content);
     if (!world) return Error{world.error()};
@@ -192,6 +191,7 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
     m_sky->render(scene, viewportHeight);
     m_world->ship().render(scene);
     m_world->play().render(scene, viewportHeight);
+    m_world->place().render(scene, viewportHeight, delta);
     return Ok{};
 }
 

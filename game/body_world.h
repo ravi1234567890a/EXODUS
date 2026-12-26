@@ -1,6 +1,7 @@
 #pragma once
 // Everything that belongs to the one body the player is at: its ground and what grows on it, the ship parked or
 // flying there, and the story played on it. Going to another body destroys this and creates the next one.
+#include "place_view.h"
 #include "play_view.h"
 #include "planet_view.h"
 #include "ship_mode.h"
@@ -20,6 +21,7 @@ struct BodyWorldContext { // what outlives the worlds
     Hud& hud;
     std::string assetDirectory;
     std::string savePath;
+    std::map<std::string, place::Place> places; // game/data/places.ini
 };
 
 class BodyWorld : NonCopyable {
@@ -31,6 +33,7 @@ public:
     [[nodiscard]] PlanetView& planet() { return *m_planet; }
     [[nodiscard]] ShipMode& ship() { return *m_ship; }
     [[nodiscard]] PlayView& play() { return *m_play; }
+    [[nodiscard]] PlaceView& place() { return *m_place; }
 
 private:
     BodyWorld() = default;
@@ -39,6 +42,7 @@ private:
     std::unique_ptr<PlanetView> m_planet;
     std::unique_ptr<ShipMode> m_ship;
     std::unique_ptr<PlayView> m_play;
+    std::unique_ptr<PlaceView> m_place;
 };
 
 } // namespace exo::game

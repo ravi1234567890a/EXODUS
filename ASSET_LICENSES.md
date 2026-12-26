@@ -115,6 +115,15 @@ All are Poly Haven scans or models under CC0, downloaded as glTF with 2K texture
 | [fir_sapling_medium](https://polyhaven.com/a/fir_sapling_medium) | Poly Haven | Rob Tuytel, Rico Cilliers | CC0-1.0 | boreal forest | Pine or fir tree | 1K | 2026-12-23 |
 | [namaqualand_stones_01](https://polyhaven.com/a/namaqualand_stones_01) | Poly Haven | Greg Zaal, Jenelle van Heerden | CC0-1.0 | desert | Pebbles | 1K | 2026-12-23 |
 | [stone_01](https://polyhaven.com/a/stone_01) | Poly Haven | Dario Barresi, Rico Cilliers | CC0-1.0 | rock | Pebble | 1K | 2026-12-23 |
+| [covered_car](https://polyhaven.com/a/covered_car) | Poly Haven | MP | CC0-1.0 | outpost | A vehicle under a tarpaulin, at the desert outpost | 1K | 2026-12-26 |
+| [Barrel_01](https://polyhaven.com/a/Barrel_01) | Poly Haven | Jorge Camacho | CC0-1.0 | outpost | Fuel drum at the outposts | 1K | 2026-12-26 |
+| [Barrel_02](https://polyhaven.com/a/Barrel_02) | Poly Haven | Jorge Camacho | CC0-1.0 | outpost | Fuel drum at the outposts | 1K | 2026-12-26 |
+| [barrel_03](https://polyhaven.com/a/barrel_03) | Poly Haven | Serhii Khromov | CC0-1.0 | outpost | Fuel drum at the desert outpost | 1K | 2026-12-26 |
+| [old_military_crate](https://polyhaven.com/a/old_military_crate) | Poly Haven | Jack Mavar | CC0-1.0 | outpost | Stores at the outposts | 1K | 2026-12-26 |
+| [industrial_storage_cart](https://polyhaven.com/a/industrial_storage_cart) | Poly Haven | Jule Bielitz | CC0-1.0 | outpost | Stores cart at the outposts | 1K | 2026-12-26 |
+| [barrel_stove](https://polyhaven.com/a/barrel_stove) | Poly Haven | MP | CC0-1.0 | outpost | Stove at the desert outpost | 1K | 2026-12-26 |
+| [outdoor_table_chair_set_01](https://polyhaven.com/a/outdoor_table_chair_set_01) | Poly Haven | James Ray Cock | CC0-1.0 | outpost | Table and chairs at the desert outpost | 1K | 2026-12-26 |
+| [old_military_compressor](https://polyhaven.com/a/old_military_compressor) | Poly Haven | Brian Speight | CC0-1.0 | outpost | Compressor at the moon camp | 1K | 2026-12-26 |
 <!-- END GENERATED MODEL TABLE -->
 
 
@@ -143,4 +152,9 @@ licence and uploader; only clips marked CC0 are used.
 | birds | [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb | CC0-1.0 | Birds by day | 2026-12-26 |
 | insects | [crickets](https://freesound.org/s/129678/) | FreethinkerAnon | CC0-1.0 | Crickets by night | 2026-12-26 |
 | desert_wind | [Wind_Arctic_Storm_Breeze-001.wav](https://freesound.org/s/407013/) | erothebest | CC0-1.0 | Wind of the desert planet | 2026-12-26 |
+| suit | [Mask Breathing Sound ](https://freesound.org/s/256519/) | Kodack | CC0-1.0 | Breathing in the suit, where there is no air | 2026-12-26 |
+| outpost | [Compressors #2.ogg](https://freesound.org/s/253628/) | KingBowser | CC0-1.0 | Machinery running at an outpost | 2026-12-26 |
+| station | [Fan_Ventilation_Mono 4.wav](https://freesound.org/s/241701/) | addiofbaddi | CC0-1.0 | Hum near the station | 2026-12-26 |
+| radio | [Computer Beeps and Signals](https://freesound.org/s/351257/) | Kinoton | CC0-1.0 | Signal chirps near the station | 2026-12-26 |
+| flyby | [Jet Plane 6 (cleanest recording)](https://freesound.org/s/251962/) | cliftonmcarlson | CC0-1.0 | A craft going over | 2026-12-26 |
 <!-- END GENERATED SOUND TABLE -->

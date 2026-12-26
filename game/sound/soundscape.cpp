@@ -12,7 +12,9 @@ const char* Soundscape::fileName(int name) {
     static constexpr const char* kNames[] = {"wind",       "engine_hum", "engine_whine", "footstep_1",
                                              "footstep_2", "footstep_3", "scan",         "collect",
                                              "touchdown",  "crash",      "gear",         "bike_motor",
-                                             "birds",      "insects",    "desert_wind"};
+                                             "birds",      "insects",    "desert_wind",
+                                             "suit",       "outpost",    "station",
+                                             "radio",      "flyby"};
     static_assert(std::size(kNames) == Count);
     return kNames[name];
 }
@@ -58,6 +60,22 @@ void Soundscape::update(const Heard& heard, f64 delta) {
     loop(Birds, air * quiet * heard.life * day);
     loop(Insects, air * quiet * heard.life * (1.0 - day));
     loop(DesertWind, air * quiet * heard.barren);
+
+    // Where there is no air nothing outside is heard: what is left is the suit, and through the ground and the hull
+    // whatever hums close by.
+    loop(Suit, heard.vacuum && heard.onFoot ? 0.6 : 0.0, heard.running ? 1.2 : 1.0);
+    loop(Outpost, heard.outpost * (heard.vacuum ? 0.3 : 1.0) * (heard.piloting && !heard.landed ? 0.0 : 1.0));
+    loop(Station, heard.station * 0.8);
+    // Now and then, near the station, somebody on the radio.
+    m_untilRadio = heard.station > 0.2 ? m_untilRadio - delta : 4.0;
+    if (m_untilRadio <= 0.0) {
+        play(Radio, static_cast<f32>(0.3 + 0.3 * heard.station));
+        m_untilRadio = 11.0;
+    }
+    // Once for each craft that comes close, if there is air to carry it.
+    const bool near = heard.passing > (m_flew ? 0.15 : 0.45) && !heard.vacuum;
+    if (near && !m_flew) play(Flyby, static_cast<f32>(0.4 + 0.5 * heard.passing));
+    m_flew = near;
 
     shipNoises(heard);
 

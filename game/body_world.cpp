@@ -21,7 +21,15 @@ Result<std::unique_ptr<BodyWorld>> BodyWorld::create(const BodyWorldContext& con
     if (!play) return Error{play.error()};
     world->m_play = std::move(*play);
     world->m_play->session().useShip();
-    world->m_ship->setHulls(world->m_play->hulls());
+    auto place = PlaceView::create(context.renderer, *world->m_planet, context.assetDirectory, context.places,
+                                   world->m_ship->shipPosition());
+    if (!place) return Error{place.error()};
+    world->m_place = std::move(*place);
+
+    std::vector<flight::Hull> hulls = world->m_play->hulls();
+    const std::vector<flight::Hull> built = world->m_place->hulls();
+    hulls.insert(hulls.end(), built.begin(), built.end());
+    world->m_ship->setHulls(std::move(hulls));
     return world;
 }
 

@@ -527,6 +527,7 @@ Heard ShipMode::heard(const dvec3& sun) const {
     const dvec3 ears = m_view.position();
     const f64 height = glm::length(ears) - planet.radius;
     h.air = planet.atmosphereHeight > 0.0 ? glm::clamp(1.0 - height / planet.atmosphereHeight, 0.0, 1.0) : 0.0;
+    h.vacuum = planet.atmosphereHeight <= 0.0;
     const dvec3 up = glm::normalize(ears);
     h.sun = glm::dot(sun, up);
     if (planet.atmosphereHeight > 0.0) {

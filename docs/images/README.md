@@ -49,3 +49,7 @@ cmake --build --preset linux-release --target exodus
 xvfb-run -a -s "-screen 0 1920x1080x24" build/linux-release/bin/Exodus --size 1920x1080 --frames 120 \
     --fixed-delta 0.05 --screenshot moon.png
 ```
+
+`desert-planet.jpg`, `moon.jpg` and `station.jpg` were rendered again on 2026-12-26, with the outposts, traffic and
+station lamps of `assets/places/places.ini`: the first two at 1280x720 by the game itself as above, the station by
+`exodus_shoot` as `27-station`.
