@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the player ship, the three wrecks of the Meridian and the hover bike.
+"""Build the player ship, the three wrecks of the Meridian, the hover bike and the station in orbit.
 
     python tools/assets/build_craft.py      # writes assets/models/*.emodel
 
@@ -482,12 +482,79 @@ def bike():
     return {"bike": parts}
 
 
+# --- Kestrel Relay, the station in orbit -----------------------------------------------------------------------
+# Origin at the middle of the hub, +Y away from the planet. The docking arm hangs below; a ship berths under it, at
+# BERTH (the flight code holds the same numbers, game/flight/station.h).
+BERTH = (0.0, -44.5, 0.0)
+
+
+def ring(material, inner, outer, low, high, sides=64, detail=2):
+    profile = [(0.0, inner), (0.0, outer), (high - low, outer), (high - low, inner)]
+    return sh.revolve(material, profile, (0, low, 0), (0, 1, 0), sides, detail)
+
+
+def station():
+    parts = [sh.cylinder(HULL, (0, -20, 0), (0, 20, 0), 12.0, 32),
+             sh.cylinder(WORN, (0, 20, 0), (0, 26, 0), 8.0, 24),
+             sh.cylinder(DARK, (0, -23, 0), (0, -20, 0), 9.0, 24)]
+    for y in (-14.0, 14.0):
+        parts.append(ring(ACCENT, 11.8, 12.8, y - 1.0, y + 1.0, 32, 1))
+    # The habitat ring on four spokes, with rows of lit windows.
+    parts.append(ring(HULL, 50.0, 58.0, -4.0, 4.0))
+    parts.append(ring(ACCENT, 57.8, 58.4, -1.0, 1.0, 64, 1))
+    for k in range(4):
+        a = k * np.pi / 2 + np.pi / 4
+        out = np.array((np.cos(a), 0.0, np.sin(a)))
+        parts.append(sh.cylinder(BARE, out * 11.0, out * 51.0, 2.2, 12))
+        for side in (-1, 1):
+            parts += sh.tube(DARK, [out * 11.0 + (0, side * 12.0, 0), out * 50.5 + (0, side * 3.0, 0)], 0.4, 6,
+                             detail=1)
+    for k in range(48):
+        a = k * np.pi / 24
+        out = np.array((np.cos(a), 0.0, np.sin(a)))
+        turn = (0, -np.degrees(a), 0)
+        for y in (-2.4, 2.4):
+            parts.append(sh.box(GLOW, out * 58.05 + (0, y, 0), (0.2, 0.9, 3.0), turn=turn,
+                                detail=2 if k % 4 == 0 else 1))
+    for k in range(12):
+        a = k * np.pi / 6
+        out = np.array((np.cos(a), 0.0, np.sin(a)))
+        parts.append(sh.box(WORN if k % 3 == 0 else DARK, out * 54.0 + (0, 5.0, 0), (6.0, 2.0, 6.0), 0.3,
+                            (0, -np.degrees(a), 0), 1))
+    # Two solar wings beyond the ring.
+    for side in (-1, 1):
+        parts.append(sh.cylinder(BARE, (side * 57.0, 0, 0), (side * 118.0, 0, 0), 0.9, 10))
+        for x in (72.0, 90.0, 108.0):
+            for z in (-13.0, 13.0):
+                parts.append(sh.box(DARK, (side * x, 0, z), (16.0, 0.3, 23.0)))
+                for dz in (-11.6, 11.6):
+                    parts.append(sh.box(BARE, (side * x, 0, z + dz), (16.4, 0.8, 1.0)))
+                parts.append(sh.box(BARE, (side * x, 0.25, z), (0.3, 0.2, 23.0), detail=1))
+        for z in (-24.5, 0.0, 24.5):  # lamps at the wing tips, so that the wings show at night
+            parts.append(sh.box(GLOW, (side * 117.5, 0, z), (1.5, 1.0, 1.5), 0.2))
+    # Mast and dish.
+    parts += sh.tube(BARE, [(0, 26, 0), (0, 48, 0)], 0.6, 8)
+    parts.append(sh.revolve(HULL, [(0.0, 0.5), (2.0, 7.0), (2.4, 6.8), (0.6, 0.5)], (0, 34, 0), (0.4, 0.8, 0.4), 24))
+    parts.append(sh.box(GLOW, (0, 48.5, 0), (1.2, 1.2, 1.2), 0.3))
+    # The docking arm, its clamp, and two lamp booms that frame the berth from the sides.
+    top = BERTH[1] + 4.0
+    parts.append(sh.cylinder(BARE, (0, -23, 0), (0, top, 0), 2.0, 16))
+    parts.append(ring(DARK, 2.0, 5.0, top, top + 1.2, 24))
+    parts.append(ring(GLOW, 4.2, 4.8, top - 0.2, top, 24, 1))
+    for side in (-1, 1):
+        parts += sh.tube(HULL, [(side * 8, -20, 0), (side * 14, -30, 0), (side * 14, BERTH[1] - 2, 0)], 0.8, 8)
+        for y in (-32.0, -38.0, BERTH[1] - 2):
+            parts.append(sh.box(GLOW, (side * 14, y, 0), (2.0, 0.6, 2.0), 0.1))
+    return {"station": parts}
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
 def anchors_text(wrecks):
     """Where the game finds doors and things to use, in each model's own metres."""
     lines = ["# Written by tools/assets/build_craft.py. Positions in model space, metres, +Y up.",
              "# The way in of every wreck faces +Z. Names of things to use match game/data/first_planet.ini.", "",
-             "[ship]", "hatch = -2 -1 -1", f"cockpit_eye = {SHIP_EYE[0]:g} {SHIP_EYE[1]:g} {SHIP_EYE[2]:g}"]
+             "[ship]", "hatch = -2 -1 -1", f"cockpit_eye = {SHIP_EYE[0]:g} {SHIP_EYE[1]:g} {SHIP_EYE[2]:g}",
+             "", "[station]", f"berth = {BERTH[0]:g} {BERTH[1]:g} {BERTH[2]:g}"]
     used = {"wreck_bow": "bow_manifest", "wreck_habitat": "habitat_recorder", "wreck_core": "core_engine"}
     for name, (length, high) in wrecks.items():
         use_z = -length / 2 + (4.8 if name == "wreck_core" else 3.0)
@@ -506,7 +573,7 @@ def solids(parts):
 
 
 def build(assets_dir):
-    models = {"ship": ship(), "hover_bike": bike()}
+    models = {"ship": ship(), "hover_bike": bike(), "station": station()}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
@@ -522,7 +589,7 @@ def build(assets_dir):
 
 
 def main(argv=None, assets_dir=bt.ASSETS):
-    parser = argparse.ArgumentParser(description="Build the ship, wrecks and bike.")
+    parser = argparse.ArgumentParser(description="Build the ship, wrecks, bike and station.")
     parser.parse_args(argv)
     build(assets_dir)
     return 0

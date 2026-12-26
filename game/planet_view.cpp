@@ -3,6 +3,7 @@
 #include "planet/crater_surface.h"
 #include "planet/desert_surface.h"
 
+#include "core/profiler.h"
 #include "core/random.h"
 #include "render/biome_materials.h"
 #include "render/terrain_renderer.h"
@@ -251,18 +252,31 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
     m_uploadsLeft = kUploadsPerFrame;
     const terrain::LodView view{m_position,
                                 viewportHeight / (2.0 * std::tan(0.5 * f64{scene.camera.verticalFov}))};
-    const terrain::LodFrame& lod = m_terrain->update(view, delta);
-    if (m_scenery) m_scenery->stream(m_position);
-    m_scheduler->update();
+    const terrain::LodFrame& lod = [&]() -> const terrain::LodFrame& {
+        PROFILE_ZONE("terrain selection");
+        return m_terrain->update(view, delta);
+    }();
+    if (m_scenery) {
+        PROFILE_ZONE("scenery streaming");
+        m_scenery->stream(m_position);
+    }
+    {
+        PROFILE_ZONE("streaming jobs and uploads");
+        m_scheduler->update();
+    }
     // Only the eye is lifted, so the lift ends when finer terrain arrives.
     const dvec3 eye = aboveDrawnGround(m_position);
     scene.camera.position = eye;
-    if (m_scenery) m_scenery->draw(scene, view.pixelsPerRadian);
+    if (m_scenery) {
+        PROFILE_ZONE("scenery draw list");
+        m_scenery->draw(scene, view.pixelsPerRadian);
+    }
 
     scene.terrain.morph = lod.morph;
     for (const terrain::DrawnPatch& d : lod.drawn)
         scene.terrain.items.push_back({unpack(m_terrain->uploaded(d.id)), d});
     m_drawn = static_cast<u32>(lod.drawn.size());
+    PROFILE_ZONE("creatures");
     m_creatures->render(scene, eye);
 }
 

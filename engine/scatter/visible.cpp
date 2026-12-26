@@ -3,13 +3,19 @@
 #include "core/random.h"
 
 #include <algorithm>
+#include <bit>
+#include <functional>
 
 namespace exo::scatter {
 
 void selectVisible(std::span<const ScatterCell* const> cells, const CollectedSet& collected,
                    std::span<const KindShapes> kinds, const dvec3& camera, f64 pixelsPerRadian,
                    const ViewSettings& settings, std::vector<Visible>& out) {
-    out.clear();
+    // Reused from frame to frame.
+    static thread_local std::vector<Visible> found;
+    static thread_local std::vector<u64> order;
+    found.clear();
+    order.clear();
     for (const ScatterCell* cell : cells)
         collected.forEachPresent(*cell, [&](const Instance& object) {
             if (object.kind >= kinds.size() || kinds[object.kind].variants.empty()) return;
@@ -24,13 +30,22 @@ void selectVisible(std::span<const ScatterCell* const> cells, const CollectedSet
             const f64 allowed = settings.pixelError * distance / (pixelsPerRadian * scale);
             u16 lod = 0;
             while (lod + 1u < shape.lodErrors.size() && shape.lodErrors[lod + 1u] <= allowed) ++lod;
-            out.push_back({position, object.rotation, static_cast<f32>(scale), object.kind, variant, lod,
-                           static_cast<f32>(pixels), distance < settings.nearMetres});
+            const bool near = distance < settings.nearMetres;
+            // Near ones first, then by size on screen. A positive float's bits sort as the float does.
+            const u32 rank = std::bit_cast<u32>(static_cast<f32>(pixels)) | (near ? 0x8000'0000u : 0u);
+            order.push_back(u64{rank} << 32 | static_cast<u32>(found.size()));
+            found.push_back({position, object.rotation, static_cast<f32>(scale), object.kind, variant, lod,
+                             static_cast<f32>(pixels), near});
         });
 
-    std::sort(out.begin(), out.end(), [](const Visible& a, const Visible& b) {
-        return a.near != b.near ? a.near : a.pixels > b.pixels;
-    });
+    // Every object takes at least one part, so no more than maxParts can be kept: only those need sorting.
+    const size_t most = std::min<size_t>(order.size(), settings.maxParts);
+    const auto end = order.begin() + static_cast<std::ptrdiff_t>(most);
+    if (most < order.size()) std::nth_element(order.begin(), end, order.end(), std::greater<>());
+    std::sort(order.begin(), end, std::greater<>());
+    out.clear();
+    out.reserve(most);
+    for (auto it = order.begin(); it != end; ++it) out.push_back(found[static_cast<u32>(*it)]);
     const auto shape = [&](const Visible& v) -> const Shape& { return kinds[v.kind].variants[v.variant]; };
     // First everything at its coarsest, to see how many fit at all.
     u32 parts = 0;

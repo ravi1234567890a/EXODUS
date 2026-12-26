@@ -101,6 +101,7 @@ public:
     void reportAtShip();                       // pays a finished job
     // The relay station (station.cpp). It answers from orbit, once the story allows and nobody is after the player.
     [[nodiscard]] bool stationOpen() const;
+    [[nodiscard]] std::string stationRefusal() const; // why the berth is shut; empty while it is open
     [[nodiscard]] std::vector<Offer> stationOffers(); // ids "station:..."; moves the market on if it is time
     bool stationBuy(const std::string& id);
     [[nodiscard]] std::string contractText() const;         // what is left to do; empty without a contract

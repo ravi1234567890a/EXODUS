@@ -20,6 +20,8 @@ The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted pla
 
 Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
 
+To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
+
 Linux builds exist for development and automated tests; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documents
