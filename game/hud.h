@@ -43,8 +43,11 @@ struct HudData {
     f64 scanProgress = 0;
     std::vector<std::string> messages; // oldest first
     u64 messageCount = 0;              // ever posted
+    std::vector<std::pair<std::string, std::string>> calls; // speaker and words, oldest first
+    u64 callCount = 0;                                      // ever made
     std::string wanted;                // empty when nobody is looking
     i64 heat = 0, maxHeat = 3;
+    bool accounts = true; // credits, debt and cargo mean something yet
     std::vector<std::string> standings;
     i64 credits = 0, debt = 0, cargo = 0, capacity = 0;
     std::vector<std::string> cargoItems;
@@ -58,8 +61,9 @@ public:
     // All that is shown on the way between bodies.
     void drawTravel(const std::string& destination, f64 metres);
     void draw(const HudData& data, const render::Camera& camera, f64 delta);
-    // Over everything else, while the game is paused.
-    void drawMenu(const PauseMenu& menu);
+    // Over everything else, on the title screen or while the game is paused. `log` is every radio line heard,
+    // speaker and words, oldest first.
+    void drawMenu(const PauseMenu& menu, const std::vector<std::pair<std::string, std::string>>& log);
     // The entry of the menu, as last drawn, under a point in the display's coordinates.
     [[nodiscard]] std::optional<size_t> menuEntryAt(f64 x, f64 y) const;
 
@@ -71,7 +75,9 @@ private:
     ImFont *m_text = nullptr, *m_bold = nullptr;
     std::vector<Message> m_messages;
     std::vector<Box> m_menuEntries;
-    u64 m_seen = 0;
+    u64 m_seen = 0, m_callsSeen = 0;
+    std::vector<std::pair<std::string, std::string>> m_waiting; // radio lines not yet shown
+    f64 m_callAge = 0.0;                                        // of the one shown, the first of m_waiting
     f64 m_modeAge = 0; // seconds since getting in or out, for the controls list
     bool m_wasOnFoot = false;
     bool m_wasRiding = false;

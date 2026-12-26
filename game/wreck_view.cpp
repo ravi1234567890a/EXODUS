@@ -53,11 +53,14 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
             if (!at) return Error{at.error()};
             mark.scanPoint = *at;
         }
+        Place spot{site.id, wreck.position + wreck.orientation * dvec3(19.0, 0.0, 12.0), {}};
         bool used = false;
         for (const auto& [id, thing] : content.interactables) {
             if (thing.site != site.id) continue;
             auto at = anchor(id);
             if (!at) return Error{at.error()};
+            // The crate lies on the floor, off to one side of the thing to use, which is 1.2 m above it.
+            spot.crate = Pose{*at + wreck.orientation * dvec3(1.7, -1.2, 0.6), quat(wreck.orientation)};
             gameplay::Landmark one = mark;
             one.interactable = id;
             one.usePoint = *at;
@@ -65,6 +68,7 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
             used = true;
         }
         if (!used) view->m_landmarks.push_back(mark);
+        view->m_places.push_back(std::move(spot));
 
         for (i64 i = 1; i <= site.wardens; ++i) {
             auto at = anchor("guard_" + std::to_string(i));

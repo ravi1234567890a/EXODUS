@@ -5,7 +5,8 @@
 
 namespace exo::game {
 namespace {
-constexpr f64 kBeaconHeight = 300.0; // metres: how tall the line over an unvisited site is
+constexpr f32 kHighlight = 350.0f;   // cd/m2 on the deposit aimed at: enough to read in daylight
+constexpr f64 kFlash = 1.6;          // seconds from one flash of a beacon lamp to the next
 constexpr f64 kTrailStart = 0.6;     // share of the way from the landing area to the Bow that is past the herd
 } // namespace
 
@@ -41,9 +42,13 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
-    auto deposits = DepositView::create(renderer, assetDirectory);
-    if (!deposits) return Error{deposits.error()};
-    view->m_deposits = std::move(*deposits);
+    for (const auto& [prop, name, highlight] :
+         {std::tuple{&view->m_deposits, "deposits", kHighlight}, {&view->m_warden, "warden", 0.0f},
+          {&view->m_crate, "crate", 0.0f}, {&view->m_mast, "mast", 0.0f}}) {
+        auto made = PropModel::create(renderer, assetDirectory, name, highlight);
+        if (!made) return Error{made.error()};
+        *prop = std::move(*made);
+    }
     // The station hangs over the landing area. Only the home planet has one, and only it has story sites.
     if (!planet.sites().empty()) {
         auto station = StationView::create(renderer, assetDirectory,
@@ -55,22 +60,6 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     view->m_session->setWorld(planet.world());
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
-    // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
-    auto body = view->m_assets.mesh(render::makeSphere(0.6f, 16, 24));
-    if (!body) return Error{body.error()};
-    auto eye = view->m_assets.mesh(render::makeSphere(0.18f, 8, 12));
-    if (!eye) return Error{eye.error()};
-    view->m_wardenBody = *body;
-    view->m_wardenEye = *eye;
-    MaterialDef paint;
-    paint.baseColor = vec3(0.08f, 0.09f, 0.1f);
-    paint.metallic = 0.9f;
-    paint.roughness = 0.35f;
-    view->m_wardenPaint = view->m_assets.material(paint);
-    paint.emissive = vec3(400.0f, 2500.0f, 5000.0f);
-    view->m_eyeCalm = view->m_assets.material(paint);
-    paint.emissive = vec3(9000.0f, 600.0f, 200.0f);
-    view->m_eyeAlert = view->m_assets.material(paint);
     if (!planet.sites().empty()) {
         const planet::PlacedSite& home = planet.sites().front();
         view->m_session->setHome(home.direction * (planet.surface().desc().radius + home.elevation));
@@ -115,6 +104,13 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
         buttons = {input.down("foot.scan"), input.pressed("foot.collect"), input.pressed("foot.repair"),
                    input.pressed("foot.use")};
     m_session->update(view, buttons, delta, creature);
+    m_time += delta;
+    const auto& wardens = m_session->wardens().all();
+    const bool alarmed = std::any_of(wardens.begin(), wardens.end(), [](const gameplay::Warden& w) {
+        return w.sees || w.mode == gameplay::Warden::Mode::Chasing;
+    });
+    m_alarm |= alarmed && !std::exchange(m_alarmed, alarmed);
+    m_alarmed = alarmed;
     if (input.pressed("ui.help")) m_hud.toggleHelp();
     // The offer on screen, answered by number. The first one, if there are several. With none, the numbers are for
     // the factions' services.
@@ -153,24 +149,41 @@ void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {
     m_camera = scene.camera;
     m_wrecks->render(scene, viewportHeight);
     if (m_station) m_station->render(scene, viewportHeight);
-    for (const gameplay::Landmark& l : m_session->landmarks()) {
-        if (l.interactable.empty() || m_session->rules().state().used.contains(l.interactable)) continue;
-        const dvec3 up = glm::normalize(l.usePoint);
-        scene.debugLine(l.usePoint + up * 30.0, l.usePoint + up * kBeaconHeight, vec4(1.0f, 0.8f, 0.2f, 1.0f));
+    const PlanetDesc& planet = m_planet.surface().desc();
+    const auto ground = [&](const dvec3& direction) {
+        return direction * (planet.radius + m_planet.surface().elevation(direction, 1.0));
+    };
+    // A distress mast beside each wreck, flashing until what the wreck holds has been taken.
+    const gameplay::GameState& state = m_session->rules().state();
+    const bool flash = std::fmod(m_time, kFlash) < 0.5 * kFlash;
+    for (const WreckView::Place& place : m_wrecks->places()) {
+        bool searched = true;
+        for (const gameplay::Landmark& l : m_session->landmarks())
+            if (l.site == place.site && !l.interactable.empty()) searched &= state.used.contains(l.interactable);
+        const dvec3 foot = ground(glm::normalize(place.mast));
+        m_mast->draw(scene, !searched && flash ? "lit" : "dark", foot, standingAt(foot, 0.0), viewportHeight);
     }
+    // The crate a salvage job is after, on the wreck's floor beside what was there to begin with.
+    if (const gameplay::Job* job = m_session->rules().job();
+        job && job->goal == gameplay::Job::Goal::Salvage && state.jobProgress < job->count)
+        for (const WreckView::Place& place : m_wrecks->places())
+            if (place.site == job->target && place.crate)
+                m_crate->draw(scene, "crate", place.crate->position, place.crate->orientation, viewportHeight);
     for (const gameplay::Warden& w : m_session->wardens().all()) {
-        render::MeshInstance part;
-        part.mesh = m_wardenBody;
-        part.material = m_wardenPaint;
-        part.position = w.position;
-        scene.instances.push_back(part);
-        part.mesh = m_wardenEye;
-        part.material = w.sees || w.mode == gameplay::Warden::Mode::Chasing ? m_eyeAlert : m_eyeCalm;
-        part.position = w.position + w.facing * 0.55;
-        scene.instances.push_back(part);
+        const dvec3 up = glm::normalize(w.position);
+        const TangentFrame here = tangentFrame(up);
+        const f64 heading = std::atan2(glm::dot(w.facing, here.east), glm::dot(w.facing, here.north));
+        // Each bobs on its thrusters out of step with the others.
+        const f64 bob = 0.07 * std::sin(2.3 * m_time + glm::dot(w.post, dvec3(0.7, 1.3, 0.9)));
+        const bool alert = w.sees || w.mode == gameplay::Warden::Mode::Chasing;
+        m_warden->draw(scene, alert ? "alert" : "calm", w.position + up * bob, standingAt(w.position, heading),
+                       viewportHeight);
     }
     const gameplay::Deposit* target = m_session->target();
-    m_deposits->render(scene, m_planet.surface(), m_session->nearby(), target ? target->id : 0, viewportHeight);
+    for (const gameplay::Deposit& d : m_session->nearby())
+        m_deposits->draw(scene, d.scannable, ground(d.direction),
+                         standingAt(d.direction, static_cast<f64>(d.id % 628) / 100.0), viewportHeight,
+                         target && d.id == target->id);
 }
 
 void PlayView::drawHud(const ShipMode& ship, f64 delta) {
@@ -199,8 +212,11 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     if (const std::string job = rules.jobText(); !job.empty()) data.objectives.push_back({"Job", job});
     if (const std::string c = rules.contractText(); !c.empty()) data.objectives.push_back({"Contract", c});
     const dvec3 eye = m_planet.position();
+    // The first screen says one thing at a time: the wrecks are marked once a working scanner has picked them up, and
+    // money, cargo and factions show once there is something to say about them.
+    const bool scanner = state.upgrades.contains("scanner_repaired");
     for (const gameplay::Landmark& l : m_session->landmarks()) {
-        if (l.interactable.empty() || state.used.contains(l.interactable)) continue;
+        if (!scanner || l.interactable.empty() || state.used.contains(l.interactable)) continue;
         for (const gameplay::Site& site : m_content.sites)
             if (site.id == l.site)
                 data.markers.push_back(
@@ -248,13 +264,21 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         if (!line.empty()) data.prompt += (data.prompt.empty() ? "" : "\n") + line;
         if (data.ship.docked) data.servicesTitle = name;
     }
+    // Before the story gets going, a list in which nothing can be had is not worth showing.
+    if (!scanner && !data.ship.docked &&
+        std::all_of(data.services.begin(), data.services.end(), [](const HudService& o) { return !o.refusal.empty(); }))
+        data.services.clear();
     data.scanProgress = m_session->scanProgress();
+    for (const gameplay::Session::RadioCall& call : m_session->calls())
+        data.calls.emplace_back(call.speaker, call.text);
+    data.callCount = m_session->callCount();
+    data.accounts = scanner || state.credits > 0 || !state.cargo.empty();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();
     data.wanted = m_session->wantedLine();
     data.heat = state.heat.level;
     data.maxHeat = static_cast<i64>(m_content.heat.size());
-    data.standings = m_session->factionLines();
+    if (scanner || state.heat.level > 0) data.standings = m_session->factionLines();
     data.credits = state.credits;
     data.debt = state.debt;
     data.cargo = rules.cargoUsed();

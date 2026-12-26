@@ -18,11 +18,11 @@ import shapes as sh
 
 # Metres covered by one repeat of each material's texture.
 TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 1.0, "craft_accent": 1.35,
-         "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0,
+         "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0, "craft_glow_red": 1.0, "craft_glow_eye": 1.0,
          # The mineral deposits: one surface each, and the rock they sit in.
          "craft_ore_rock": 1.2, "craft_ore_ferrite": 0.7, "craft_ore_lumen_quartz": 1.5, "craft_ore_ilmenite": 0.8,
          "craft_ore_impact_glass": 1.0, "craft_ore_rock_salt": 1.0, "craft_ore_sunstone": 1.2}
-HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW = list(TILES)[:9]
+HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW, RED, EYE = list(TILES)[:11]
 
 
 def mix(a, b, t):
@@ -642,6 +642,68 @@ def deposits():
     return variants
 
 
+# --- The Wardens, a salvage crate and the wrecks' distress masts ---------------------------------------------------
+def warden():
+    """A patrol machine, hovering. Origin at its eye, which looks along -Z. One variant for each colour of the eye."""
+    def build(eye):
+        parts = [sh.cylinder(HULL, (0, 0, -0.34), (0, 0, 0.3), 0.36, 10, 0.3),
+                 sh.cylinder(DARK, (0, 0, -0.46), (0, 0, -0.34), 0.25, 12, 0.3),
+                 sh.cylinder(eye, (0, 0, -0.5), (0, 0, -0.46), 0.15, 12),
+                 sh.box(ACCENT, (0, 0.33, 0.02), (0.34, 0.1, 0.5), 0.03),
+                 sh.box(DARK, (0, -0.4, 0.05), (0.3, 0.22, 0.4), 0.05),
+                 sh.cylinder(BARE, (0.12, 0.34, 0.2), (0.16, 0.85, 0.3), 0.012, 6, detail=1),
+                 sh.box(eye, (0.16, 0.87, 0.3), (0.05, 0.05, 0.05), detail=1)]
+        for side in (-1, 1):
+            # An arm out to a ducted thruster, lit from below, and a jointed leg hanging under the body.
+            parts.append(sh.box(DARK, (side * 0.45, 0.02, 0.06), (0.34, 0.1, 0.18), 0.02))
+            parts.append(sh.revolve(WORN, [(0.0, 0.17), (0.0, 0.29), (0.26, 0.31), (0.26, 0.19)],
+                                    (side * 0.82, -0.1, 0.06), (0, 1, 0), 14))
+            parts.append(sh.cylinder(GLOW, (side * 0.82, -0.04, 0.06), (side * 0.82, 0.0, 0.06), 0.16, 12, detail=1))
+            parts += sh.tube(BARE, [(side * 0.18, -0.48, 0.05), (side * 0.36, -0.74, 0.14),
+                                    (side * 0.28, -1.05, -0.02)], 0.035, 6)
+            parts.append(sh.box(DARK, (side * 0.28, -1.09, -0.02), (0.09, 0.08, 0.16), 0.02, detail=1))
+        return parts
+    return {"calm": build(EYE), "alert": build(RED)}
+
+
+def crate():
+    """Cargo off the Meridian. Origin on the floor under its middle."""
+    parts = [sh.box(WORN, (0, 0.42, 0), (1.3, 0.72, 0.85), 0.05)]
+    for x in (-0.62, 0.62):
+        for z in (-0.4, 0.4):
+            parts.append(sh.box(DARK, (x, 0.42, z), (0.14, 0.84, 0.14), 0.02, detail=1))
+    for x in (-0.32, 0.32):
+        parts.append(sh.box(ACCENT, (x, 0.42, 0), (0.12, 0.75, 0.89), 0.01))
+    parts.append(sh.box(BARE, (0, 0.8, 0), (0.6, 0.06, 0.45), 0.02, detail=1))
+    parts.append(sh.box(RED, (0, 0.56, -0.44), (0.16, 0.07, 0.03)))
+    for side in (-1, 1):
+        parts += sh.tube(BARE, [(side * 0.66, 0.6, -0.22), (side * 0.76, 0.56, -0.2), (side * 0.76, 0.56, 0.2),
+                                (side * 0.66, 0.6, 0.22)], 0.025, 6, detail=1)
+    return {"crate": parts}
+
+
+def mast():
+    """The Meridian's emergency beacon, thrown clear and still standing. Origin on the ground. `lit` flashes until the
+    site has been searched; `dark` is left afterwards."""
+    def build(lamp):
+        parts = [sh.box(WORN, (0, 0.35, 0), (1.6, 0.9, 1.6), 0.15, (4, 25, -3))]
+        top = 30.0
+        for k in range(3):
+            a = k * 2 * np.pi / 3
+            foot = np.array((np.cos(a) * 1.1, 0.0, np.sin(a) * 1.1))
+            head = np.array((np.cos(a) * 0.16, top, np.sin(a) * 0.16))
+            parts += sh.tube(BARE, [foot, head], 0.07, 6)
+            for rung in range(1, 7):
+                t, u = rung / 7, (k + 1) * 2 * np.pi / 3
+                other = np.array((np.cos(u) * (1.1 - 0.94 * t), top * t, np.sin(u) * (1.1 - 0.94 * t)))
+                parts += sh.tube(DARK, [foot + (head - foot) * t, other], 0.035, 5, detail=1)
+        parts.append(sh.cylinder(ACCENT, (0, top, 0), (0, top + 0.6, 0), 1.1, 12))
+        parts.append(sh.cylinder(lamp, (0, top + 0.6, 0), (0, top + 2.2, 0), 0.85, 12))
+        parts.append(sh.cylinder(ACCENT, (0, top + 2.2, 0), (0, top + 2.6, 0), 1.1, 12))
+        return parts
+    return {"lit": build(RED), "dark": build(DARK)}
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
 def anchors_text(wrecks):
     """Where the game finds doors and things to use, in each model's own metres."""
@@ -668,7 +730,8 @@ def solids(parts):
 
 
 def build(assets_dir):
-    models = {"ship": ship(), "hover_bike": bike(), "station": station(), "deposits": deposits()}
+    models = {"ship": ship(), "hover_bike": bike(), "station": station(), "deposits": deposits(),
+              "warden": warden(), "crate": crate(), "mast": mast()}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
@@ -678,7 +741,7 @@ def build(assets_dir):
     target.mkdir(parents=True, exist_ok=True)
     for name, variants in models.items():
         (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
-        if name != "deposits":
+        if name not in ("deposits", "warden", "crate", "mast"):
             collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
     (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
     return models

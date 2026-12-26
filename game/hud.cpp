@@ -272,6 +272,15 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     const ShipReadout& ship = data.ship;
     const ImVec2 middle(screen.x * 0.5f, screen.y * 0.5f);
 
+    // Radio lines are read one after another, each for as long as it takes to read.
+    const u64 rung = std::min<u64>(data.callCount - std::min(m_callsSeen, data.callCount), data.calls.size());
+    m_waiting.insert(m_waiting.end(), data.calls.end() - static_cast<std::ptrdiff_t>(rung), data.calls.end());
+    m_callsSeen = data.callCount;
+    if (!m_waiting.empty()) {
+        m_callAge += delta;
+        if (m_callAge > 4.0 + static_cast<f64>(m_waiting.front().second.size()) / 15.0)
+            m_waiting.erase(m_waiting.begin()), m_callAge = 0.0;
+    }
     // New messages start their own clock; the oldest ones leave.
     const u64 fresh = std::min<u64>(data.messageCount - std::min(m_seen, data.messageCount), data.messages.size());
     for (size_t i = data.messages.size() - fresh; i < data.messages.size(); ++i) m_messages.push_back({data.messages[i]});
@@ -327,18 +336,21 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         if (data.heat > 0) c.add("Wanted", 30, kAlert, true);
         const size_t barsAfter = c.lines.size();
         if (!wanted.empty()) c.add(wanted, 20, data.heat > 0 ? kWhite : kAccent, false, data.heat > 0 ? 20.0f : 2.0f);
-        c.add(std::format("{} cr", data.credits), 30, kWhite, true, data.heat > 0 && wanted.empty() ? 20.0f : 8.0f);
-        if (data.debt > 0) c.add(std::format("debt {} cr", data.debt), 20, kDim);
-        c.add(std::format("cargo {} / {}", data.cargo, data.capacity), 20,
-              data.cargo >= data.capacity && data.capacity > 0 ? kAccent : kDim);
+        if (data.accounts) {
+            c.add(std::format("{} cr", data.credits), 30, kWhite, true,
+                  data.heat > 0 && wanted.empty() ? 20.0f : 8.0f);
+            if (data.debt > 0) c.add(std::format("debt {} cr", data.debt), 20, kDim);
+            c.add(std::format("cargo {} / {}", data.cargo, data.capacity), 20,
+                  data.cargo >= data.capacity && data.capacity > 0 ? kAccent : kDim);
+        }
         for (const std::string& item : data.cargoItems) c.add(item, 20, kWhite);
         float gap = 10;
         for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
         const ImVec2 size = c.measure(pen, wrap);
         const float width = std::max(size.x, 150 * s);
         rightEdge = screen.x - margin - width - 2 * pad;
-        rightBottom = margin + size.y + 2 * pad;
-        reserve({rightEdge, margin}, {screen.x - margin, rightBottom});
+        rightBottom = c.lines.empty() ? margin : margin + size.y + 2 * pad;
+        if (!c.lines.empty()) reserve({rightEdge, margin}, {screen.x - margin, rightBottom});
         const float x = screen.x - margin - pad;
         c.write(pen, {x, margin + pad}, 1, wrap);
         if (data.heat > 0 && barsAfter > 0) {
@@ -363,6 +375,16 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     {
         const float room = 2 * std::min(middle.x - leftEdge, rightEdge - middle.x) - 4 * pad;
         const float wrap = std::clamp(room / s, 260.0f, 640.0f);
+        if (!m_waiting.empty()) {
+            const auto& [speaker, words] = m_waiting.front();
+            const float alpha = static_cast<float>(std::clamp(m_callAge * 4.0, 0.0, 1.0));
+            const ImVec2 size = pen.measure(words, 24, false, wrap);
+            const float wide = std::max(size.x, wrap * s * 0.5f), height = size.y + 34 * s;
+            reserve({middle.x - wide / 2 - pad, top}, {middle.x + wide / 2 + pad, top + height});
+            pen.spaced({middle.x, top + 4 * s}, speaker, 18, kAccent, 0.5f);
+            pen.write({middle.x, top + 28 * s}, words, 24, kWhite, false, 0.5f, wrap, alpha);
+            top += height + 16 * s;
+        }
         for (const Message& m : m_messages) {
             const float alpha = static_cast<float>(std::clamp(kMessageSeconds - m.age, 0.0, 1.0));
             const ImVec2 size = pen.measure(m.text, 22, false, wrap);
@@ -570,7 +592,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     list.ChannelsMerge();
 }
 
-void Hud::drawMenu(const PauseMenu& menu) {
+void Hud::drawMenu(const PauseMenu& menu, const std::vector<std::pair<std::string, std::string>>& log) {
     m_menuEntries.clear();
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     if (screen.x <= 0 || screen.y <= 0) return;
@@ -580,13 +602,23 @@ void Hud::drawMenu(const PauseMenu& menu) {
                   static_cast<float>(hudScale(screen.x, screen.y))};
     const float s = pen.s;
     const ImVec2 middle(screen.x * 0.5f, screen.y * 0.5f);
-    list.AddRectFilled({0, 0}, screen, IM_COL32(0, 0, 0, 110));
+    const PauseMenu::Page page = menu.page();
+    // The title screen lets more of the world through than a pause does.
+    if (!menu.title()) list.AddRectFilled({0, 0}, screen, IM_COL32(0, 0, 0, 110));
     const float left = 96 * s;
-    const float band = left + (menu.showingControls() ? 2 * kKeyColumn : 340.0f) * s + 56 * s;
-    list.AddRectFilled({0, 0}, {band, screen.y}, IM_COL32(12, 13, 14, 242));
+    const float wide = page == PauseMenu::Page::Controls ? 2 * kKeyColumn
+                       : page == PauseMenu::Page::Log    ? 620.0f
+                                                         : 420.0f;
+    const float band = left + wide * s + 56 * s;
+    list.AddRectFilled({0, 0}, {band, screen.y}, IM_COL32(12, 13, 14, menu.title() ? 225 : 242));
     list.AddLine({band, 0}, {band, screen.y}, kRule, std::max(1.0f, s));
+    const auto marker = [&](float y) {
+        const float at = y + 17 * s;
+        pen.line({left - 28 * s, at - 7 * s}, {left - 16 * s, at}, kAccent, 2);
+        pen.line({left - 16 * s, at}, {left - 28 * s, at + 7 * s}, kAccent, 2);
+    };
 
-    if (menu.showingControls()) {
+    if (page == PauseMenu::Page::Controls) {
         const std::pair<const char*, std::span<const Key>> pages[] = {
             {"In the ship", kFly}, {"On foot", kWalk}, {"On the hover bike", kRide}};
         float height = 40 * s;
@@ -601,24 +633,63 @@ void Hud::drawMenu(const PauseMenu& menu) {
         pen.write({left, y + 8 * s}, "Esc or Enter to go back", 19, kDim);
         return;
     }
+    if (page == PauseMenu::Page::Log) {
+        // The latest lines that fit, oldest at the top.
+        const float room = screen.y - 250 * s;
+        size_t first = log.size();
+        for (float used = 0; first > 0; --first) {
+            used += pen.measure(log[first - 1].second, 22, false, wide).y + 40 * s;
+            if (used > room) break;
+        }
+        pen.spaced({left, 70 * s}, "Radio log", 34, kWhite);
+        pen.rule({left, 118 * s}, wide * s);
+        float y = 138 * s;
+        if (log.empty()) pen.write({left, y}, "Nobody has called yet", 22, kDim);
+        for (size_t i = first; i < log.size(); ++i) {
+            pen.spaced({left, y}, log[i].first, 17, kAccent);
+            y += 22 * s;
+            y += pen.write({left, y}, log[i].second, 22, kWhite, false, 0, wide) + 18 * s;
+        }
+        pen.write({left, screen.y - 70 * s}, "Esc or Enter to go back", 19, kDim);
+        return;
+    }
 
     constexpr float kRow = 48;
-    float y = screen.y * 0.26f;
-    pen.spaced({left, y}, "Exodus", 56, kWhite);
-    pen.spaced({left, y + 64 * s}, "Paused", 18, kAccent);
-    pen.rule({left, y + 96 * s}, 340 * s);
-    y += 122 * s;
-    for (size_t i = 0; i < kMenuEntries.size(); ++i, y += kRow * s) {
-        const bool chosen = i == menu.selected();
-        if (chosen) {
-            const float at = y + 17 * s;
-            pen.line({left - 28 * s, at - 7 * s}, {left - 16 * s, at}, kAccent, 2);
-            pen.line({left - 16 * s, at}, {left - 28 * s, at + 7 * s}, kAccent, 2);
+    float y = screen.y * 0.22f;
+    pen.spaced({left, y}, "Exodus", menu.title() ? 72.0f : 56.0f, kWhite);
+    const char* under = page == PauseMenu::Page::Settings  ? "Settings"
+                        : page == PauseMenu::Page::Confirm ? "Start again? The saved game will be replaced"
+                        : menu.title()                     ? "Rise through the underworld"
+                                                           : "Paused";
+    pen.spaced({left, y + 80 * s}, under, 18, kAccent);
+    pen.rule({left, y + 112 * s}, 420 * s);
+    y += 138 * s;
+    if (page == PauseMenu::Page::Settings) {
+        const Options& o = menu.options;
+        const std::pair<const char*, std::string> rows[] = {
+            {"Volume", std::format("{:.0f}%", 100 * o.volume)},
+            {"Mouse speed", std::format("{:.2f}", o.mouseSpeed)},
+            {"Field of view", std::format("{:.0f}", o.fieldOfView)},
+            {"Invert look", o.invertLook ? "On" : "Off"}};
+        for (size_t i = 0; i < std::size(rows); ++i, y += kRow * s) {
+            const bool chosen = i == menu.selected();
+            if (chosen) marker(y);
+            pen.spaced({left, y + 4 * s}, rows[i].first, 26, chosen ? kAccent : kWhite);
+            pen.write({left + 420 * s, y + 4 * s}, rows[i].second, 26, chosen ? kAccent : kWhite, true, 1);
+            m_menuEntries.push_back({left - 30 * s, y, left + 420 * s, y + kRow * s});
         }
-        pen.spaced({left, y + 4 * s}, kMenuEntries[i].label, 26, chosen ? kAccent : kWhite);
-        m_menuEntries.push_back({left - 30 * s, y, left + 340 * s, y + kRow * s});
+        pen.write({left, y + 16 * s}, "Left and right to change, Esc to go back", 19, kDim);
+        return;
     }
-    pen.write({left, screen.y - 70 * s}, "Loading or quitting drops what is not saved", 18, kDim);
+    const std::span<const MenuEntry> entries = menu.entries();
+    for (size_t i = 0; i < entries.size(); ++i, y += kRow * s) {
+        const bool chosen = i == menu.selected();
+        if (chosen) marker(y);
+        pen.spaced({left, y + 4 * s}, entries[i].label, 26, chosen ? kAccent : kWhite);
+        m_menuEntries.push_back({left - 30 * s, y, left + 420 * s, y + kRow * s});
+    }
+    if (!menu.title())
+        pen.write({left, screen.y - 70 * s}, "The game saves by itself every few minutes and when you quit", 18, kDim);
 }
 
 std::optional<size_t> Hud::menuEntryAt(f64 x, f64 y) const {
