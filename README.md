@@ -96,6 +96,9 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
 
+Planned: living cities, starting with a desert port town where every resident has a name, routine and story. None of
+it is built yet.
+
 More is listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and [ROADMAP.md](ROADMAP.md) says what comes next.
 
 ## Settings
