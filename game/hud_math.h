@@ -63,6 +63,20 @@ inline Box placeBox(f64 x, f64 y, f64 width, f64 height, f64 screenW, f64 screen
     return best;
 }
 
+// The step between a scale's ticks: the display's speed and height scales are coarser the larger the value.
+inline f64 tapeStep(f64 value) { return std::pow(10.0, std::floor(std::log10(std::max(std::abs(value), 100.0)))) / 10.0; }
+
+// Which way `direction` points over the ground at `position` on a planet at the origin, in degrees east of north,
+// 0 up to 360. The poles are on the y axis.
+inline f64 bearingDegrees(const dvec3& position, const dvec3& direction) {
+    const dvec3 up = glm::normalize(position);
+    dvec3 east = glm::cross(dvec3(0.0, 1.0, 0.0), up);
+    east = glm::length(east) > 1e-9 ? glm::normalize(east) : dvec3(1.0, 0.0, 0.0);
+    const dvec3 north = glm::cross(up, east);
+    const f64 degrees = glm::degrees(std::atan2(glm::dot(direction, east), glm::dot(direction, north)));
+    return degrees < 0.0 ? degrees + 360.0 : degrees;
+}
+
 // How much the display, drawn for a screen 1920 by 1080, grows or shrinks. Narrow screens go by their width, and
 // small ones stop shrinking where the smallest words would stop being readable.
 inline f64 hudScale(f64 width, f64 height) { return std::max(0.75, std::min(height / 1080.0, width / 1600.0)); }

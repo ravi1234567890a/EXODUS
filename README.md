@@ -18,7 +18,7 @@ build\windows\bin\Release\Exodus.exe
 
 Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
 
-The in-game display shows your objective, money and cargo, ship readouts, markers to places and, on the right, the radio offers. In the game, the controls for the ship, walking or the hover bike show in the bottom right corner for a while (H keeps them up), and Esc opens a pause menu with the full list, save, load and quit.
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
 
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 

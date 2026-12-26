@@ -43,6 +43,17 @@ TEST_CASE("the display grows with the screen and stays readable on small ones") 
     CHECK(hudScale(640, 400) == doctest::Approx(0.75));
 }
 
+TEST_CASE("the scales and the heading") {
+    CHECK(tapeStep(0.0) == doctest::Approx(10.0));
+    CHECK(tapeStep(940.0) == doctest::Approx(10.0));
+    CHECK(tapeStep(2500.0) == doctest::Approx(100.0));
+    CHECK(tapeStep(220000.0) == doctest::Approx(10000.0));
+    const dvec3 there(100.0, 0.0, 0.0); // on the equator: north is +y, east is -z
+    CHECK(bearingDegrees(there, dvec3(0.0, 1.0, 0.0)) == doctest::Approx(0.0));
+    CHECK(bearingDegrees(there, dvec3(0.0, 0.0, -1.0)) == doctest::Approx(90.0));
+    CHECK(bearingDegrees(there, dvec3(0.0, 0.0, 1.0)) == doctest::Approx(270.0));
+}
+
 TEST_CASE("the pause menu") {
     PauseMenu menu;
     CHECK(menu.accept() == MenuAction::None);
