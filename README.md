@@ -10,6 +10,17 @@ Every picture on this page was rendered by the game on a software driver with no
 
 ![The player's ship parked on the planet, with the game's on-screen display](docs/images/landed.jpg)
 
+## Latest updates (2026-12-26)
+
+- New display: compass, speed and height scales, and a pause menu on **Esc**.
+- New sounds for landing gear, touchdown, crashes, the hover bike, birds, crickets and desert wind.
+- The ship has new scanned textures: riveted blue plating, grey repair panels and chipped yellow trim.
+- The station is solid.
+- Minerals to collect on the moon and the desert planet, with station contracts for them.
+- Less processor time spent each frame on plants, rocks and footprints (not yet measured on a gaming laptop).
+- A station in orbit to fly to and dock at.
+- A second world to land on: the desert planet.
+
 ## Pictures
 
 | | |
@@ -46,16 +57,17 @@ first planet is done you can dock at Kestrel Relay, a station in orbit above the
 take contracts and pay off your debt. From above the air press **J** to travel to
 the moon, or **N** first to choose the desert planet.
 
-## Controls
+## Controls and the display
 
-Press **H** in the game to see them.
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
 
 | Flying | |
 |---|---|
 | Space / Left Ctrl | Up / down |
 | W / S, X | More / less throttle, stop |
 | A / D, Q / E | Slide left and right, roll |
-| Arrow keys, or left click then mouse | Pitch and turn (Esc frees the mouse) |
+| Arrow keys, or left click then mouse | Pitch and turn |
+| Esc | Pause menu (also frees the mouse) |
 | Right mouse (hold) | Look around |
 | Left Shift, G, Z, C | Boost, landing gear, flight assist, view |
 | B | Get out, when landed |
@@ -81,10 +93,12 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Day and night, with a lit night and stars.
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
-- A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
+- A solid station in orbit that you fly to and dock at from below, with a market, a contract board and your debt. Hitting
+  it faster than 10 m/s damages the ship.
 - Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
 - Saving and loading.
-- Sound.
+- A ship, wrecks, hover bike and station surfaced with scanned CC0 textures; none is generated.
+- Sound (see below).
 
 ## What does not work yet, or has not been checked
 
@@ -93,7 +107,6 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
   camera.
 - The sound has not been listened to and gamepads have not been tested.
-- The ship passes through the station: it is not solid yet.
 - The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
@@ -137,13 +150,7 @@ The second line downloads about 1.5 GB of textures and models, which are not sto
 them the planet is drawn in plain colours. Linux builds are used for development and tests; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
-
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
-
-## The ship
-
-The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted plating, weathered grey replacement panels and chipped yellow trim ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Nothing on it is a generated texture.
 
 ## Missions and jobs
 
