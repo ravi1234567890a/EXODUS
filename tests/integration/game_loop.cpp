@@ -329,6 +329,9 @@ private:
             const bool there = glm::distance(m_planet->position(), hatch) < 4.0;
             while (!m_trail.empty() && glm::distance(m_planet->position(), m_trail.back()) < 2.5) m_trail.pop_back();
             if (glm::distance(m_planet->position(), ship.position) < 15.0) m_trail.clear();
+            // A point of the way back that cannot be reached is skipped, for the one before it.
+            if (m_trail.size() != m_trailLeft) m_trailLeft = m_trail.size(), m_sinceTrail = 0;
+            if (++m_sinceTrail > 200 && !m_trail.empty()) m_trail.pop_back();
             if (!there && !m_trail.empty()) walkTowards(m_trail.back());
             else if (!there) walkRound(ship, hatch);
             if (!there && m_inStep % 300 == 299) {
@@ -336,7 +339,7 @@ private:
                 std::printf("      at %.1f %.1f %.1f from the ship, %zu steps of the way back left\n", local.x, local.y,
                             local.z, m_trail.size());
             }
-            finish(there, nextWreck() ? Step::BoardForStory : Step::Fit, "walk back to the ship", 3000);
+            finish(there, nextWreck() ? Step::BoardForStory : Step::Fit, "walk back to the ship", 6000);
             if (there) m_trail.clear();
             break;
         }
@@ -391,7 +394,7 @@ private:
         const f64 distance = glm::distance(m_planet->position(), mark);
         if (distance < m_best - 0.5 || distance > m_best + 10.0) m_best = distance, m_stuck = 0;
         if (++m_stuck > 40) {
-            hold(SDL_SCANCODE_D);
+            hold((m_inStep / 200) % 2 ? SDL_SCANCODE_A : SDL_SCANCODE_D); // one side, then the other
             tapNow(SDL_SCANCODE_SPACE);
             if (m_stuck > 70) m_best = distance, m_stuck = 0;
         }
@@ -549,6 +552,8 @@ private:
     u32 m_inStep = 0, m_onGoal = 0, m_failures = 0;
     u64 m_goal = 0;
     u32 m_stuck = 0, m_onGround = 0, m_low = 0;
+    size_t m_trailLeft = 0;
+    u32 m_sinceTrail = 0;
     bool m_clear = false; // walking round the ship: out past the wing
     std::string m_at; // the interactable being walked to
     std::vector<dvec3> m_trail;
