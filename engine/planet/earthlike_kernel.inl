@@ -35,6 +35,14 @@ Jet4 dunes(const EarthlikeFields& f, const Vec4& p, f64 minWavelength, CornerCac
     return layer(f.duneLarge, 950, 42) + layer(f.duneSmall, 260, 9);
 }
 
+// Cliffs and ledges: heights are drawn towards level beds of rock `bed` metres thick, each a ledge below a steep face.
+Jet4 terraces(const Jet4& height, const Jet4& wobble, f64 bed) {
+    const Jet4 t = (height + wobble) * (1.0 / bed);
+    const F4 whole = floor4(t.value);
+    const Jet4 step = smoothstep(0.3, 0.7, chain(t, t.value - whole, F4(1.0)));
+    return chain(step, (whole + step.value) * F4(bed), F4(bed)) - wobble;
+}
+
 void evaluate(const EarthlikeFields& f, const dvec3 (&directions)[4], f64 cut, CornerCache& cache, Ground4& out) {
     f64 x[4], y[4], z[4];
     for (int n = 0; n < 4; ++n) {
@@ -78,11 +86,23 @@ void evaluate(const EarthlikeFields& f, const dvec3 (&directions)[4], f64 cut, C
 
     if (anyPositive(mountain)) {
         // Uneven crest height breaks the closed loops that ridged noise forms.
-        const Jet4 crest = 0.45 + 0.75 * smoothstep(-1.4, 1.6, fbm(f.crest, p, cut, cache));
+        const Jet4 crestNoise = fbm(f.crest, p, cut, cache);
+        const Jet4 crest = 0.45 + 0.75 * smoothstep(-1.4, 1.6, crestNoise);
         const Jet4 ridge = crest * ridged(f.range, p, cut, cache);
         // A broad swell along the belt carries the ridges. Ridges alone would read as a web of cells from orbit.
         const Jet4 swell = 0.4 * square(mountain);
         height += f.mountainHeight * (swell + mountain * (0.2 * ridge + 0.75 * square(ridge)));
+
+        // Erosion: ridged noise turned upside down cuts branching V-shaped gullies, deepest high up the range.
+        const Jet4 carve = ridged(f.gully, p, cut, cache) - noise::kRidgeMean;
+        const Jet4 eroded = smoothstep(0.02, 0.35, mountain);
+        height = height - eroded * (90.0 + 280.0 * smoothstep(0.1, 0.8, ridge)) * carve;
+
+        // Beds of harder rock stand out as cliffs, in two thicknesses. The gullies tilt them off the level.
+        const f64 thick = noise::detailWeight(900.0, cut), thin = noise::detailWeight(250.0, cut);
+        const Jet4 cliffy = eroded * smoothstep(-0.9, 1.0, crestNoise);
+        if (thick > 0.0) height += cliffy * (0.5 * thick) * (terraces(height, 130.0 * carve, 340.0) - height);
+        if (thin > 0.0) height += cliffy * (0.35 * thin) * (terraces(height, 60.0 * carve, 110.0) - height);
     }
     if (anyPositive(volcanic)) height += volcanic * (150.0 + 1500.0 * square(ridged(f.volcanic, p, cut, cache)));
 
