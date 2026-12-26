@@ -141,6 +141,10 @@ The in-game display has a compass strip with a tick for each marked place, speed
 
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 
+## The ship
+
+The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted plating, weathered grey replacement panels and chipped yellow trim ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Nothing on it is a generated texture.
+
 ## Missions and jobs
 
 - **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.

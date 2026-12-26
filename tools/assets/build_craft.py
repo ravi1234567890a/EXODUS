@@ -17,7 +17,7 @@ import collision
 import shapes as sh
 
 # Metres covered by one repeat of each material's texture.
-TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 1.0, "craft_accent": 1.5,
+TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 1.0, "craft_accent": 1.35,
          "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0}
 HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW = TILES
 

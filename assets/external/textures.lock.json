@@ -375,6 +375,24 @@
       "rocks_ground_01_normal.png": "3b86cb68cf6d1627726b78a3569cd5d5a6144e8190559465bc7e3a697ca6fbd0"
     }
   },
+  "rusty_metal_03": {
+    "resolution": "2k",
+    "sha256": {
+      "rusty_metal_03_arm.jpg": "56de7c23d6a02bab548a70784ad1542680f978c294904350994f43c626a59a01",
+      "rusty_metal_03_color.jpg": "7bd898b6218ab9fb9ddbe07fa7706efb761552252f3e0dc78798b03fef2b2fa2",
+      "rusty_metal_03_displacement.png": "2502518aff1bf44d849656c00ec59fec0b66029ea07f845259c7d76e60f803cc",
+      "rusty_metal_03_normal.png": "1a5f4a5b5026c06d0eb6468c9eee8d87d4f1053ccfb1616473316f767324036b"
+    }
+  },
+  "rusty_metal_sheet": {
+    "resolution": "2k",
+    "sha256": {
+      "rusty_metal_sheet_arm.jpg": "74b60652855d424870baf353cc1535ad85602b6889ea1f0e064b00886b333ce9",
+      "rusty_metal_sheet_color.jpg": "1bba003f3da47728b7108fb54a8f51fec17b3d62d89eefb2bf711688e2e929b6",
+      "rusty_metal_sheet_displacement.png": "73e171650173810b3ebcf64ef87a8e8cab0053478f2a8614464fb655a870d4a4",
+      "rusty_metal_sheet_normal.png": "b2aa1010fec3b92caf9680a9c807aa7e52a8a6fa4588f55e382d6f7413f04e01"
+    }
+  },
   "sandy_gravel_02": {
     "resolution": "2k",
     "sha256": {

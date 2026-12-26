@@ -66,6 +66,8 @@ required. We plan to credit both sources in the game anyway.
 | [bark_willow_02](https://polyhaven.com/a/bark_willow_02) | Poly Haven | Charlotte Baglioni | CC0-1.0 | vegetation | Trunks, deeply fissured bark | 2K | 2026-12-22 |
 | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Painted hull panels | 4K | 2026-12-22 |
 | [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Poly Haven | Rob Tuytel | CC0-1.0 | spacecraft | Rust-worn metal panels near engines | 2K | 2026-12-22 |
+| [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) | Poly Haven | Amal Kumar | CC0-1.0 | spacecraft | Weathered grey replacement panels | 2K | 2026-12-26 |
+| [rusty_metal_03](https://polyhaven.com/a/rusty_metal_03) | Poly Haven | Amal Kumar | CC0-1.0 | spacecraft | Chipped yellow paint, hull trim | 2K | 2026-12-26 |
 | [Ground037](https://ambientcg.com/view?id=Ground037) | ambientCG | ambientCG | CC0-1.0 | grassland | Moss and leaf litter on soil, near ground | 2K | 2026-12-22 |
 | [Moss001](https://ambientcg.com/view?id=Moss001) | ambientCG | ambientCG | CC0-1.0 | forest | Dense moss on ground, rock and trunks | 2K | 2026-12-22 |
 | [Snow006](https://ambientcg.com/view?id=Snow006) | ambientCG | ambientCG | CC0-1.0 | snow | Compacted snow cover, near ground | 2K | 2026-12-22 |
