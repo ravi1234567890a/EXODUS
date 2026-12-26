@@ -61,7 +61,7 @@ endif()
 # The screenshot tool (shoot.cpp): built with the tests so that it keeps compiling, but run by hand.
 set(g ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_shoot shoot.cpp ${g}/planet_view.cpp ${g}/creature_view.cpp ${g}/scenery.cpp
-    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp ${g}/sky_view.cpp)
+    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp ${g}/station_view.cpp ${g}/sky_view.cpp)
 target_include_directories(exodus_shoot PRIVATE ${g})
 target_link_libraries(exodus_shoot PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay exo_flight
     exo_universe SDL3::SDL3-static)
@@ -73,7 +73,7 @@ set_target_properties(exodus_shoot PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_
 set(game ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_game_loop game_loop.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp ${game}/scenery.cpp
     ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp
-    ${game}/model_mesh.cpp ${game}/wreck_view.cpp)
+    ${game}/model_mesh.cpp ${game}/wreck_view.cpp ${game}/station_view.cpp)
 target_include_directories(exodus_game_loop PRIVATE ${game})
 target_link_libraries(exodus_game_loop PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay
     exo_flight SDL3::SDL3-static)
@@ -96,7 +96,7 @@ endif()
 # sanitizers too: that is where something still used after its world is gone would show.
 add_executable(exodus_world_rebuild world_rebuild.cpp ${game}/voyage.cpp ${game}/sky_view.cpp ${game}/body_world.cpp ${game}/planet_view.cpp
     ${game}/creature_view.cpp ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp
-    ${game}/model_mesh.cpp ${game}/wreck_view.cpp)
+    ${game}/model_mesh.cpp ${game}/wreck_view.cpp ${game}/station_view.cpp)
 target_include_directories(exodus_world_rebuild PRIVATE ${game})
 target_link_libraries(exodus_world_rebuild PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter
     exo_gameplay exo_flight exo_universe SDL3::SDL3-static)
@@ -109,6 +109,23 @@ set_tests_properties(world_rebuild PROPERTIES TIMEOUT 900)
 if(EXODUS_SANITIZER)
     # Thirteen worlds built under instrumentation.
     set_tests_properties(world_rebuild PROPERTIES TIMEOUT 3600 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+endif()
+
+# A visit to the station: dock, trade and cast off. Short, so it runs under the sanitizers too.
+add_executable(exodus_station_visit station_visit.cpp ${game}/planet_view.cpp ${game}/creature_view.cpp
+    ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp ${game}/model_mesh.cpp
+    ${game}/wreck_view.cpp ${game}/station_view.cpp)
+target_include_directories(exodus_station_visit PRIVATE ${game})
+target_link_libraries(exodus_station_visit PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter
+    exo_gameplay exo_flight SDL3::SDL3-static)
+target_compile_definitions(exodus_station_visit PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets"
+    EXODUS_SOURCE_DATA="${game}/data")
+add_dependencies(exodus_station_visit shaders)
+set_target_properties(exodus_station_visit PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:exodus>)
+add_test(NAME station_visit COMMAND exodus_station_visit ${CMAKE_BINARY_DIR}/captures/station)
+set_tests_properties(station_visit PROPERTIES TIMEOUT 900)
+if(EXODUS_SANITIZER)
+    set_tests_properties(station_visit PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # The game's planet, flown from orbit to the ground and back under validation. Not in instrumented builds: terrain

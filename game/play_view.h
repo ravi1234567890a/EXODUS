@@ -8,6 +8,7 @@
 #include "platform/input.h"
 #include "render_assets.h"
 #include "ship_mode.h"
+#include "station_view.h"
 #include "wreck_view.h"
 
 #include <memory>
@@ -34,6 +35,7 @@ public:
     // rebuilds the world there and then calls requestLoad().
     [[nodiscard]] std::optional<std::string> takeLoadElsewhere() { return std::exchange(m_elsewhere, std::nullopt); }
     void requestLoad() { m_load = true; }
+    void requestSave() { m_save = true; }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
@@ -47,6 +49,7 @@ private:
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
+    std::unique_ptr<StationView> m_station; // only over the home planet
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;

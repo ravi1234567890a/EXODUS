@@ -4,6 +4,8 @@
 #include "gameplay/rules.h"
 #include "gameplay/save.h"
 #include "planet/biome.h"
+#include "planet/crater_surface.h"
+#include "planet/desert_surface.h"
 
 #include <doctest.h>
 
@@ -13,6 +15,7 @@
 #include <array>
 #include <filesystem>
 #include <limits>
+#include <set>
 
 using namespace exo;
 using namespace exo::gameplay;
@@ -488,7 +491,7 @@ TEST_CASE("station: a delivery contract is handed in once, and used up for the p
     const Contract& c = data().contracts.at(state.contract);
     CHECK_FALSE(rules.stationBuy("station:turnin")); // nothing to hand in yet
     state.storage[c.target] = c.count * state.contractSize;
-    CHECK(rules.contractText().ends_with("hand it in from orbit"));
+    CHECK(rules.contractText().ends_with("hand it in at Kestrel Relay"));
     const i64 debt = state.debt, credits = state.credits;
     REQUIRE(rules.stationBuy("station:turnin"));
     CHECK(rules.count(c.target) == 0);
@@ -548,4 +551,49 @@ TEST_CASE("station: the market and a contract survive a save") {
     CHECK(back->contract == "herd_count");
     CHECK(back->contractSize == 3);
     CHECK(back->contractProgress == 2);
+}
+
+TEST_CASE("the moon and the desert have their own minerals, and the board asks for them") {
+    for (int i = 0; i < static_cast<int>(std::size(kMoonBiomeNames)); ++i)
+        CHECK(std::string(kMoonBiomeNames[i]) == planet::kCraterBiomeNames[i]);
+    for (int i = 0; i < static_cast<int>(std::size(kDesertBiomeNames)); ++i)
+        CHECK(std::string(kDesertBiomeNames[i]) == planet::kDesertBiomeNames[i]);
+
+    PlanetDesc ball;
+    ball.radius = 400'000.0;
+    ball.maxElevation = 4000.0;
+    ball.minElevation = -4000.0;
+    ball.hasOcean = false;
+    const planet::CraterSurface moon(ball);
+    const planet::DesertSurface desert(ball);
+    const auto found = [&](const PlanetSurface& surface, const std::string& world) {
+        std::set<std::string> kinds;
+        for (int i = 0; i < 4; ++i) {
+            const dvec3 at = glm::normalize(dvec3(1.0, 0.31 * i, 0.17)) * ball.radius;
+            for (const Deposit& d : depositsNear(surface, data(), at, 600.0, world)) kinds.insert(d.scannable);
+        }
+        return kinds;
+    };
+    for (const std::string& kind : found(moon, "moon")) CHECK(data().scannables.at(kind).world == "moon");
+    for (const std::string& kind : found(desert, "desert")) CHECK(data().scannables.at(kind).world == "desert");
+    CHECK(found(moon, "moon").contains("ilmenite"));
+    CHECK(found(desert, "desert").contains("sunstone"));
+    CHECK(data().offWorld("ilmenite"));
+    CHECK_FALSE(data().offWorld("ferrite"));
+
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    state.flags.insert("next_destination");
+    for (i64 period = 0; period < 4; ++period) {
+        state.playTime = static_cast<f64>(period) * data().station.marketSeconds;
+        const auto offers = rules.stationOffers();
+        const std::string expected = period % 2 == 0 ? "station:take:moon_ore" : "station:take:sun_stones";
+        CHECK(std::any_of(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == expected; }));
+        CHECK(std::none_of(offers.begin(), offers.end(), [](const Offer& o) { return o.id == "station:sell:ilmenite"; }));
+        CHECK(offers.size() <= 9);
+    }
+    state.cargo["ilmenite"] = 9;
+    REQUIRE(rules.stationBuy("station:sell:ilmenite"));
+    CHECK(rules.count("ilmenite") == 4);
 }

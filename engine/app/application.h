@@ -9,6 +9,7 @@
 #include "render/renderer.h"
 #include "world/frames.h"
 
+#include <map>
 #include <memory>
 #include <string>
 
@@ -75,6 +76,9 @@ private:
     uvec2 m_size{0};
     FrameStats m_recent{240}, m_all;
     std::vector<f64> m_gpuTotals;
+    std::map<std::string, f64> m_passMs, m_zoneMs; // benchmark breakdown: sums over m_measured frames
+    f64 m_workerTotalMs = 0.0;
+    u32 m_measured = 0;
     f64 m_workerMs = 0;
     bool m_started = false, m_exit = false, m_showOverlay = false;
     bool m_startFailed = false;

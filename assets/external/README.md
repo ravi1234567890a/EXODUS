@@ -120,6 +120,10 @@ materials tint a photographed set so that they sit together, all at about 2 m a 
 | Dry lake beds | `cracked_red_ground` | pale (`dune_red_clay`) |
 | Steep ground | `cliff_side` | none |
 
+The hull is `blue_metal_plate`, replacement panels `rusty_metal_sheet` and trim `rusty_metal_03` (2026-12-26). They replaced flat
+tints over `Metal063`, which looked like plain plastic in the game. `green_metal_rust` was tried beside the blue plate and read
+flatter. ambientCG's painted metals were not used: they are fully procedural.
+
 ## The ice moon's ground
 
 All CC0 (Poly Haven and ambientCG); authors and links are in `ASSET_LICENSES.md`. Nothing is generated: the `ice_*`

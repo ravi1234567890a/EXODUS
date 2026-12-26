@@ -35,6 +35,8 @@ public:
     // The body the player is at, or has set off from.
     [[nodiscard]] u32 body() const { return m_body; }
     [[nodiscard]] const universe::StarSystem& system() const { return m_sky->system(); }
+    [[nodiscard]] dvec3 sunDirection() const { return m_sky->sunDirection(); }
+    // Where the drive would go from here: the home planet's first moon, or home.
     // Every world the drive reaches from here: home first, or from home its moon first.
     [[nodiscard]] std::vector<u32> destinations() const;
     // Where the drive is set for: the first of destinations() until chooseNext() is called.

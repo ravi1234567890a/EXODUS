@@ -3,21 +3,24 @@
 #include "hud_math.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <format>
 #include <imgui.h>
+#include <span>
 
 namespace exo::game {
 namespace {
 
 constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 20.0;
-constexpr ImU32 kWhite = IM_COL32(236, 242, 246, 255), kDim = IM_COL32(176, 190, 200, 255),
-                kAccent = IM_COL32(255, 184, 64, 255), kShip = IM_COL32(92, 214, 255, 255),
-                kAlert = IM_COL32(255, 78, 64, 255), kPanel = IM_COL32(8, 14, 20, 150),
-                kTrack = IM_COL32(255, 255, 255, 50);
+// One ink, one accent and a red for trouble, flat.
+constexpr ImU32 kWhite = IM_COL32(236, 233, 224, 255), kDim = IM_COL32(208, 204, 194, 255),
+                kAccent = IM_COL32(226, 180, 98, 255), kAlert = IM_COL32(222, 88, 68, 255),
+                kPlate = IM_COL32(16, 17, 18, 215), kRule = IM_COL32(236, 233, 224, 90),
+                kTrack = IM_COL32(0, 0, 0, 150);
 
-// Sizes are given for a screen 1080 pixels high and grow with it.
+// Sizes are given for a screen 1920 by 1080 and grow with it (hudScale).
 struct Pen {
     ImDrawList& list;
     ImFont *text, *bold;
@@ -33,23 +36,84 @@ struct Pen {
         const ImVec2 box = measure(t, size, strong, wrap);
         const ImVec2 p(std::floor(at.x - box.x * align), std::floor(at.y));
         ImFont* f = strong ? bold : text;
-        const auto faded = [alpha](ImU32 c) {
-            const ImU32 a = static_cast<ImU32>(static_cast<float>(c >> IM_COL32_A_SHIFT) * alpha);
-            return (c & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
-        };
-        // A dark edge keeps the words readable over bright sky and ground.
-        list.AddText(f, size * s, {p.x + 1.5f * s, p.y + 1.5f * s}, faded(IM_COL32(0, 0, 0, 200)), t.c_str(), nullptr,
-                     wrap * s);
-        list.AddText(f, size * s, p, faded(colour), t.c_str(), nullptr, wrap * s);
+        // Words lie straight on the picture: a one-pixel dark edge keeps them readable over bright sky.
+        const float edge = std::max(1.0f, s);
+        for (const ImVec2 o : {ImVec2(-edge, 0), ImVec2(0, -edge), ImVec2(edge, edge), ImVec2(0, edge)})
+            list.AddText(f, size * s, {p.x + o.x, p.y + o.y}, faded(IM_COL32(0, 0, 0, 165), alpha), t.c_str(), nullptr,
+                         wrap * s);
+        list.AddText(f, size * s, p, faded(colour, alpha), t.c_str(), nullptr, wrap * s);
         return box.y;
     }
-    void panel(ImVec2 min, ImVec2 max, ImU32 edge) const {
-        list.AddRectFilled(min, max, kPanel, 4 * s);
-        list.AddRectFilled(min, {min.x + 3 * s, max.y}, edge);
+    static ImU32 faded(ImU32 c, float alpha) {
+        const ImU32 a = static_cast<ImU32>(static_cast<float>(c >> IM_COL32_A_SHIFT) * alpha);
+        return (c & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
     }
+    // Capitals set apart, for headings and instrument names.
+    void spaced(ImVec2 at, std::string t, float size, ImU32 colour, float align = 0) const {
+        for (char& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const float gap = size * 0.14f * s;
+        const auto each = [&](const auto& use) { // a character with whatever bytes continue it
+            for (size_t i = 0, end = 0; i < t.size(); i = end) {
+                for (end = i + 1; end < t.size() && (static_cast<unsigned char>(t[end]) & 0xC0) == 0x80;) ++end;
+                use(t.substr(i, end - i));
+            }
+        };
+        float width = -gap;
+        each([&](const std::string& c) { width += measure(c, size, true).x + gap; });
+        float x = at.x - width * align;
+        each([&](const std::string& c) {
+            write({x, at.y}, c, size, colour, true);
+            x += measure(c, size, true).x + gap;
+        });
+    }
+    // A thin line with the same dark edge as the words.
+    void line(ImVec2 a, ImVec2 b, ImU32 colour, float thick = 1.5f) const {
+        const float w = std::max(1.0f, thick * s);
+        list.AddLine({a.x + 1, a.y + 1}, {b.x + 1, b.y + 1}, IM_COL32(0, 0, 0, 140), w);
+        list.AddLine(a, b, colour, w);
+    }
+    // A flat dark backing with a fine outline, for the lists that are read and chosen from.
+    void plate(const Box& box) const {
+        const ImVec2 min(static_cast<float>(box.x0), static_cast<float>(box.y0));
+        const ImVec2 max(static_cast<float>(box.x1), static_cast<float>(box.y1));
+        list.AddRectFilled(min, max, kPlate);
+        list.AddRect(min, max, kRule);
+    }
+    void rule(ImVec2 at, float width) const { list.AddLine(at, {at.x + width, at.y}, kRule, std::max(1.0f, s)); }
     void bar(ImVec2 at, float width, float height, f64 share, ImU32 colour) const {
         list.AddRectFilled(at, {at.x + width, at.y + height}, kTrack);
         list.AddRectFilled(at, {at.x + width * static_cast<float>(std::clamp(share, 0.0, 1.0)), at.y + height}, colour);
+    }
+};
+
+// Lines of words one under another, measured before they are drawn so that a panel can go behind them.
+struct Column {
+    struct Line {
+        std::string text;
+        float size;
+        ImU32 colour;
+        bool strong;
+        float gap; // above it
+    };
+    std::vector<Line> lines;
+
+    void add(std::string text, float size, ImU32 colour, bool strong = false, float gap = 2) {
+        lines.push_back({std::move(text), size, colour, strong, gap});
+    }
+    [[nodiscard]] ImVec2 measure(const Pen& pen, float wrap) const {
+        ImVec2 all(0, 0);
+        for (const Line& l : lines) {
+            const ImVec2 box = pen.measure(l.text, l.size, l.strong, wrap);
+            all.x = std::max(all.x, box.x);
+            all.y += box.y + (&l == lines.data() ? 0 : l.gap * pen.s);
+        }
+        return all;
+    }
+    void write(const Pen& pen, ImVec2 at, float align, float wrap) const {
+        for (const Line& l : lines) {
+            if (&l != lines.data()) at.y += l.gap * pen.s;
+            at.y += pen.write(at, l.text, l.size, l.colour, l.strong, align, wrap);
+        }
     }
 };
 
@@ -58,6 +122,117 @@ f64 whole(f64 v) { return std::round(v) + 0.0; } // never "-0"
 std::string distanceText(f64 metres) {
     metres = std::max(0.0, whole(metres));
     return metres < 1000.0 ? std::format("{:.0f} m", metres) : std::format("{:.1f} km", metres / 1000.0);
+}
+
+// A scale that slides past a fixed reading, as on an aircraft's display. `side` is -1 for the one left of the
+// middle, whose ticks and reading face left, and 1 for the right.
+void tape(const Pen& pen, ImVec2 at, float side, f64 value, const char* name, const char* unit) {
+    const float s = pen.s, half = 130 * s, step = 26 * s;
+    const f64 each = tapeStep(value);
+    pen.line({at.x, at.y - half}, {at.x, at.y + half}, kRule, 1);
+    for (f64 n = std::max(0.0, std::ceil(value / each - 5)); n <= value / each + 5; ++n) {
+        const float y = at.y - static_cast<float>(n - value / each) * step;
+        if (std::abs(y - at.y) > half) continue;
+        const bool major = std::fmod(n, 5.0) == 0.0;
+        pen.line({at.x, y}, {at.x + side * (major ? 14 : 7) * s, y}, kWhite, 1);
+        if (major && std::abs(y - at.y) > 30 * s)
+            pen.write({at.x + side * 20 * s, y - 9 * s}, std::format("{:.0f}", n * each), 18, kDim, false,
+                      side < 0 ? 1.0f : 0.0f);
+    }
+    // The reading: a box with its point on the scale.
+    const std::string reading = std::format("{:.0f}", whole(value));
+    const float wide = std::max(pen.measure(reading, 30, true).x + 18 * s, 76 * s), tall = 19 * s;
+    const float near = at.x + side * 14 * s, far = near + side * wide;
+    const ImVec2 box[] = {{at.x, at.y}, {near, at.y - tall}, {far, at.y - tall}, {far, at.y + tall}, {near, at.y + tall}};
+    pen.list.AddConvexPolyFilled(box, 5, kPlate);
+    pen.list.AddPolyline(box, 5, kWhite, std::max(1.0f, 1.5f * s), ImDrawFlags_Closed);
+    pen.write({(near + far) / 2, at.y - 16 * s}, reading, 30, kWhite, true, 0.5f);
+    pen.spaced({at.x, at.y - half - 28 * s}, name, 17, kAccent, 0.5f);
+    pen.write({at.x, at.y + half + 6 * s}, unit, 18, kDim, false, 0.5f);
+}
+
+// A short upright gauge filled from the foot.
+void gauge(const Pen& pen, ImVec2 foot, const char* name, f64 share, ImU32 colour) {
+    const float s = pen.s, tall = 120 * s, half = 3.5f * s;
+    const float level = foot.y - tall * static_cast<float>(std::clamp(share, 0.0, 1.0));
+    pen.list.AddRectFilled({foot.x - half, foot.y - tall}, {foot.x + half, foot.y}, kTrack);
+    pen.list.AddRectFilled({foot.x - half, level}, {foot.x + half, foot.y}, colour);
+    pen.list.AddRect({foot.x - half, foot.y - tall}, {foot.x + half, foot.y}, kRule);
+    pen.spaced({foot.x, foot.y + 6 * s}, name, 15, kDim, 0.5f);
+}
+
+// The compass strip across the top, with a tick for each marker's bearing. Returns its foot.
+float headingTape(const Pen& pen, float middle, float top, f64 heading, std::span<const std::pair<f64, ImU32>> marks) {
+    const float s = pen.s, half = 260 * s, degree = half / 45.0f, base = top + 30 * s;
+    pen.line({middle - half, base}, {middle + half, base}, kRule, 1);
+    for (int d = static_cast<int>(std::ceil((heading - 45.0) / 5.0)) * 5; d <= heading + 45.0; d += 5) {
+        const float x = middle + static_cast<float>(d - heading) * degree;
+        const int at = ((d % 360) + 360) % 360;
+        pen.line({x, base}, {x, top + (at % 15 == 0 ? 20 : 25) * s}, kWhite, 1);
+        if (at % 15 != 0 || std::abs(x - middle) < 40 * s) continue;
+        static constexpr const char* kPoints[] = {"N", "E", "S", "W"};
+        const std::string label = at % 90 == 0 ? std::string(kPoints[at / 90]) : std::format("{:03}", at);
+        pen.write({x, top - 2 * s}, label, at % 90 == 0 ? 22.0f : 17.0f, at % 90 == 0 ? kWhite : kDim, true, 0.5f);
+    }
+    pen.write({middle, top - 6 * s}, std::format("{:03}", static_cast<int>(std::lround(heading)) % 360), 27, kWhite,
+              true, 0.5f);
+    pen.line({middle, base}, {middle - 6 * s, base + 10 * s}, kAccent);
+    pen.line({middle, base}, {middle + 6 * s, base + 10 * s}, kAccent);
+    for (const auto& [bearing, colour] : marks) {
+        const f64 off = std::remainder(bearing - heading, 360.0);
+        const float x = middle + static_cast<float>(std::clamp(off, -45.0, 45.0)) * degree;
+        pen.list.AddRectFilled({x - 2 * s, base + 2 * s}, {x + 2 * s, base + 10 * s}, colour);
+    }
+    return base + 12 * s;
+}
+
+// The controls, two to a row.
+struct Key {
+    const char *key, *does;
+};
+constexpr Key kWalk[] = {{"W A S D", "walk"}, {"Shift", "run"},          {"Space", "jump"},   {"Click", "look"},
+                         {"F", "scan"},       {"R", "collect"},          {"V", "use"},        {"T", "repair"},
+                         {"B", "board"},      {"H", "hide controls"},    {"F6 / F9", "save / load"}, {"Esc", "menu"}};
+constexpr Key kFly[] = {{"Space / Ctrl", "up / down"}, {"W S", "thrust"},        {"A D", "strafe"},
+                        {"Q E", "roll"},               {"Click", "steer"},       {"Shift", "boost"},
+                        {"X", "stop"},                 {"G", "landing gear"},    {"Z", "assist"},
+                        {"C", "view"},                 {"J", "travel drive"},    {"N", "destination"},   {"V", "dock"},
+                        {"B", "get out"},              {"H", "hide controls"},   {"F6 / F9", "save / load"},
+                        {"Esc", "menu"}};
+constexpr Key kRide[] = {{"W", "go"},           {"S", "brake, reverse"}, {"A D", "steer"},
+                         {"Space", "hop"},      {"B", "get off"},        {"H", "hide controls"},
+                         {"F6 / F9", "save / load"}, {"Esc", "menu"}};
+// What shows by itself after getting in or out; H shows everything.
+constexpr Key kFlyShort[] = {{"Space / Ctrl", "up / down"}, {"W S", "thrust"},     {"Click", "steer"},
+                             {"B", "get out"},              {"H", "all controls"}, {"Esc", "menu"}};
+constexpr Key kWalkShort[] = {{"W A S D", "walk"}, {"Click", "look"},     {"F", "scan"},
+                              {"B", "board"},      {"H", "all controls"}, {"Esc", "menu"}};
+constexpr Key kRideShort[] = {{"W S", "go, brake"}, {"A D", "steer"}, {"B", "get off"},
+                              {"H", "all controls"}, {"Esc", "menu"}};
+constexpr float kKeyRow = 23, kKeyColumn = 250, kKeyWidth = 112;
+
+ImVec2 keysSize(const Pen& pen, std::span<const Key> keys) {
+    return {2 * kKeyColumn * pen.s, static_cast<float>((keys.size() + 1) / 2) * kKeyRow * pen.s};
+}
+
+void writeKeys(const Pen& pen, ImVec2 at, std::span<const Key> keys) {
+    for (size_t i = 0; i < keys.size(); ++i) {
+        const float x = at.x + static_cast<float>(i % 2) * kKeyColumn * pen.s;
+        const float y = at.y + static_cast<float>(i / 2) * kKeyRow * pen.s;
+        pen.write({x, y}, keys[i].key, 19, kWhite, true);
+        pen.write({x + kKeyWidth * pen.s, y}, keys[i].does, 19, kDim);
+    }
+}
+
+// The heading a service is listed under.
+std::string serviceGroup(const std::string& id) {
+    if (id.starts_with("station:sell:")) return "Sell";
+    if (id.starts_with("station:pay")) return "Debt";
+    if (id.starts_with("station:yard") || id.starts_with("station:ship:")) return "Shipyard";
+    if (id.starts_with("station:crew:")) return "Crew";
+    if (id.starts_with("station:")) return "Contracts";
+    if (id.starts_with("job:")) return "Jobs";
+    return "Services";
 }
 
 } // namespace
@@ -79,20 +254,21 @@ void Hud::drawTravel(const std::string& destination, f64 metres) {
     if (screen.x <= 0 || screen.y <= 0) return;
     ImFont* fallback = ImGui::GetFont();
     const Pen pen{*ImGui::GetBackgroundDrawList(), m_text ? m_text : fallback, m_bold ? m_bold : fallback,
-                  screen.y / 1080.0f};
+                  static_cast<float>(hudScale(screen.x, screen.y))};
     const ImVec2 at(screen.x * 0.5f, screen.y * 0.82f);
     pen.write(at, "Travelling to " + destination, 34, kAccent, true, 0.5f);
     pen.write(ImVec2(at.x, at.y + 44 * pen.s), std::to_string(static_cast<i64>(metres / 1000.0)) + " km to go", 24,
-              kShip, false, 0.5f);
+              kWhite, false, 0.5f);
 }
 
 void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     if (screen.x <= 0 || screen.y <= 0) return;
     ImFont* fallback = ImGui::GetFont();
-    const Pen pen{*ImGui::GetBackgroundDrawList(), m_text ? m_text : fallback, m_bold ? m_bold : fallback,
-                  screen.y / 1080.0f};
-    const float s = pen.s, margin = 34 * s;
+    ImDrawList& list = *ImGui::GetBackgroundDrawList();
+    const Pen pen{list, m_text ? m_text : fallback, m_bold ? m_bold : fallback,
+                  static_cast<float>(hudScale(screen.x, screen.y))};
+    const float s = pen.s, margin = 30 * s, pad = 14 * s;
     const ShipReadout& ship = data.ship;
     const ImVec2 middle(screen.x * 0.5f, screen.y * 0.5f);
 
@@ -107,210 +283,348 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     if (ship.onFoot != m_wasOnFoot || ship.riding != m_wasRiding)
         m_wasOnFoot = ship.onFoot, m_wasRiding = ship.riding, m_modeAge = 0;
 
-    // Markers first, so that the readouts lie over them. Labels that would cover each other move down.
-    std::vector<ImVec2> placed;
-    for (const HudMarker& m : data.markers) {
-        const ScreenPoint p = placeMarker(m.position, camera.position, camera.orientation, camera.verticalFov,
-                                          screen.x, screen.y, 70 * s);
-        ImVec2 at(static_cast<float>(p.x), static_cast<float>(p.y));
-        // Kept clear of the two readouts at the top: a marker under one of them moves down, below it.
-        if (at.x > screen.x - margin - 280 * s) at.y = std::max(at.y, m_rightBottom + 16 * s);
-        if (at.x < margin + 530 * s) at.y = std::max(at.y, m_leftBottom + 16 * s);
-        const ImU32 colour = m.ship ? kShip : kAccent;
-        const float r = (p.inView ? 9 : 7) * s;
-        const ImVec2 diamond[] = {{at.x, at.y - r}, {at.x + r, at.y}, {at.x, at.y + r}, {at.x - r, at.y}};
-        if (p.inView)
-            pen.list.AddPolyline(diamond, 4, colour, 2.5f * s, ImDrawFlags_Closed);
-        else
-            pen.list.AddConvexPolyFilled(diamond, 4, colour);
-        ImVec2 label(at.x, at.y + 12 * s);
-        const auto covers = [&](const ImVec2& o) {
-            return std::abs(o.x - label.x) < 110 * s && std::abs(o.y - label.y) < 42 * s;
-        };
-        while (std::any_of(placed.begin(), placed.end(), covers)) label.y += 14 * s;
-        placed.push_back(label);
-        pen.write(label, m.name, 19, colour, true, 0.5f);
-        pen.write({label.x, label.y + 19 * s}, distanceText(m.distance), 18, kWhite, false, 0.5f);
-    }
-
-    if (ship.onFoot && !ship.riding && !ship.freeCamera) {
-        pen.list.AddCircleFilled(middle, 2.5f * s, kWhite);
-        pen.list.AddCircle(middle, 3.5f * s, IM_COL32(0, 0, 0, 160));
-    }
+    // The readouts are drawn first, to know where they are, but lie over the markers.
+    list.ChannelsSplit(2);
+    list.ChannelsSetCurrent(1);
+    std::vector<Box> taken; // what a marker must not cover
+    const auto reserve = [&](ImVec2 min, ImVec2 max, bool plate = false) {
+        const Box box{min.x, min.y, max.x, max.y};
+        if (plate) pen.plate(box);
+        taken.push_back(box);
+    };
 
     // Objective, top left.
-    m_leftBottom = 0;
+    float leftEdge = margin;
     if (!data.objectives.empty()) {
-        float y = margin;
-        const float x = margin + 16 * s;
-        const float wrap = 440;
-        float height = 24 * s + pen.measure(data.objectives[0].first, 30, true, wrap).y +
-                       pen.measure(data.objectives[0].second, 20, false, wrap).y;
-        const auto line = [&](size_t i) { // jobs and contracts say what is left to do, objectives only their names
+        const float wrap = 400;
+        Column c;
+        c.add(data.objectives[0].first, 30, kWhite, true);
+        c.add(data.objectives[0].second, 21, kDim);
+        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i) {
+            // Jobs and contracts say what is left to do, other objectives only their names.
             const auto& [title, hint] = data.objectives[i];
-            return title == "Job" || title == "Contract" ? title + ": " + hint : title;
-        };
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
-            height += pen.measure(line(i), 20, false, wrap).y + 4 * s;
-        pen.panel({margin, y - 10 * s}, {margin + (wrap + 32) * s, y + height + 10 * s}, kAccent);
-        m_leftBottom = y + height + 10 * s;
-        y += pen.write({x, y}, "OBJECTIVE", 17, kAccent, true) + 4 * s;
-        y += pen.write({x, y}, data.objectives[0].first, 30, kWhite, true, 0, wrap) + 2 * s;
-        y += pen.write({x, y}, data.objectives[0].second, 20, kDim, false, 0, wrap) + 6 * s;
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
-            y += pen.write({x, y}, line(i), 20, kDim, false, 0, wrap) + 4 * s;
+            c.add(title == "Job" || title == "Contract" ? title + ": " + hint : title, 20, kWhite, false, 8);
+        }
+        const float head = 28 * s, height = head + c.measure(pen, wrap).y;
+        leftEdge = margin + wrap * s + 2 * pad;
+        reserve({margin, margin}, {leftEdge, margin + height});
+        pen.spaced({margin + pad, margin}, "Objective", 17, kAccent);
+        pen.line({margin, margin}, {margin, margin + height}, kAccent, 2);
+        pen.line({margin, margin}, {margin + 8 * s, margin}, kAccent, 2);
+        pen.line({margin, margin + height}, {margin + 8 * s, margin + height}, kAccent, 2);
+        c.write(pen, {margin + pad, margin + head}, 0, wrap);
     }
 
     // Wanted level, money, cargo and standing, top right.
+    float rightEdge = screen.x - margin, rightBottom = margin;
     {
-        const float x = screen.x - margin;
-        float y = margin;
-        if (data.heat > 0) {
-            y += pen.write({x, y}, "WANTED", 30, kAlert, true, 1);
-            const i64 levels = std::max<i64>(data.maxHeat, 1);
-            for (i64 i = 0; i < levels; ++i) {
-                const float left = x - static_cast<float>(levels - i) * 38 * s + 6 * s;
-                pen.list.AddRectFilled({left, y + 2 * s}, {left + 32 * s, y + 10 * s},
-                                       i < data.heat ? kAlert : kTrack);
-            }
-            y += 18 * s;
-        }
+        const float wrap = 320;
+        Column c;
+        const i64 levels = std::max<i64>(data.maxHeat, 1);
         // Under the large "WANTED" only what to do about it is left to say.
         std::string wanted = data.wanted;
         if (const size_t colon = wanted.find(": "); data.heat > 0 && colon != std::string::npos) wanted.erase(0, colon + 2);
-        if (!wanted.empty())
-            y += pen.write({x, y}, wanted, 20, data.heat > 0 ? kWhite : kAccent, false, 1) + 10 * s;
-        y += pen.write({x, y}, std::format("{} cr", data.credits), 28, kWhite, true, 1);
-        if (data.debt > 0) y += pen.write({x, y}, std::format("debt {} cr", data.debt), 19, kDim, false, 1);
-        y += pen.write({x, y}, std::format("cargo {} / {}", data.cargo, data.capacity), 19, kDim, false, 1);
-        for (const std::string& item : data.cargoItems) y += pen.write({x, y}, item, 19, kWhite, false, 1);
-        y += 10 * s;
-        for (const std::string& line : data.standings) y += pen.write({x, y}, line, 18, kDim, false, 1);
-        m_rightBottom = y;
+        if (data.heat > 0) c.add("Wanted", 30, kAlert, true);
+        const size_t barsAfter = c.lines.size();
+        if (!wanted.empty()) c.add(wanted, 20, data.heat > 0 ? kWhite : kAccent, false, data.heat > 0 ? 20.0f : 2.0f);
+        c.add(std::format("{} cr", data.credits), 30, kWhite, true, data.heat > 0 && wanted.empty() ? 20.0f : 8.0f);
+        if (data.debt > 0) c.add(std::format("debt {} cr", data.debt), 20, kDim);
+        c.add(std::format("cargo {} / {}", data.cargo, data.capacity), 20,
+              data.cargo >= data.capacity && data.capacity > 0 ? kAccent : kDim);
+        for (const std::string& item : data.cargoItems) c.add(item, 20, kWhite);
+        float gap = 10;
+        for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
+        const ImVec2 size = c.measure(pen, wrap);
+        const float width = std::max(size.x, 150 * s);
+        rightEdge = screen.x - margin - width - 2 * pad;
+        rightBottom = margin + size.y + 2 * pad;
+        reserve({rightEdge, margin}, {screen.x - margin, rightBottom});
+        const float x = screen.x - margin - pad;
+        c.write(pen, {x, margin + pad}, 1, wrap);
+        if (data.heat > 0 && barsAfter > 0) {
+            const float y = margin + pad + pen.measure("Wanted", 30, true).y + 4 * s;
+            for (i64 i = 0; i < levels; ++i) {
+                const float left = x - static_cast<float>(levels - i) * 38 * s + 6 * s;
+                list.AddRectFilled({left, y}, {left + 32 * s, y + 8 * s}, i < data.heat ? kAlert : kTrack);
+            }
+        }
     }
 
-    // What has just happened, top centre, fading out.
-    float y = margin;
-    for (const Message& m : m_messages) {
-        const float alpha = static_cast<float>(std::clamp(kMessageSeconds - m.age, 0.0, 1.0));
-        y += pen.write({middle.x, y}, m.text, 22, kWhite, false, 0.5f, 620, alpha) + 6 * s;
+    // Which way the view looks, and where the marked places lie from here.
+    const f64 heading = bearingDegrees(camera.position, camera.orientation * dvec3(0.0, 0.0, -1.0));
+    std::vector<std::pair<f64, ImU32>> bearings;
+    for (const HudMarker& m : data.markers)
+        bearings.emplace_back(bearingDegrees(camera.position, m.position - camera.position), m.ship ? kWhite : kAccent);
+    const float compassFoot = headingTape(pen, middle.x, margin, heading, bearings);
+    reserve({middle.x - 270 * s, margin - 8 * s}, {middle.x + 270 * s, compassFoot});
+
+    // What has just happened, under the compass, fading out.
+    float top = compassFoot + 14 * s;
+    {
+        const float room = 2 * std::min(middle.x - leftEdge, rightEdge - middle.x) - 4 * pad;
+        const float wrap = std::clamp(room / s, 260.0f, 640.0f);
+        for (const Message& m : m_messages) {
+            const float alpha = static_cast<float>(std::clamp(kMessageSeconds - m.age, 0.0, 1.0));
+            const ImVec2 size = pen.measure(m.text, 22, false, wrap);
+            reserve({middle.x - size.x / 2 - pad, top}, {middle.x + size.x / 2 + pad, top + size.y + 10 * s});
+            pen.write({middle.x, top + 5 * s}, m.text, 22, kWhite, false, 0.5f, wrap, alpha);
+            top += size.y + 14 * s;
+        }
     }
 
     // An offer to answer.
     if (!data.options.empty()) {
         const float wrap = 560;
-        float height = pen.measure(data.offer, 24, true, wrap).y + 16 * s;
-        height += static_cast<float>(data.options.size()) * 32 * s;
-        const ImVec2 min(middle.x - (wrap / 2 + 20) * s, screen.y * 0.25f);
-        pen.panel({min.x, min.y - 14 * s}, {middle.x + (wrap / 2 + 20) * s, min.y + height + 8 * s}, kAccent);
-        float at = min.y;
-        at += pen.write({middle.x, at}, data.offer, 24, kWhite, true, 0.5f, wrap) + 16 * s;
-        for (size_t i = 0; i < data.options.size(); ++i, at += 32 * s)
-            pen.write({middle.x, at}, std::format("[{}]  {}", i + 1, data.options[i]), 23, kAccent, false, 0.5f);
+        Column c;
+        c.add(data.offer, 24, kWhite, true);
+        for (size_t i = 0; i < data.options.size(); ++i)
+            c.add(std::format("[{}]  {}", i + 1, data.options[i]), 23, kAccent, false, i == 0 ? 14.0f : 6.0f);
+        const float height = c.measure(pen, wrap).y;
+        const float at = std::max(screen.y * 0.24f, top + 8 * s);
+        reserve({middle.x - wrap * s / 2 - pad, at}, {middle.x + wrap * s / 2 + pad, at + height + 2 * pad}, true);
+        c.write(pen, {middle.x, at + pad}, 0.5f, wrap);
     }
 
-    // What the factions offer, on the right: at the ship, or while wanted.
+    // The radio: what the station and the factions offer, on the right under the money.
+    Box radio;
     if (!data.services.empty()) {
-        const float x = screen.x - margin;
-        float at = screen.y * 0.36f; // room for a full list above the controls
-        at += pen.write({x, at}, "RADIO", 18, kAccent, true, 1) + 4 * s;
-        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 9); ++i) {
-            const auto& [text, refusal] = data.services[i];
-            at += pen.write({x, at}, std::format("[{}]  {}", i + 1, text), 20, refusal.empty() ? kWhite : kDim, false, 1);
-            if (!refusal.empty()) at += pen.write({x, at}, refusal, 17, kDim, false, 1);
-            at += 6 * s;
-        }
-    }
-
-    // Scanner and actions, below the middle.
-    float low = screen.y * 0.68f;
-    if (data.scanProgress > 0.0) {
-        pen.write({middle.x, low}, "SCANNING", 18, kShip, true, 0.5f);
-        pen.bar({middle.x - 130 * s, low + 24 * s}, 260 * s, 7 * s, data.scanProgress, kShip);
-        low += 42 * s;
-    }
-    for (size_t from = 0; from < data.prompt.size();) {
-        const size_t end = std::min(data.prompt.find('\n', from), data.prompt.size());
-        low += pen.write({middle.x, low}, data.prompt.substr(from, end - from), 23, kWhite, false, 0.5f) + 4 * s;
-        from = end + 1;
-    }
-
-    // Ship, bottom left.
-    const float left = margin + 16 * s;
-    if (ship.freeCamera) {
-        pen.write({left, screen.y - margin - 30 * s}, "FREE CAMERA   F2 to return", 22, kShip, true);
-    } else if (!ship.onFoot) {
-        const float top = screen.y - margin - 190 * s;
-        pen.panel({margin, top - 10 * s}, {margin + 330 * s, screen.y - margin}, kShip);
-        pen.write({left, top}, std::format("{:.0f}", whole(ship.speed)), 52, kWhite, true);
-        pen.write({left + 130 * s, top + 26 * s}, "m/s", 19, kDim);
-        pen.write({left + 180 * s, top + 4 * s}, std::format("height {}", distanceText(ship.clearance)), 20, kWhite);
-        pen.write({left + 180 * s, top + 28 * s}, std::format("climb {:+.0f}", whole(ship.climb)), 20, kDim);
-        const auto gauge = [&](float at, const char* name, f64 share, ImU32 colour) {
-            pen.write({left, at}, name, 18, kDim);
-            pen.bar({left + 80 * s, at + 8 * s}, 210 * s, 7 * s, share, colour);
+        constexpr float kBadge = 36, kWidest = 470;
+        const std::string title = data.station.empty() ? data.servicesTitle : data.station;
+        const size_t count = std::min<size_t>(data.services.size(), 9); // as many as there are number keys
+        const std::string prefix = data.station + ": ";
+        // Without what the headings already say: the station's name, and that a contract is one.
+        const auto words = [&](const HudService& o) {
+            std::string text = o.text;
+            if (!data.station.empty() && text.starts_with(prefix)) text.erase(0, prefix.size());
+            if (o.id.starts_with("station:take:") && text.starts_with("Contract: ")) text.erase(0, 10);
+            if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+            return text;
         };
-        gauge(top + 62 * s, "THRUST", std::abs(ship.throttle), ship.throttle < 0 ? kAccent : kShip);
-        gauge(top + 86 * s, "HULL", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);
-        pen.write({left, top + 112 * s}, ship.gearDown ? "GEAR DOWN" : "GEAR UP", 18,
-                  ship.gearDown ? kWhite : kDim, true);
-        pen.write({left + 110 * s, top + 112 * s}, ship.assist ? "ASSIST ON" : "ASSIST OFF", 18,
-                  ship.assist ? kWhite : kAccent, true);
-        const char* state = ship.destroyed ? "DESTROYED: a replacement is coming"
-                            : ship.landed  ? "LANDED"
-                                           : "IN FLIGHT";
-        pen.write({left, top + 140 * s}, state, 20, ship.destroyed ? kAlert : kShip, true);
-        if (ship.canGetOut) pen.write({middle.x, screen.y * 0.82f}, "[B] get out", 23, kWhite, false, 0.5f);
-        if (ship.tooSteep)
-            pen.write({middle.x, screen.y * 0.82f}, "Too steep to land here: move to flatter ground", 23, kAccent,
-                      true, 0.5f);
-    } else if (ship.riding) {
-        const float top = screen.y - margin - 70 * s;
-        pen.panel({margin, top - 10 * s}, {margin + 230 * s, screen.y - margin}, kShip);
-        pen.write({left, top}, std::format("{:.0f}", whole(ship.bikeSpeed)), 52, kWhite, true);
-        pen.write({left + 130 * s, top + 26 * s}, "m/s", 19, kDim);
-        if (ship.canGetOffBike) pen.write({middle.x, screen.y * 0.82f}, "[B] get off", 23, kWhite, false, 0.5f);
-    } else if (ship.canRide) {
-        pen.write({middle.x, screen.y * 0.82f}, "[B] ride the bike", 23, kWhite, false, 0.5f);
-    } else if (ship.canGetIn) {
-        pen.write({middle.x, screen.y * 0.82f}, "[B] get in", 23, kWhite, false, 0.5f);
-    }
-
-    // Controls, bottom right: for a while after getting in or out, or for as long as H says.
-    if (!ship.freeCamera) {
-        const float x = screen.x - margin;
-        const float bottom = screen.y - margin;
-        if (m_helpPinned || m_modeAge < kHelpSeconds) {
-            static constexpr const char* kWalk[] = {"W A S D  walk    Shift  run    Space  jump",
-                                                    "Click  look    Esc  free the mouse",
-                                                    "F  scan    R  collect    V  use    T  repair",
-                                                    "F6  save    F9  load    H  help"};
-            static constexpr const char* kFly[] = {"Space / Ctrl  up, down    W S  thrust    X  stop",
-                                                   "Click  steer    Q E  roll    A D  strafe    Shift  boost",
-                                                   "G  gear    Z  assist    C  view    B  get out",
-                                                   "J  travel drive    N  destination",
-                                                   "F6  save    F9  load    H  help"};
-            static constexpr const char* kRide[] = {"W  go    S  brake, reverse    A D  steer",
-                                                    "Space  hop",
-                                                    "B  get off when slow",
-                                                    "F6  save    F9  load    H  help"};
-            const auto write = [&](const auto& lines) {
-                float at = bottom - static_cast<float>(std::size(lines)) * 23 * s;
-                for (const char* line : lines) {
-                    pen.write({x, at}, line, 19, kDim, false, 1);
-                    at += 23 * s;
-                }
-            };
-            if (ship.riding)
-                write(kRide);
-            else if (ship.onFoot)
-                write(kWalk);
+        struct Row {
+            std::string heading, text, refusal;
+        };
+        std::vector<Row> rows;
+        float wide = pen.measure(title, 26, true).x / s, height = pen.measure(title, 26, true).y;
+        std::string last;
+        for (size_t i = 0; i < count; ++i) {
+            const HudService& o = data.services[i];
+            Row row{serviceGroup(o.id), words(o), o.refusal};
+            if (row.heading == last)
+                row.heading.clear();
             else
-                write(kFly);
-        } else {
-            pen.write({x, bottom - 22 * s}, "H  controls", 18, kDim, false, 1);
+                last = row.heading;
+            wide = std::max(wide, kBadge + pen.measure(row.text, 20, false, kWidest - kBadge).x / s);
+            if (!row.refusal.empty()) wide = std::max(wide, kBadge + pen.measure(row.refusal, 18).x / s);
+            rows.push_back(std::move(row));
+        }
+        wide = std::min(wide + 1, kWidest);
+        const float inner = wide - kBadge;
+        for (const Row& row : rows) {
+            if (!row.heading.empty()) height += pen.measure(row.heading, 19, true).y + 8 * s;
+            height += std::max(pen.measure(row.text, 20, false, inner).y, 24 * s) + 5 * s;
+            if (!row.refusal.empty()) height += pen.measure(row.refusal, 18, false, inner).y;
+        }
+        const float x = screen.x - margin - pad - wide * s;
+        float y = std::max(screen.y * 0.24f, rightBottom + 12 * s);
+        radio = {x - pad, y, screen.x - margin, y + height + 2 * pad};
+        reserve({static_cast<float>(radio.x0), y}, {screen.x - margin, static_cast<float>(radio.y1)}, true);
+        y += pad;
+        pen.spaced({x, y}, title, 22, kWhite);
+        y += pen.measure(title, 26, true).y;
+        pen.rule({x, y + 3 * s}, wide * s);
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const Row& row = rows[i];
+            const bool open = row.refusal.empty();
+            if (!row.heading.empty()) y += 8 * s, pen.spaced({x, y}, row.heading, 16, kAccent), y += pen.measure(row.heading, 19, true).y;
+            y += 5 * s;
+            list.AddRect({x, y + s}, {x + 24 * s, y + 25 * s}, open ? kWhite : kRule);
+            pen.write({x + 12 * s, y + 2 * s}, std::to_string(i + 1), 20, open ? kWhite : kDim, true, 0.5f);
+            const float used = pen.write({x + kBadge * s, y + 2 * s}, row.text, 20, open ? kWhite : kDim, false, 0, inner);
+            y += std::max(used, 24 * s);
+            if (!open) y += pen.write({x + kBadge * s, y}, row.refusal, 18, kDim, false, 0, inner);
         }
     }
+
+    // The instruments, either side of the ship.
+    const float level = screen.y * 0.54f, out = std::min(430 * s, screen.x * 0.5f - 200 * s);
+    const auto keep = [&](float x, float reach) { reserve({x - reach, level - 165 * s}, {x + reach, level + 215 * s}); };
+    if (ship.freeCamera) {
+        pen.spaced({margin, screen.y - margin - 24 * s}, "Free camera   F2 to return", 20, kWhite);
+    } else if (!ship.onFoot) {
+        const float left = middle.x - out, right = middle.x + out;
+        tape(pen, {left, level}, -1, ship.speed, "Speed", "m/s");
+        const bool far = ship.clearance >= 10000.0;
+        tape(pen, {right, level}, 1, std::max(0.0, far ? ship.clearance / 1000.0 : ship.clearance), "Height",
+             far ? "km" : "m");
+        gauge(pen, {left + 34 * s, level + 130 * s}, "THR", std::abs(ship.throttle),
+              ship.throttle < 0 ? kAccent : kWhite);
+        gauge(pen, {right - 34 * s, level + 130 * s}, "HULL", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);
+        pen.write({right, level + 154 * s}, std::format("climb {:+.0f}", whole(ship.climb)), 18, kDim, false, 0.5f);
+        pen.spaced({left, level + 164 * s}, ship.gearDown ? "Gear down" : "Gear up", 16,
+                   ship.gearDown ? kWhite : kDim, 0.5f);
+        pen.spaced({left, level + 186 * s}, ship.assist ? "Assist" : "Assist off", 16, ship.assist ? kWhite : kAccent,
+                   0.5f);
+        pen.spaced({right, level + 180 * s},
+                   ship.destroyed ? "Destroyed" : ship.docked ? "Docked" : ship.landed ? "Landed" : "In flight", 18,
+                   ship.destroyed ? kAlert : kAccent, 0.5f);
+        keep(left - 30 * s, 100 * s);
+        keep(right + 30 * s, 100 * s);
+    } else if (ship.riding) {
+        tape(pen, {middle.x - out, level}, -1, ship.bikeSpeed, "Speed", "m/s");
+        keep(middle.x - out - 50 * s, 80 * s);
+    }
+
+    // Controls, bottom right: the few that matter for a while after getting in or out, all of them while H says so.
+    if (!ship.freeCamera) {
+        const bool all = m_helpPinned;
+        const std::span<const Key> keys =
+            ship.riding   ? (all ? std::span<const Key>(kRide) : std::span<const Key>(kRideShort))
+            : ship.onFoot ? (all ? std::span<const Key>(kWalk) : std::span<const Key>(kWalkShort))
+                          : (all ? std::span<const Key>(kFly) : std::span<const Key>(kFlyShort));
+        const ImVec2 size = keysSize(pen, keys);
+        const ImVec2 max(screen.x - margin, screen.y - margin);
+        const ImVec2 min(max.x - size.x - 2 * pad, max.y - size.y - 2 * pad);
+        const bool room = !radio.overlaps({min.x, min.y, max.x, max.y});
+        if (room && (all || m_modeAge < kHelpSeconds)) {
+            reserve(min, max, all);
+            writeKeys(pen, {min.x + pad, min.y + pad}, keys);
+        } else {
+            const std::string hint = "H  controls    Esc  menu";
+            const ImVec2 small = pen.measure(hint, 19);
+            reserve({max.x - small.x - pad, max.y - small.y}, max);
+            pen.write({max.x, max.y - small.y}, hint, 19, kDim, false, 1);
+        }
+    }
+
+    // Scanner and what the buttons would do, together above the bottom of the screen.
+    {
+        Column c;
+        if (data.scanProgress > 0.0) c.add("Scanning", 19, kAccent, true);
+        const size_t barRow = c.lines.size();
+        for (size_t from = 0; from < data.prompt.size();) {
+            const size_t end = std::min(data.prompt.find('\n', from), data.prompt.size());
+            c.add(data.prompt.substr(from, end - from), 23, kWhite, false,
+                  c.lines.size() == barRow && barRow ? 20.0f : 4.0f);
+            from = end + 1;
+        }
+        if (!ship.freeCamera) {
+            if (ship.riding) {
+                if (ship.canGetOffBike) c.add("[B] get off", 23, kWhite);
+            } else if (!ship.onFoot) {
+                if (ship.canGetOut) c.add("[B] get out", 23, kWhite);
+                if (ship.tooSteep) c.add("Too steep to land here: move to flatter ground", 23, kAccent, true);
+            } else if (ship.canRide) {
+                c.add("[B] ride the bike", 23, kWhite);
+            } else if (ship.canGetIn) {
+                c.add("[B] get in", 23, kWhite);
+            }
+        }
+        if (!c.lines.empty()) {
+            const float wrap = 620;
+            const ImVec2 size = c.measure(pen, wrap);
+            const bool scanning = data.scanProgress > 0.0;
+            const float extra = scanning && c.lines.size() == barRow ? 16 * s : 0;
+            const float width = std::max(size.x, scanning ? 260 * s : 0.0f);
+            const float bottom = screen.y * 0.86f;
+            const float y = bottom - size.y - extra - 2 * pad;
+            reserve({middle.x - width / 2 - pad, y}, {middle.x + width / 2 + pad, bottom});
+            c.write(pen, {middle.x, y + pad}, 0.5f, wrap);
+            if (scanning)
+                pen.bar({middle.x - 130 * s, y + pad + pen.measure("Scanning", 19, true).y + 6 * s}, 260 * s, 7 * s,
+                        data.scanProgress, kAccent);
+        }
+    }
+
+    if (ship.onFoot && !ship.riding && !ship.freeCamera) {
+        list.AddCircleFilled(middle, 2.5f * s, kWhite);
+        list.AddCircle(middle, 3.5f * s, IM_COL32(0, 0, 0, 160));
+    }
+
+    // Markers, under the readouts and clear of them and of each other.
+    list.ChannelsSetCurrent(0);
+    std::vector<Box> marks = taken;
+    for (const HudMarker& m : data.markers) {
+        const ScreenPoint p = placeMarker(m.position, camera.position, camera.orientation, camera.verticalFov,
+                                          screen.x, screen.y, 70 * s);
+        const std::string distance = distanceText(m.distance);
+        const float width = std::max(pen.measure(m.name, 17, true).x * 1.3f, pen.measure(distance, 19).x) + 6 * s;
+        // The diamond and the words under it move as one, so that neither is left under a readout or on another.
+        const Box box = placeBox(p.x, p.y - 10 * s, width, 62 * s, screen.x, screen.y, marks);
+        marks.push_back(box);
+        const float x = static_cast<float>(box.x0 + box.x1) / 2, head = static_cast<float>(box.y0);
+        const ImVec2 at(x, head + 10 * s);
+        const ImU32 colour = m.ship ? kWhite : kAccent;
+        const float r = (p.inView ? 9 : 7) * s;
+        const ImVec2 corners[] = {{at.x, at.y - r}, {at.x + r, at.y}, {at.x, at.y + r}, {at.x - r, at.y}};
+        for (int i = 0; i < 4; ++i) pen.line(corners[i], corners[(i + 1) % 4], colour);
+        if (!p.inView) list.AddCircleFilled(at, 2 * s, colour);
+        pen.spaced({x, head + 21 * s}, m.name, 17, colour, 0.5f);
+        pen.write({x, head + 41 * s}, distance, 19, kWhite, false, 0.5f);
+        // A marker in view that had to move points back at its place.
+        if (p.inView && std::abs(head - (p.y - 10 * s)) > 20 * s) {
+            const bool down = head > p.y;
+            list.AddLine({static_cast<float>(p.x), static_cast<float>(p.y)}, {x, down ? at.y - r : head + 62 * s},
+                         Pen::faded(colour, 0.6f), 1.5f * s);
+        }
+    }
+    list.ChannelsMerge();
+}
+
+void Hud::drawMenu(const PauseMenu& menu) {
+    m_menuEntries.clear();
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    if (screen.x <= 0 || screen.y <= 0) return;
+    ImFont* fallback = ImGui::GetFont();
+    ImDrawList& list = *ImGui::GetForegroundDrawList();
+    const Pen pen{list, m_text ? m_text : fallback, m_bold ? m_bold : fallback,
+                  static_cast<float>(hudScale(screen.x, screen.y))};
+    const float s = pen.s;
+    const ImVec2 middle(screen.x * 0.5f, screen.y * 0.5f);
+    list.AddRectFilled({0, 0}, screen, IM_COL32(0, 0, 0, 110));
+    const float left = 96 * s;
+    const float band = left + (menu.showingControls() ? 2 * kKeyColumn : 340.0f) * s + 56 * s;
+    list.AddRectFilled({0, 0}, {band, screen.y}, IM_COL32(12, 13, 14, 242));
+    list.AddLine({band, 0}, {band, screen.y}, kRule, std::max(1.0f, s));
+
+    if (menu.showingControls()) {
+        const std::pair<const char*, std::span<const Key>> pages[] = {
+            {"In the ship", kFly}, {"On foot", kWalk}, {"On the hover bike", kRide}};
+        float height = 40 * s;
+        for (const auto& [name, keys] : pages) height += 38 * s + keysSize(pen, keys).y;
+        float y = std::max(middle.y - height / 2, 4 * s);
+        for (const auto& [name, keys] : pages) {
+            pen.spaced({left, y}, name, 19, kAccent);
+            y += 28 * s;
+            writeKeys(pen, {left, y}, keys);
+            y += keysSize(pen, keys).y + 10 * s;
+        }
+        pen.write({left, y + 8 * s}, "Esc or Enter to go back", 19, kDim);
+        return;
+    }
+
+    constexpr float kRow = 48;
+    float y = screen.y * 0.26f;
+    pen.spaced({left, y}, "Exodus", 56, kWhite);
+    pen.spaced({left, y + 64 * s}, "Paused", 18, kAccent);
+    pen.rule({left, y + 96 * s}, 340 * s);
+    y += 122 * s;
+    for (size_t i = 0; i < kMenuEntries.size(); ++i, y += kRow * s) {
+        const bool chosen = i == menu.selected();
+        if (chosen) {
+            const float at = y + 17 * s;
+            pen.line({left - 28 * s, at - 7 * s}, {left - 16 * s, at}, kAccent, 2);
+            pen.line({left - 16 * s, at}, {left - 28 * s, at + 7 * s}, kAccent, 2);
+        }
+        pen.spaced({left, y + 4 * s}, kMenuEntries[i].label, 26, chosen ? kAccent : kWhite);
+        m_menuEntries.push_back({left - 30 * s, y, left + 340 * s, y + kRow * s});
+    }
+    pen.write({left, screen.y - 70 * s}, "Loading or quitting drops what is not saved", 18, kDim);
+}
+
+std::optional<size_t> Hud::menuEntryAt(f64 x, f64 y) const {
+    for (size_t i = 0; i < m_menuEntries.size(); ++i)
+        if (const Box& b = m_menuEntries[i]; x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1) return i;
+    return std::nullopt;
 }
 
 } // namespace exo::game

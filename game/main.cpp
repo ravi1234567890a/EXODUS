@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <glm/gtc/constants.hpp>
 #include <imgui.h>
+#include <optional>
 
 using namespace exo;
 
@@ -31,6 +32,14 @@ private:
                  {"fly.forward", "key:W, key:S*-1, axis:1*-1"}, {"fly.right", "key:D, key:A*-1, axis:0"},
                  {"fly.up", "key:E, key:Q*-1"}, {"fly.fast", "key:Left Shift"}, {"look.enable", "mouse:3"},
                  {"look.x", "mouse_x"}, {"look.y", "mouse_y"}, {"stick.x", "axis:2"}, {"stick.y", "axis:3"}}) {
+            Config defaults;
+            defaults.set(std::string("bindings.") + action, keys);
+            input.loadBindings(defaults);
+        }
+        for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"ui.menu", "key:Escape, pad:6"}, {"ui.up", "key:Up, key:W, pad:11"},
+                 {"ui.down", "key:Down, key:S, pad:12"}, {"ui.accept", "key:Return, key:Space, pad:0"},
+                 {"ui.click", "mouse:1"}}) {
             Config defaults;
             defaults.set(std::string("bindings.") + action, keys);
             input.loadBindings(defaults);
@@ -104,8 +113,13 @@ private:
     void updateSound(f64 delta) {
         game::BodyWorld* world = m_voyage->world();
         game::Heard heard;
-        if (world) heard = world->ship().heard();
-        if (m_voyage->travelling()) heard.engineOn = heard.boost = true, heard.throttle = 1.0;
+        if (world) heard = world->ship().heard(m_voyage->sunDirection());
+        if (m_voyage->travelling()) { // in space, under drive
+            heard = {};
+            heard.air = 0.0;
+            heard.engineOn = heard.boost = true;
+            heard.throttle = 1.0;
+        }
         if (world) heard.scanning = world->play().session().scanProgress() > 0.0;
         m_sound.update(heard, delta);
         if (!world) return;
@@ -124,7 +138,7 @@ private:
     }
 
     void onFixedUpdate(f64 step) override {
-        if (m_voyage) m_voyage->fixedUpdate(step);
+        if (m_voyage && !m_menu.open()) m_voyage->fixedUpdate(step);
     }
 
     // Mission files beside the program, where players can change them, else the source tree's.
@@ -158,13 +172,54 @@ private:
     }
 
     void onHud() override {
-        if (m_voyage) m_voyage->drawHud(m_delta);
+        if (!m_voyage) return;
+        m_voyage->drawHud(m_menu.open() ? 0.0 : m_delta);
+        if (m_menu.open()) m_hud.drawMenu(m_menu);
+    }
+
+    // The pause menu, by keys, pad or mouse. True while it has the game stopped, and on the frame that closes it, so
+    // that the key or click that closed it does nothing else.
+    bool updateMenu() {
+        game::BodyWorld* world = m_voyage->world();
+        const bool wasOpen = m_menu.open();
+        game::MenuAction action = game::MenuAction::None;
+        if (input.pressed("ui.menu")) {
+            m_menu.back();
+        } else if (wasOpen) {
+            if (input.pressed("ui.up")) m_menu.move(-1);
+            if (input.pressed("ui.down")) m_menu.move(1);
+            const ImVec2 mouse = ImGui::GetCurrentContext() ? ImGui::GetIO().MousePos : ImVec2(-1, -1);
+            const ImVec2 moved = ImGui::GetCurrentContext() ? ImGui::GetIO().MouseDelta : ImVec2(0, 0);
+            const std::optional<size_t> under = m_hud.menuEntryAt(mouse.x, mouse.y);
+            // A mouse left lying on an entry must not take the choice back from the keys.
+            if (under && (moved.x != 0 || moved.y != 0)) m_menu.select(*under);
+            if (input.pressed("ui.click") && (under || m_menu.showingControls())) {
+                if (under) m_menu.select(*under);
+                action = m_menu.accept();
+            } else if (input.pressed("ui.accept")) {
+                action = m_menu.accept();
+            }
+        }
+        if (!wasOpen && m_menu.open()) {
+            m_resumeCapture = world && world->ship().mouseCaptured();
+            if (world) world->ship().setMouseCaptured(window.get(), false);
+            if (window) window->setMouseCaptured(m_looking = false);
+            m_sound.mixer().setVolume(0.0f);
+        } else if (wasOpen && !m_menu.open()) {
+            if (world && m_resumeCapture) world->ship().setMouseCaptured(window.get(), true);
+            m_sound.mixer().setVolume(static_cast<f32>(settings.getFloat("audio.volume", 0.8)));
+            if (action == game::MenuAction::Save && world) world->play().requestSave();
+            if (action == game::MenuAction::Load && world) world->play().requestLoad();
+            if (action == game::MenuAction::Quit) requestExit();
+        }
+        return wasOpen || m_menu.open();
     }
 
     void onUpdate(f64 delta, f64 alpha) override {
         m_delta = delta;
         const bool look = input.down("look.enable");
         if (m_voyage) {
+            if (window && updateMenu()) return;
             // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
             const bool looking = look && m_voyage->world() && m_voyage->world()->ship().freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
@@ -184,7 +239,8 @@ private:
 
     void onRender(render::RenderScene& scene) override {
         if (m_voyage) {
-            if (const Status drawn = m_voyage->render(scene, viewportSize().y, m_delta); !drawn) {
+            if (const Status drawn = m_voyage->render(scene, viewportSize().y, m_menu.open() ? 0.0 : m_delta);
+                !drawn) {
                 LOG_ERROR("app", "{}", drawn.error());
                 m_voyage.reset();
                 requestExit();
@@ -218,6 +274,8 @@ private:
     }
 
     game::Hud m_hud; // outlives the worlds, which draw through it
+    game::PauseMenu m_menu;
+    bool m_resumeCapture = false; // the mouse was steering when the menu opened
     std::unique_ptr<game::Voyage> m_voyage;
     game::Soundscape m_sound;
     std::unique_ptr<audio::AudioOutput> m_audio; // reads m_sound's mixer, so it goes first

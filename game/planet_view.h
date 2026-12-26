@@ -55,6 +55,8 @@ public:
     void setSun(const dvec3& direction) { m_sun = direction; }
     // Whether this is the Earth-like world, with plants, animals and the story.
     [[nodiscard]] bool living() const { return m_living; }
+    // "moon", "desert" or "ice", as the game data names them; empty for the home planet.
+    [[nodiscard]] const char* world() const { return m_living ? "" : m_icy ? "ice" : m_dusty ? "desert" : "moon"; }
     // Lets the animals carry on while something other than the free camera is in charge.
     // Rocks and other things that stop a walker.
     void solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const;

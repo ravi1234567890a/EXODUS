@@ -1,36 +1,175 @@
 # EXODUS
 
-A native Windows space exploration game on its own C++ engine: fly from space to the surface of a procedural planet, explore, scan, collect, take off again.
+A space exploration game for Windows on its own C++ engine, with no Unity, Unreal or Godot. You start parked on a
+generated planet, fly, walk, scan and collect, pick your way through a wrecked freighter, deal with three factions,
+climb to orbit and go on to the moon, a desert planet and an ice moon.
 
-**Status: engine foundation.** The program opens a window and shows a material test scene with a free-flying camera. There is no planet, spacecraft or gameplay yet. [ROADMAP.md](ROADMAP.md) says what comes next.
+**Status: early, playable build.** It has never run on a real graphics card, so **no frame rate has been measured**.
+Every picture on this page was rendered by the game on a software driver with no GPU
+([how each one was made](docs/images/README.md)).
 
-![Material test scene, rendered by a software driver](docs/images/first-frame-software-renderer.png)
+![The player's ship parked on the planet, with the game's on-screen display](docs/images/landed.jpg)
 
-## Build and run
+## Pictures
 
-On Windows you need Visual Studio 2022 (C++ workload), CMake 3.25 or newer, and the [Vulkan SDK](https://vulkan.lunarg.com).
+| | |
+|---|---|
+| ![Out of the ship, on foot](docs/images/on-foot.jpg)<br>Out of the ship, on foot | ![Scanning a mineral](docs/images/scanning.jpg)<br>Scanning a mineral |
+| ![Flying low](docs/images/flying.jpg)<br>Flying low | ![From the cockpit view](docs/images/cockpit.jpg)<br>From the cockpit view |
+| ![The hover bike beside the ship](docs/images/hover-bike.jpg)<br>The hover bike beside the ship | ![A piece of the wrecked freighter](docs/images/wreck.jpg)<br>A piece of the wrecked freighter |
+| ![Wildlife](docs/images/herd.jpg)<br>Wildlife | ![Night](docs/images/night.jpg)<br>Night |
+| ![Flying up to the station](docs/images/station.jpg)<br>Flying up to Kestrel Relay | ![Docked at the station with its market open](docs/images/docked.jpg)<br>Docked, with the market open |
+| ![Above the clouds with a low sun](docs/images/sunset.jpg)<br>Low sun above the clouds | ![Landed on the moon](docs/images/moon.jpg)<br>Landed on the moon |
+| ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![The planet from space](docs/images/planet.jpg)<br>The planet from space |
+| ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
+| ![Snow](docs/images/snow.jpg)<br>Snow | ![Landed on the ice moon](docs/images/ice-moon.jpg)<br>Landed on the ice moon |
+
+## Get and run it on Windows
+
+You need a 64-bit Windows PC, a processor with AVX2 (2013 or later) and a graphics driver with Vulkan 1.3.
+
+1. Sign in to GitHub and open [the builds of `main`](https://github.com/ravi1234567890a/EXODUS/actions/workflows/build.yml?query=branch%3Amain).
+2. Open the newest run that passed and download the `exodus-windows` file at the bottom of the page (about 500 MB).
+3. Extract the whole zip. Do not run the game from inside it.
+4. Open `bin\Release` and double-click `Exodus.exe`. The program is not signed, so if Windows says it protected your
+   PC, choose **More info**, then **Run anyway**.
+
+If it closes at once, update the graphics driver. The log is at `%LOCALAPPDATA%\Exodus\logs\EXODUS.log`.
+
+There is no autosave: press **F6** to save and **F9** to load.
+
+## What to do
+
+The display says what comes next and marks where to go. Take off and land, get out, scan and collect minerals, repair
+your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
+first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
+take contracts and pay off your debt. From above the air press **J** to travel to
+the moon, or **N** first to choose the desert planet or the ice moon.
+
+## Controls
+
+Press **H** in the game to see them.
+
+| Flying | |
+|---|---|
+| Space / Left Ctrl | Up / down |
+| W / S, X | More / less throttle, stop |
+| A / D, Q / E | Slide left and right, roll |
+| Arrow keys, or left click then mouse | Pitch and turn (Esc frees the mouse) |
+| Right mouse (hold) | Look around |
+| Left Shift, G, Z, C | Boost, landing gear, flight assist, view |
+| B | Get out, when landed |
+| V | Dock at the station, or cast off |
+| J, N | Travel to another world from above the air, choose which one |
+
+| On foot | |
+|---|---|
+| W A S D, Left Shift, Space | Walk, run, jump |
+| F (hold) | Scan |
+| R | Collect |
+| V | Use something in a wreck |
+| T | Repair or fit, next to the ship |
+| B | Board the ship, or ride the hover bike |
+
+On the hover bike, **W / S** go and brake, **A / D** steer, **Space** hops and **B** gets off when slow. Number keys
+answer offers and use the radio. **F2** is a free camera for debugging and **F1** shows developer panels.
+
+## What works today
+
+- A generated planet drawn from orbit down to the ground, with biomes, oceans, clouds, rocks, plants and animals.
+- Flying, landing, walking and a hover bike that you repair yourself.
+- Day and night, with a lit night and stars.
+- Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
+  you.
+- A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
+- Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
+  snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
+- Saving and loading.
+- Sound.
+
+## What does not work yet, or has not been checked
+
+- **Performance on a graphics card is unknown.** The goal is 60 frames a second at 2560x1600 on an RTX 5060 laptop.
+  [PERFORMANCE.md](PERFORMANCE.md) explains how to measure it.
+- Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
+  camera.
+- The sound has not been listened to and gamepads have not been tested.
+- The ship passes through the station: it is not solid yet.
+- The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
+  there in the running game yet. The ice moon has nothing to collect yet.
+- Wardens use placeholder shapes, and the ship does not collide with wrecks.
+- Terrain takes some seconds to sharpen, especially after moving fast.
+- Saves from older builds may not load correctly.
+
+Planned: living cities, starting with a desert port town where every resident has a name, routine and story. None of
+it is built yet.
+
+More is listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and [ROADMAP.md](ROADMAP.md) says what comes next.
+
+## Settings
+
+Create `%LOCALAPPDATA%\Exodus\settings.ini` with any of these:
 
 ```
+[window]
+fullscreen = true
+[audio]
+volume = 0.8
+[graphics]
+clouds = true
+ambient_occlusion = true
+anti_aliasing = true
+```
+
+## Build from source
+
+On Windows you need Visual Studio 2022 (C++ workload), CMake 3.25 or newer, the [Vulkan SDK](https://vulkan.lunarg.com)
+and Python 3.
+
+```
+pip install -r tools/assets/requirements.txt
+python tools/assets/game_assets.py
 cmake --preset windows
 cmake --build --preset windows-release
 build\windows\bin\Release\Exodus.exe
 ```
 
-Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
+The second line downloads about 1.5 GB of textures and models, which are not stored in Git, and builds them. Without
+them the planet is drawn in plain colours. Linux builds are used for development and tests; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-Linux builds exist for development and automated tests; see [CONTRIBUTING.md](CONTRIBUTING.md).
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
+
+To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
+
+## The ship
+
+The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted plating, weathered grey replacement panels and chipped yellow trim ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Nothing on it is a generated texture.
+
+## Missions and jobs
+
+- **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.
+- **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
+- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
+- **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
+- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone. The station buys all four, and always lists one contract for one of them.
+
+Missions, items and prices are plain text in `game/data/*.ini`.
+
+## Sound
+
+The ship, hover bike, footsteps, scanner and wind are heard, as are the landing gear, touchdown and hard impacts. The home planet has birds by day and crickets by night, the desert planet its own wind, and space is silent. All are real recordings, credited in [ASSET_LICENSES.md](ASSET_LICENSES.md); `python tools/assets/game_assets.py` fetches them. Set `audio.volume` (0 to 1) to change the loudness.
 
 ## Documents
 
 | | |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the engine is put together, and why |
-| [docs/architecture/EXODUS_PORT_PLAN.md](docs/architecture/EXODUS_PORT_PLAN.md) | Execution plan and what is taken from the old project |
 | [docs/TRACKER.md](docs/TRACKER.md) | Who owns what, dependencies and status |
 | [ROADMAP.md](ROADMAP.md) | Phases and their exit conditions |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Building, conventions, determinism rules |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Building, conventions, keeping this page current |
 | [TESTING.md](TESTING.md) | What is tested, and what the tests cannot show |
 | [PERFORMANCE.md](PERFORMANCE.md) | Targets and how to measure |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Current limitations |
-| [ASSET_LICENSES.md](ASSET_LICENSES.md) | External textures and their licenses |
-| [third_party/README.md](third_party/README.md) | Libraries and their licenses |
+| [ASSET_LICENSES.md](ASSET_LICENSES.md) | External textures, models and sounds, and their licences |
+| [third_party/README.md](third_party/README.md) | Libraries and their licences |

@@ -10,7 +10,9 @@ namespace exo::game {
 
 const char* Soundscape::fileName(int name) {
     static constexpr const char* kNames[] = {"wind",       "engine_hum", "engine_whine", "footstep_1",
-                                             "footstep_2", "footstep_3", "scan",         "collect"};
+                                             "footstep_2", "footstep_3", "scan",         "collect",
+                                             "touchdown",  "crash",      "gear",         "bike_motor",
+                                             "birds",      "insects",    "desert_wind"};
     static_assert(std::size(kNames) == Count);
     return kNames[name];
 }
@@ -44,6 +46,21 @@ void Soundscape::update(const Heard& heard, f64 delta) {
     loop(Wind, std::clamp(heard.air, 0.0, 1.0) * (0.35 + 0.9 * rush), 1.0 + 0.5 * rush);
 
     const f64 push = std::clamp(std::abs(heard.throttle) + (heard.boost ? 0.5 : 0.0), 0.0, 1.5);
+    // The bike has a motor of its own, which rises with its speed.
+    const f64 pace = std::clamp(heard.speed / 45.0, 0.0, 1.0);
+    loop(BikeMotor, heard.riding ? 0.35 + 0.55 * pace : 0.0, 0.75 + 0.7 * pace);
+
+    // The place: birds while the sun is up, insects after dark, changing over around sunrise and sunset.
+    // Flying drowns them out, and without air nothing carries.
+    const f64 day = std::clamp((heard.sun + 0.05) / 0.2, 0.0, 1.0);
+    const f64 quiet = heard.piloting && !heard.landed ? 0.0 : heard.riding ? 1.0 - 0.7 * pace : 1.0;
+    const f64 air = std::clamp(heard.air, 0.0, 1.0);
+    loop(Birds, air * quiet * heard.life * day);
+    loop(Insects, air * quiet * heard.life * (1.0 - day));
+    loop(DesertWind, air * quiet * heard.barren);
+
+    shipNoises(heard);
+
     loop(EngineHum, heard.engineOn ? 0.5 + 0.3 * push : 0.0, 0.8 + 0.25 * push);
     loop(EngineWhine, heard.engineOn ? 0.7 * push : 0.0, 0.7 + 0.5 * push);
 
@@ -69,6 +86,20 @@ void Soundscape::update(const Heard& heard, f64 delta) {
         play(Scan, 0.5f);
         m_untilBeep = kScanInterval;
     }
+}
+
+void Soundscape::shipNoises(const Heard& heard) {
+    // Only what changes under the player's hands: loading a game or arriving somewhere moves the ship, and is silent.
+    const bool same = heard.piloting && m_last.piloting && glm::distance(heard.ship, m_last.ship) < 50.0;
+    if (same) {
+        if (heard.gearDown != m_last.gearDown) play(Gear);
+        // Louder the faster it was coming down.
+        if (heard.landed && !m_last.landed)
+            play(Touchdown, static_cast<f32>(std::clamp(0.4 - 0.1 * m_last.climb, 0.4, 1.0)));
+        if (heard.hull < m_last.hull - 0.005)
+            play(Crash, static_cast<f32>(std::clamp(0.4 + 2.0 * (m_last.hull - heard.hull), 0.4, 1.0)));
+    }
+    m_last = heard;
 }
 
 void Soundscape::scanned() { play(Scan, 1.0f, 1.3f); }

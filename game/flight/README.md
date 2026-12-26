@@ -32,6 +32,20 @@ air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loos
 (engine/planet/ice_surface.h): snowfields, frozen seas broken by cracks, and bare mountain ranges, with the giant in
 its sky. None of the three has open water, plants, animals or any of the story yet.
 
+## The station
+
+Kestrel Relay hangs 80 km above the landing area, still over the ground. Its market, job board and debt payments are
+only open in its berth, under the docking arm, and only once the story planet is done; a wanted ship is turned away.
+Within 150 m of the berth and below 40 m/s, `V` (gamepad left stick click) docks; `V` again casts off. Assisted flight
+slows down on the way in when heading for the berth (`station.h`). `tests/integration/station_visit.cpp` docks, sells,
+takes a contract and leaves.
+
+Choices: it does not orbit, so that finding it is easy; docking is a key press and not a manoeuvre; the radio no longer
+reaches the market from orbit, so that the flight there matters.
+
+The structure is solid to the ship (`assets/collision/station.ini`): hitting it faster than 10 m/s damages the hull.
+All of it is above the berth, so the way in from the sides and below is open.
+
 ## Controls
 
 | | Keyboard and mouse | Gamepad |

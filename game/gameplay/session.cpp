@@ -9,7 +9,6 @@ constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for depos
 constexpr f64 kRefreshHeight = 600.0;
 constexpr f64 kMarkerHeight = 0.5;
 constexpr size_t kNone = ~size_t{0};
-constexpr f64 kRelayHeight = 20000.0; // metres: the least, for worlds with no air to climb out of
 constexpr const char* kStandingNames[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
 } // namespace
 
@@ -31,7 +30,7 @@ void Session::newGame() {
     m_progress = 0.0;
     m_cameraLands = true;
     m_inOrbit = false;
-    m_atRelay = false;
+    m_docked = false;
     m_wardens.reset();
     report();
 }
@@ -67,10 +66,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
                      const std::optional<ScanTarget>& creature) {
     m_rules.advance(seconds);
     m_state.player = {view.onFoot, view.position, view.yaw, view.pitch};
-    // By height and not by the orbit event, so that it also holds after loading a save made up there.
-    const PlanetDesc& world = m_surface.desc();
-    m_atRelay =
-        view.flying && glm::length(view.position) > world.radius + std::max(world.atmosphereHeight, kRelayHeight);
+    m_docked = view.flying && view.docked;
     refreshNearby(view.position);
 
     const f64 radius = glm::length(view.position);
@@ -145,7 +141,6 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
 
 void Session::refreshNearby(const dvec3& position) {
     const PlanetDesc& planet = m_surface.desc();
-    if (m_barren) return;
     const f64 radius = glm::length(position);
     if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
     const dvec3 direction = position / radius;
@@ -153,7 +148,7 @@ void Session::refreshNearby(const dvec3& position) {
     if (m_scannedAround != dvec3(0.0) && glm::length(direction - m_scannedAround) * planet.radius < kRefreshAfter)
         return;
     m_scannedAround = direction;
-    m_nearby = depositsNear(m_surface, m_content, direction, kSeeDistance);
+    m_nearby = depositsNear(m_surface, m_content, direction, kSeeDistance, m_world);
     std::erase_if(m_nearby, [&](const Deposit& d) { return m_state.collected.contains(d.id); });
     m_points.clear();
     for (const Deposit& d : m_nearby)
@@ -215,7 +210,7 @@ std::string Session::wantedLine() const {
 
 std::vector<Offer> Session::services() {
     std::vector<Offer> out = m_rules.services(m_state.player.onFoot && atShip());
-    if (m_atRelay) {
+    if (m_docked) {
         const std::vector<Offer> station = m_rules.stationOffers();
         out.insert(out.end(), station.begin(), station.end());
     }
@@ -353,7 +348,7 @@ Result<PlayerView> Session::load() {
     m_rules.resume();
     m_wardens.reset();
     m_inOrbit = false;
-    m_atRelay = false;
+    m_docked = false;
     (void)m_rules.takeNotices(); // nothing on loading is news
     m_nearby.clear();
     m_points.clear();

@@ -19,6 +19,7 @@ struct PlayerView {
     bool onFoot = true;         // only stored in the save
     bool exposed = false;       // standing in the world, where Wardens can see and catch: not flying, not a free camera
     bool flying = false;  // at the ship's controls
+    bool docked = false;  // the ship is in the station's berth
 };
 
 struct PlayerButtons {
@@ -56,8 +57,8 @@ public:
     void adopt(GameState state);
     // The body named in the save file, to build its world before loading; nothing if there is no readable save.
     [[nodiscard]] std::optional<std::string> savedBody() const;
-    // For a body with no minerals to find: the ones known so far are the home planet's.
-    void setBarren() { m_barren = true; }
+    // Which world the surface is, so that its own minerals lie there: "moon", "desert", or empty for home.
+    void setWorld(std::string world) { m_world = std::move(world); }
     // `creature` is the animal nearest the middle of the view, if the world has one there.
     void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
                 const std::optional<ScanTarget>& creature = std::nullopt);
@@ -146,8 +147,8 @@ private:
     bool m_crate = false;
     bool m_hasShip = false;
     bool m_inOrbit = false;
-    bool m_atRelay = false; // flying above the atmosphere, where the station answers
-    bool m_barren = false;
+    bool m_docked = false; // in the station's berth, where its market and board are
+    std::string m_world;
 };
 
 } // namespace exo::gameplay

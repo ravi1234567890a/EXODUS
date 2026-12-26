@@ -98,6 +98,29 @@ class CraftTest(unittest.TestCase):
             self.assertFalse(hit.any(), f"{name}: {walk[hit][:3]}")
             self.assertTrue(under.all(), f"{name}: no floor at {floor[~under][:3]}")
 
+    def test_a_ship_fits_in_the_berth(self):
+        """Nothing of the station is inside the box a berthed ship takes up."""
+        _, variants = self.files["station"]
+        lod = variants[0]["lods"][0]
+        corners = lod["vertices"]["position"][lod["indices"]].reshape(-1, 3, 3)
+        steps = np.linspace(0, 1, 40)
+        weights = np.array([(a, b, 1 - a - b) for a in steps for b in steps if a + b <= 1.0001])
+        low = np.add(bc.BERTH, (-5.6, -2.2, -7.0))
+        high = np.add(bc.BERTH, (5.6, 2.8, 6.5))
+        near = corners[((corners.max(1) >= low) & (corners.min(1) <= high)).all(1)]
+        points = np.einsum("sk,tkx->tsx", weights, near).reshape(-1, 3)
+        self.assertFalse(((points > low) & (points < high)).all(1).any())
+        # From any side at the berth's height the way in is open: all of the station is above the ship.
+        self.assertGreater(float(lod["vertices"]["position"][:, 1].min()), bc.BERTH[1] + 3.0)
+
+    def test_the_station_is_solid_but_its_ring_is_open(self):
+        def hit(point):
+            return any(inside(box, np.array([point], float))[0] for box in self.boxes["station"])
+        self.assertTrue(hit((0, 0, 0)))  # the hub
+        self.assertTrue(hit((54, 0, 0)))  # the ring
+        self.assertFalse(hit((30, 0, 0)))  # between hub and ring, off the spokes
+        self.assertFalse(hit(bc.BERTH))
+
     def test_anchors_name_the_things_to_use(self):
         for name in ("bow_manifest", "habitat_recorder", "core_engine"):
             self.assertIn(f"{name} = 0 ", self.anchors)
