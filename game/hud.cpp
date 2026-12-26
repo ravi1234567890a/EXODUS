@@ -213,7 +213,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     if (!data.services.empty()) {
         const float x = screen.x - margin;
         float at = screen.y * 0.36f; // room for a full list above the controls
-        at += pen.write({x, at}, "RADIO", 18, kAccent, true, 1) + 4 * s;
+        at += pen.write({x, at}, data.servicesTitle, 18, kAccent, true, 1) + 4 * s;
         for (size_t i = 0; i < std::min<size_t>(data.services.size(), 9); ++i) {
             const auto& [text, refusal] = data.services[i];
             at += pen.write({x, at}, std::format("[{}]  {}", i + 1, text), 20, refusal.empty() ? kWhite : kDim, false, 1);
@@ -257,6 +257,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         pen.write({left + 110 * s, top + 112 * s}, ship.assist ? "ASSIST ON" : "ASSIST OFF", 18,
                   ship.assist ? kWhite : kAccent, true);
         const char* state = ship.destroyed ? "DESTROYED: a replacement is coming"
+                            : ship.docked  ? "DOCKED"
                             : ship.landed  ? "LANDED"
                                            : "IN FLIGHT";
         pen.write({left, top + 140 * s}, state, 20, ship.destroyed ? kAlert : kShip, true);
@@ -288,7 +289,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             static constexpr const char* kFly[] = {"Space / Ctrl  up, down    W S  thrust    X  stop",
                                                    "Click  steer    Q E  roll    A D  strafe    Shift  boost",
                                                    "G  gear    Z  assist    C  view    B  get out",
-                                                   "J  travel drive    N  destination",
+                                                   "J  travel drive    N  destination    V  dock",
                                                    "F6  save    F9  load    H  help"};
             static constexpr const char* kRide[] = {"W  go    S  brake, reverse    A D  steer",
                                                     "Space  hop",
