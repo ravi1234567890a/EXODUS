@@ -171,5 +171,5 @@ TEST_CASE("water: the same rivers everywhere") {
         hash = mix64(hash ^ std::bit_cast<u64>(s.elevation));
         hash = mix64(hash ^ std::bit_cast<u64>(s.waterElevation));
     }
-    CHECK(hash == 0x87351C6D65B4C7B3ull);
+    CHECK(hash == 0x2D44C04CDDD7AB36ull);
 }

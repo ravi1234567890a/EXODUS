@@ -9,6 +9,7 @@ constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for depos
 constexpr f64 kRefreshHeight = 600.0;
 constexpr f64 kMarkerHeight = 0.5;
 constexpr size_t kNone = ~size_t{0};
+constexpr f64 kRelayHeight = 20000.0; // metres: the least, for worlds with no air to climb out of
 constexpr const char* kStandingNames[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
 } // namespace
 
@@ -49,7 +50,8 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
     m_state.player = {view.onFoot, view.position, view.yaw, view.pitch};
     // By height and not by the orbit event, so that it also holds after loading a save made up there.
     const PlanetDesc& world = m_surface.desc();
-    m_atRelay = view.flying && glm::length(view.position) > world.radius + world.atmosphereHeight;
+    m_atRelay =
+        view.flying && glm::length(view.position) > world.radius + std::max(world.atmosphereHeight, kRelayHeight);
     refreshNearby(view.position);
 
     const f64 radius = glm::length(view.position);
@@ -124,6 +126,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
 
 void Session::refreshNearby(const dvec3& position) {
     const PlanetDesc& planet = m_surface.desc();
+    if (m_barren) return;
     const f64 radius = glm::length(position);
     if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
     const dvec3 direction = position / radius;
@@ -318,7 +321,7 @@ Result<PlayerView> Session::load() {
         return Error{why};
     }
     const bool older = loaded->state.generatorVersion != m_generator;
-    constexpr u32 kLandingMoved = 3; // the generator version that moved the landing area and the sites
+    constexpr u32 kLandingMoved = 4; // the last generator version that moved the landing area and the sites
     const bool moved = m_home && loaded->state.generatorVersion < kLandingMoved && m_generator >= kLandingMoved;
     const bool backup = loaded->fromBackup;
     m_state = std::move(loaded->state);

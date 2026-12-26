@@ -10,7 +10,7 @@ constexpr f64 kTrailStart = 0.6;     // share of the way from the landing area t
 } // namespace
 
 Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& settings, PlanetView& planet,
-                                                   render::Renderer& renderer, gameplay::Content content,
+                                                   render::Renderer& renderer, Hud& hud, gameplay::Content content,
                                                    const std::string& assetDirectory, const std::string& savePath) {
     Config defaults;
     for (const auto& [action, keys] :
@@ -34,20 +34,20 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     input.loadBindings(defaults);
     input.loadBindings(settings);
 
-    std::unique_ptr<PlayView> view(new PlayView(planet, std::move(content)));
+    std::unique_ptr<PlayView> view(new PlayView(planet, renderer, hud, std::move(content)));
     view->m_session = std::make_unique<gameplay::Session>(view->m_content, planet.surface(),
                                                           planet::kEarthlikeGeneratorVersion, savePath);
     auto wrecks = WreckView::create(renderer, assetDirectory, view->m_content, planet.sites(),
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
-    view->m_hud.loadFonts(assetDirectory + "/fonts");
+    if (planet.surface().desc().atmosphereHeight <= 0.0) view->m_session->setBarren(); // a moon
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
     // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
-    auto body = renderer.meshes().add(render::makeSphere(0.6f, 16, 24));
+    auto body = view->m_assets.mesh(render::makeSphere(0.6f, 16, 24));
     if (!body) return Error{body.error()};
-    auto eye = renderer.meshes().add(render::makeSphere(0.18f, 8, 12));
+    auto eye = view->m_assets.mesh(render::makeSphere(0.18f, 8, 12));
     if (!eye) return Error{eye.error()};
     view->m_wardenBody = *body;
     view->m_wardenEye = *eye;
@@ -55,11 +55,11 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     paint.baseColor = vec3(0.08f, 0.09f, 0.1f);
     paint.metallic = 0.9f;
     paint.roughness = 0.35f;
-    view->m_wardenPaint = renderer.addMaterial(paint);
+    view->m_wardenPaint = view->m_assets.material(paint);
     paint.emissive = vec3(400.0f, 2500.0f, 5000.0f);
-    view->m_eyeCalm = renderer.addMaterial(paint);
+    view->m_eyeCalm = view->m_assets.material(paint);
     paint.emissive = vec3(9000.0f, 600.0f, 200.0f);
-    view->m_eyeAlert = renderer.addMaterial(paint);
+    view->m_eyeAlert = view->m_assets.material(paint);
     if (!planet.sites().empty()) {
         const planet::PlacedSite& home = planet.sites().front();
         view->m_session->setHome(home.direction * (planet.surface().desc().radius + home.elevation));
@@ -127,6 +127,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
             ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);
             ship.restoreBike(m_session->rules().state().bike);
+            if (const f64 time = m_session->rules().state().skyTime; time >= 0.0) m_loadedSkyTime = time;
         }
 }
 

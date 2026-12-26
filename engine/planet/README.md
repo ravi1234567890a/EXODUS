@@ -31,6 +31,7 @@ Use `sampleBatch` with neighbouring points next to each other. `sample()` evalua
 | Continents, shelves, ocean basins | 1.7 radii down to about 10 km | warped fBm through a crust-like height curve |
 | Mountain belts | 1.1 radii | zero lines of a slow field, so ranges are long and thin |
 | Ridges | 30 km down to 60 m | ridged noise on a broad swell |
+| Gullies and cliffs | 2.6 km down to 50 m, beds of 340 m and 110 m | upside-down ridged noise; heights drawn into ledges |
 | Volcanic provinces | 0.45 radii, ridges from 11 km | threshold on slow noise |
 | Hills | 9 km down to 140 m | a roughness field |
 | Mesas, canyons, dunes, salt flats | 70 km down to 260 m | dry, warm land only |

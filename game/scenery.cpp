@@ -34,7 +34,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
     auto mapping = Config::load(assetDirectory + "/scatter/earthlike.models");
     if (!mapping) return Error{mapping.error()};
 
-    std::unique_ptr<Scenery> scenery(new Scenery(scheduler));
+    std::unique_ptr<Scenery> scenery(new Scenery(renderer, scheduler));
     scenery->m_shapes.resize(rules->kinds.size());
     scenery->m_parts.resize(rules->kinds.size());
     scenery->m_solid.resize(rules->kinds.size());
@@ -54,7 +54,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
             std::vector<render::MaterialHandle> handles;
             for (const std::string& material : model->materials) {
                 if (!materials.contains(material)) {
-                    auto handle = loadModelMaterial(renderer, assetDirectory, material);
+                    auto handle = scenery->m_assets.modelMaterial(assetDirectory, material);
                     if (!handle) {
                         LOG_WARN("scenery", "{} is not drawn with {}: {}", kind, name, handle.error());
                         break;
@@ -76,7 +76,7 @@ Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, str
                         indices += data.indices.size();
                         if (vertices > kMaxVertices || indices > kMaxIndices)
                             return Error{"scenery models need more than their share of the mesh pool"};
-                        auto mesh = renderer.meshes().add(data);
+                        auto mesh = scenery->m_assets.mesh(data);
                         if (!mesh) return Error{mesh.error()};
                         parts.push_back({*mesh, handles.at(submesh.material)});
                     }
