@@ -53,7 +53,8 @@ Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config
     return out;
 }
 
-Status loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory, const std::string& file,
+Result<std::vector<MaterialHandle>> loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory,
+                                                       const std::string& file,
                           std::span<const std::string> biomeNames) {
     auto config = Config::load(assetDirectory + "/" + file);
     if (!config) return Error{config.error()};
@@ -86,7 +87,9 @@ Status loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory,
     for (const BiomeMaterialNames& n : *names)
         table.push_back({handle(n.flat, n.flatColor), handle(n.steep, n.steepColor), n.slopeStart, n.slopeEnd});
     renderer.terrain().setBiomes(table);
-    return Ok{};
+    std::vector<MaterialHandle> added;
+    for (const auto& [key, h] : handles) added.push_back(h);
+    return added;
 }
 
 } // namespace exo::render

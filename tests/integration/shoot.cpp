@@ -53,9 +53,10 @@ private:
         auto ship = game::ShipMode::create(*renderer, frames, pf, *m_planet, input, settings, EXODUS_SOURCE_ASSETS);
         if (!ship) return Error{ship.error()};
         m_ship = std::move(*ship);
-        if (const Status bike = m_ship->loadBike(*renderer, EXODUS_SOURCE_ASSETS); !bike) return Error{bike.error()};
+        if (const Status bike = m_ship->loadBike(EXODUS_SOURCE_ASSETS); !bike) return Error{bike.error()};
+        m_hud.loadFonts(EXODUS_SOURCE_ASSETS "/fonts"); // the game does this itself, not the play view
         std::filesystem::remove(m_out + "/slot.sav");
-        auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
+        auto play = game::PlayView::create(input, settings, *m_planet, *renderer, m_hud, std::move(*content),
                                            EXODUS_SOURCE_ASSETS, m_out + "/slot.sav");
         if (!play) return Error{play.error()};
         m_play = std::move(*play);
@@ -182,6 +183,7 @@ private:
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::SkyView> m_sky;
     std::unique_ptr<game::ShipMode> m_ship;
+    game::Hud m_hud;
     std::unique_ptr<game::PlayView> m_play;
     std::vector<Shot> m_shots;
     size_t m_at = 0; u32 m_frame = 0, m_fullAt = ~0u; bool m_take = false, m_taken = false;

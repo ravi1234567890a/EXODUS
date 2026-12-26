@@ -120,6 +120,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
 
 void Session::refreshNearby(const dvec3& position) {
     const PlanetDesc& planet = m_surface.desc();
+    if (m_barren) return;
     const f64 radius = glm::length(position);
     if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
     const dvec3 direction = position / radius;
@@ -304,7 +305,7 @@ Result<PlayerView> Session::load() {
         return Error{why};
     }
     const bool older = loaded->state.generatorVersion != m_generator;
-    constexpr u32 kLandingMoved = 3; // the generator version that moved the landing area and the sites
+    constexpr u32 kLandingMoved = 4; // the last generator version that moved the landing area and the sites
     const bool moved = m_home && loaded->state.generatorVersion < kLandingMoved && m_generator >= kLandingMoved;
     const bool backup = loaded->fromBackup;
     m_state = std::move(loaded->state);

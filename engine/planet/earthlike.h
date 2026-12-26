@@ -16,8 +16,9 @@
 namespace exo::planet {
 
 // Raised whenever the same recipe gives a different world, so that saves can tell. Version 3 moved the landing area to
-// a place with a view, and the story sites with it (planet/sites.h).
-inline constexpr u32 kEarthlikeGeneratorVersion = 3;
+// a place with a view, and the story sites with it (planet/sites.h). Version 4 gave the mountains gullies and cliffs,
+// which moved them again.
+inline constexpr u32 kEarthlikeGeneratorVersion = 4;
 
 struct EarthlikeRecipe {
     Seed seed;

@@ -57,7 +57,7 @@ private:
         if (!ship) return Error{ship.error()};
         m_ship = std::move(*ship);
         std::filesystem::remove(m_out + "/slot.sav");
-        auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
+        auto play = game::PlayView::create(input, settings, *m_planet, *renderer, m_hud, std::move(*content),
                                            EXODUS_SOURCE_ASSETS, m_out + "/slot.sav");
         if (!play) return Error{play.error()};
         m_play = std::move(*play);
@@ -310,7 +310,9 @@ private:
             const f64 side = 0.7853981633974483 * static_cast<f64>(turn * 3);
             const dvec3 ring = mark->usePoint + (there.north * std::cos(side) + there.east * std::sin(side)) * 28.0;
             if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkPast(ship, ring);
-            else if (glm::distance(m_planet->position(), mark->usePoint) > 4.0) walkPast(ship, mark->usePoint);
+            // A player can use it from anywhere within reach, and wreckage may stop them getting any closer.
+            else if (glm::distance(m_planet->position(), mark->usePoint) > gameplay::Session::kReach - 1.0)
+                walkPast(ship, mark->usePoint);
             else {
                 lookAt(mark->usePoint);
                 if (m_inStep % 10 == 0) hold(SDL_SCANCODE_V);
@@ -562,6 +564,7 @@ private:
     bool m_story;
     std::unique_ptr<game::PlanetView> m_planet;
     std::unique_ptr<game::ShipMode> m_ship;
+    game::Hud m_hud;
     std::unique_ptr<game::PlayView> m_play;
     Step m_step = Step::Start;
     u32 m_inStep = 0, m_onGoal = 0, m_failures = 0;
