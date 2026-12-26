@@ -1,12 +1,10 @@
 # Known issues
 
 - **Not yet run on a real GPU.** See TESTING.md.
-- Ambient light is one uniform colour, a stand-in until the atmosphere supplies sky light. There are no shadows.
-- No anti-aliasing yet, so edges are jagged.
 - Uploads use the main graphics queue. The copy and async compute queues are detected but not used.
 - The window shows standard 8-bit colour. HDR displays are not supported yet.
-- Terrain at eye height keeps about 2,330 patches, 600 MB, in system memory at the default detail. A scheduler with
-  the default 512 MB budget refuses some of them, which costs detail.
+- Terrain at eye height keeps about 2,330 patches, 600 MB, at the default detail. The game gives it 640 MB, so there is
+  little room left; with less, the scheduler refuses some and detail is lost.
 - A GPU patch store smaller than the streaming budget fills up with cached patches and stalls new detail for up to
   600 updates. Give the scheduler a budget no larger than the store.
 - Textures are not in Git. Without them (`tools/assets/fetch_textures.py`, then `build_textures.py`) the planet is
