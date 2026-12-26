@@ -29,6 +29,9 @@ public:
     [[nodiscard]] const universe::StarSystem& system() const { return m_system; }
     // Sets the sun's light and adds the moon and planets. The camera and its frame must already be set.
     void render(render::RenderScene& scene, u32 viewportHeight);
+    // The same from out in space, between bodies: the camera's position is measured from the middle of the body set,
+    // which is then drawn too.
+    void renderFromSpace(render::RenderScene& scene, u32 viewportHeight);
 
 private:
     struct Shown {
@@ -43,6 +46,7 @@ private:
     universe::StarSystem m_system;
     std::vector<Shown> m_near, m_planets; // m_near: the home planet and its moons, drawn at their true size
     u32 m_body = 0;
+    bool m_underfoot = true; // the body set is the ground underfoot, and not drawn as a ball
     f64 m_time = 0.0; // seconds in the star system
     f64 m_rate = 1.0; // of those per second of play
     f64 m_nightSpeed = 1.0;

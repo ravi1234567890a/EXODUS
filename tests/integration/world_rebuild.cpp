@@ -1,10 +1,10 @@
-// Builds the world around the ship at home and on the moon by turns, as travel between bodies will. Each time the
-// renderer must hold exactly what it held the last time in that place, and the new world must draw ground: a mesh or
-// material left behind would fill the renderer after enough journeys.
+// Travels between home and the moon and back, as the travel drive does it, loads a save made on the moon while at
+// home, and goes on to the desert planet, twice. Each time a world is built the renderer must hold exactly what it held the last time in that place, and the new
+// world must draw ground: a mesh or material left behind would fill the renderer after enough journeys. The game must
+// come along: what was owned, and the ship in the air at the other end.
 #include "app/application.h"
-#include "body_world.h"
 #include "story_sites.h"
-#include "universe/system.h"
+#include "voyage.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -15,108 +15,127 @@ using namespace exo;
 
 namespace {
 
-constexpr int kWorlds = 4; // home, moon, home, moon
 constexpr u32 kFramesPerWorld = 30;
+constexpr u32 kTravelLimit = 2000; // frames
 
 class Rebuild final : public Application {
 public:
     explicit Rebuild(std::string out) : Application("EXODUS world rebuild"), m_out(std::move(out)) {}
 
-    bool passed() const { return m_built == kWorlds && m_failures == 0; }
+    bool passed() const { return m_step == Step::Done && m_failures == 0; }
 
 private:
+    // Home, to the moon (and save there), home, to the moon again, home, then load the moon's save. From the moon to
+    // the desert planet, home, and to the desert planet again.
+    enum class Step { Home, Moon, HomeAgain, MoonAgain, HomeLast, Loaded, Desert, HomeFromDesert, DesertAgain, Done };
+
     Status onStart() override {
         auto content = gameplay::Content::load(EXODUS_SOURCE_DATA);
         if (!content) return Error{content.error()};
-        m_content = std::move(*content);
+        std::filesystem::remove(m_out + "/rebuild.sav");
+        const game::PlanetViewSettings view{.sites = game::siteRequests(*content)};
         const FrameId inertial = frames.create({});
-        m_planetFrames = {inertial, frames.create(inertial)};
-        return build();
-    }
-
-    Status build() {
-        const bool moon = m_built % 2 == 1;
-        game::PlanetViewSettings view{.sites = game::siteRequests(m_content)};
-        if (moon) view = {.airless = m_moon};
-        auto world = game::BodyWorld::create({.renderer = *renderer,
-                                              .jobs = *jobs,
-                                              .frames = frames,
-                                              .planetFrames = m_planetFrames,
-                                              .input = input,
-                                              .settings = settings,
-                                              .hud = m_hud,
-                                              .assetDirectory = EXODUS_SOURCE_ASSETS,
-                                              .savePath = m_out + "/rebuild.sav"},
-                                             view, m_content);
-        if (!world) return Error{world.error()};
-        m_world = std::move(*world);
-        ++m_built;
-        m_frame = 0;
-        if (m_built == 1) {
-            const universe::StarSystem system =
-                universe::generateSystem(Seed{view.seed}.child("star system"), m_world->planet().surface().desc());
-            for (const universe::Body& b : system.bodies)
-                if (b.parent == static_cast<i32>(system.home) && !m_moon) m_moon = b.desc;
-            if (!m_moon) return Error{"the home planet has no moon"};
-        }
-        const size_t meshes = renderer->meshes().size(), materials = renderer->materialCount();
-        Held& before = m_held[moon ? 1 : 0];
-        if (m_built <= 2) before = {meshes, materials};
-        expect(meshes == before.meshes && materials == before.materials,
-               "the renderer holds what it held the last time here");
-        std::printf("world %d (%s): %zu meshes, %zu materials\n", m_built, moon ? "moon" : "home", meshes, materials);
+        auto voyage = game::Voyage::create({.renderer = *renderer,
+                                            .jobs = *jobs,
+                                            .frames = frames,
+                                            .planetFrames = {inertial, frames.create(inertial)},
+                                            .input = input,
+                                            .settings = settings,
+                                            .hud = m_hud,
+                                            .assetDirectory = EXODUS_SOURCE_ASSETS,
+                                            .savePath = m_out + "/rebuild.sav"},
+                                           view, std::move(*content));
+        if (!voyage) return Error{voyage.error()};
+        m_voyage = std::move(*voyage);
         return Ok{};
     }
 
     void expect(bool holds, const char* what) {
         if (holds) return;
-        std::printf("FAILED in world %d: %s\n", m_built, what);
+        std::printf("FAILED at step %d: %s\n", static_cast<int>(m_step), what);
         ++m_failures;
     }
 
+    [[nodiscard]] bool atHome() const { return m_voyage->body() == m_voyage->system().home; }
+
     void onFixedUpdate(f64 step) override {
-        if (m_world) m_world->ship().fixedUpdate(step);
+        if (m_voyage) m_voyage->fixedUpdate(step);
     }
 
     void onUpdate(f64 delta, f64 alpha) override {
-        if (!m_world) return;
+        if (!m_voyage) return;
         m_delta = delta;
-        m_world->ship().update(input, nullptr, delta, alpha);
-        m_world->play().update(input, delta, m_world->ship());
+        m_voyage->update(input, nullptr, delta, alpha);
+    }
+
+    // The world has been drawn for a while: check it, and go on to the next one.
+    void next() {
+        game::BodyWorld& world = *m_voyage->world();
+        const bool away = !atHome();
+        const bool desert = m_voyage->body() == *m_voyage->neighbour();
+        const char* where = desert ? "desert" : away ? "moon" : "home";
+        const size_t meshes = renderer->meshes().size(), materials = renderer->materialCount();
+        std::printf("step %d (%s): %zu meshes, %zu materials\n", static_cast<int>(m_step), where,
+                    meshes, materials);
+        Held& before = m_held[desert ? 2 : away ? 1 : 0];
+        if (!before.meshes) before = {meshes, materials};
+        expect(meshes == before.meshes && materials == before.materials,
+               "the renderer holds what it held the last time here");
+        expect(world.planet().patchesDrawn() > 0, "ground is drawn");
+        gameplay::Session& session = world.play().session();
+        expect(session.rules().state().credits == m_credits || m_step == Step::Home, "what was owned came along");
+        expect(session.rules().state().body.empty() != away, "the game knows which body it is on");
+        if (m_step != Step::Home && m_step != Step::Loaded)
+            expect(!world.ship().readout().landed && !world.ship().onFoot(), "the ship arrives in the air");
+        m_credits = session.rules().state().credits;
+
+        const bool wantDesert = m_step == Step::Loaded || m_step == Step::HomeFromDesert;
+        if (m_step == Step::Desert || m_step == Step::DesertAgain) expect(desert, "this is the desert planet");
+
+        if (m_step == Step::Moon) expect(session.save().ok(), "saving on the moon");
+        const bool wasHomeLast = m_step == Step::HomeLast;
+        m_step = static_cast<Step>(static_cast<int>(m_step) + 1);
+        m_frame = 0;
+        if (m_step == Step::Done) return requestExit();
+        if (wasHomeLast)
+            world.play().requestLoad();
+        else {
+            if (wantDesert)
+                while (m_voyage->destination() != m_voyage->neighbour()) m_voyage->chooseNext();
+            m_voyage->depart(*m_voyage->destination());
+        }
     }
 
     void onRender(render::RenderScene& scene) override {
-        if (!m_world) return;
-        if (m_frame == kFramesPerWorld) {
-            expect(m_world->planet().patchesDrawn() > 0, "ground is drawn");
-            if (m_built == kWorlds) return requestExit();
-            // The old one first: two worlds do not fit in the renderer.
-            m_world.reset();
-            if (const Status next = build(); !next) {
-                expect(false, next.error().c_str());
-                return requestExit();
-            }
+        if (!m_voyage) return;
+        if (const Status drawn = m_voyage->render(scene, viewportSize().y, m_delta); !drawn) {
+            expect(false, drawn.error().c_str());
+            return requestExit();
         }
-        ++m_frame;
-        m_world->planet().render(scene, viewportSize().y, m_delta);
-        m_world->ship().render(scene);
-        m_world->play().render(scene, viewportSize().y);
+        if (m_voyage->travelling()) {
+            expect(++m_travelled != kTravelLimit, "the drive arrives");
+            if (m_travelled > kTravelLimit) requestExit();
+            return;
+        }
+        m_travelled = 0;
+        // After asking for the moon's save from home, the world there takes a frame or two to be asked for and built.
+        if (m_step == Step::Loaded && atHome()) return;
+        if (++m_frame == kFramesPerWorld) next();
     }
 
-    void onStop() override { m_world.reset(); }
+    void onStop() override { m_voyage.reset(); }
 
     std::string m_out;
-    gameplay::Content m_content;
-    flight::PlanetFrames m_planetFrames;
     game::Hud m_hud;
-    std::unique_ptr<game::BodyWorld> m_world;
+    std::unique_ptr<game::Voyage> m_voyage;
     struct Held {
         size_t meshes = 0, materials = 0;
     };
-    Held m_held[2]; // at home, on the moon
-    std::optional<PlanetDesc> m_moon;
-    u32 m_frame = 0;
-    int m_built = 0, m_failures = 0;
+    Held m_held[3]; // at home, on the moon, in the desert
+    Step m_step = Step::Home;
+    i64 m_credits = 0;
+    u32 m_frame = 0, m_travelled = 0;
+    int m_failures = 0;
     f64 m_delta = 0.0;
 };
 
@@ -127,7 +146,7 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(out);
     std::string program = argv[0];
     std::vector<std::string> options = {"--headless", "--validation", "--size",        "192x120",
-                                        "--frames",   "1000000",      "--fixed-delta", "0.016"};
+                                        "--frames",   "1000000",      "--fixed-delta", "0.25"};
     std::vector<char*> arguments{program.data()};
     for (std::string& o : options) arguments.push_back(o.data());
     Rebuild test(out);

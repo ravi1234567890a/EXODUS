@@ -8,6 +8,7 @@ exactly as given; everything else follows from the seed.
 | Star | Orange to yellow-white (4,600 to 7,000 K), with a name, size, light colour and mass |
 | Inner planets | 1 or 2, scorched |
 | Home | One moon, tidally locked |
+| Next out | A barren planet with thin air and at most 6 m/s^2 of gravity: the desert world the game lands on |
 | Next planet out | Always solid and landable, so there is somewhere near to fly on to |
 | Further out | A gas giant (not landable), then up to two more planets, each ice or gas, with moons |
 

@@ -20,6 +20,17 @@ engine core, until the missions fit it; set `game.engine_core = 1` in `settings.
 - The simulation runs in the planet's inertial frame high up and in its rotating surface frame near the ground.
 - A landed ship sleeps, so it cannot creep while the player is away.
 
+## Between bodies
+
+J (gamepad D-pad up) engages the travel drive. It is set for the moon from home, and for home from anywhere else; N
+(D-pad down) chooses another world. It needs the engine core and open space above the air (above the mountains where
+there is none). The flight takes under a minute, and lets go 10 km over the other body with the ship level and at rest.
+A save says which body it was made on.
+
+There are two worlds to go to. The moon is airless and cratered. The next planet out is a rust-red desert with thin
+air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. Neither has water, plants,
+animals or any of the story yet.
+
 ## Controls
 
 | | Keyboard and mouse | Gamepad |

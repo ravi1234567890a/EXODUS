@@ -51,6 +51,13 @@ public:
     // What can be heard of the player and the ship. Leaves `scanning` to the caller.
     [[nodiscard]] Heard heard() const;
 
+    // The travel drive runs from above the air, or above the mountains where there is none, with the engine core.
+    [[nodiscard]] bool canTravel() const;
+    [[nodiscard]] dvec3 shipPosition() const { return m_ship.surfaceState().position; }
+    [[nodiscard]] f64 hull() const { return m_ship.hull(); }
+    // Puts the ship in the air, level and at rest, `clearance` metres above the view's camera, at the controls.
+    // For arriving from another body; `hull` is what it left with.
+    void arrive(f64 clearance, f64 hull);
     [[nodiscard]] bool flying() const { return !m_free && !m_onFoot; } // at the ship's controls
     [[nodiscard]] bool onFoot() const { return m_onFoot; } // out of the ship, walking or riding
     [[nodiscard]] bool riding() const { return m_riding; }

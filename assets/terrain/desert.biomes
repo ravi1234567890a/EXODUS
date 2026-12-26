@@ -1,0 +1,29 @@
+# The desert planet's ground (planet::kDesertBiomeNames). Keys as in earthlike.biomes.
+
+[dunes]
+flat = dune_red_sand
+steep = cliff_side
+slope = 0.18 0.32
+color = 0.42 0.17 0.06
+steep_color = 0.26 0.11 0.05
+
+[plain]
+flat = red_laterite_soil_stones
+steep = cliff_side
+slope = 0.12 0.28
+color = 0.24 0.095 0.045
+steep_color = 0.22 0.10 0.05
+
+[rock]
+flat = rocks_ground_01
+steep = cliff_side
+slope = 0.08 0.22
+color = 0.15 0.07 0.042
+steep_color = 0.28 0.13 0.065
+
+[salt]
+flat = cracked_red_ground
+steep = cliff_side
+slope = 0.14 0.28
+color = 0.52 0.36 0.25
+steep_color = 0.30 0.20 0.13

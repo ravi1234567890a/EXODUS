@@ -36,6 +36,25 @@ void Session::newGame() {
     report();
 }
 
+void Session::adopt(GameState state) {
+    m_state = std::move(state);
+    m_rules.resume();
+    (void)m_rules.takeNotices(); // none of it is news
+    m_wardens.reset();
+    m_inOrbit = false;
+    m_nearby.clear();
+    m_points.clear();
+    m_scannedAround = dvec3(0.0);
+    m_target = kNone;
+    report();
+}
+
+std::optional<std::string> Session::savedBody() const {
+    auto loaded = loadGame(m_savePath);
+    if (!loaded) return std::nullopt;
+    return loaded->state.body;
+}
+
 void Session::shipEvent(ShipEvent event) {
     m_cameraLands = false;
     if (event == ShipEvent::ReachedOrbit) m_inOrbit = true;
@@ -315,7 +334,7 @@ Status Session::save() {
 Result<PlayerView> Session::load() {
     auto loaded = loadGame(m_savePath);
     std::string why = loaded ? std::string() : loaded.error();
-    if (loaded && loaded->state.planetSeed != m_surface.desc().seed.value) why = "the save is for another planet";
+    if (loaded && loaded->state.planetSeed != m_state.planetSeed) why = "the save is for another planet";
     if (!why.empty()) {
         post("Could not load: " + why);
         return Error{why};

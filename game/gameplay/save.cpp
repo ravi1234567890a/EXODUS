@@ -132,6 +132,7 @@ constexpr i64 kMany = i64{1} << 40; // far above anything the game can reach, fa
 std::string writeSave(const GameState& s) {
     Config c;
     c.set("world.seed", std::format("{}", s.planetSeed));
+    c.set("world.body", escape(s.body));
     c.set("world.generator", std::format("{}", s.generatorVersion));
     c.set("world.play_time", std::format("{}", s.playTime));
     c.set("player.credits", std::format("{}", s.credits));
@@ -202,6 +203,7 @@ Result<GameState> readSave(std::string_view text) {
     const Reader r(*config);
     GameState s;
     s.planetSeed = parse<u64>(r.text("world.seed"), 0);
+    s.body = unescape(r.text("world.body"));
     s.generatorVersion = parse<u32>(r.text("world.generator"), 0);
     s.playTime = std::max(0.0, r.number("world.play_time", 0.0));
     s.credits = r.integer("player.credits", 0, kMany);
