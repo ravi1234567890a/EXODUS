@@ -114,6 +114,13 @@ finer than a pixel are averaged out, in the lighting too, or distant clouds turn
 - The time on a real GPU has not been measured. The pass is probably the most expensive one added so far.
 - Not yet: cloud shadows on the ground, weather that follows biomes.
 
+## Night
+
+Where the sun is below the horizon of a planet with air, a constant night-sky light (`kNightSky` in `atmosphere.glsl`)
+stands for starlight and moonlight. It is far brighter than the real thing, which the daylight exposure would show as
+black. Stars are computed per pixel from a grid of directions, turn about the planet's axis with the sun, and fade where
+the sky is brighter than they are. They are not the stars of the game's star system.
+
 ## Ambient occlusion (`shaders/occlusion.comp`)
 
 Ground-truth ambient occlusion (Jimenez et al. 2016): two slices of six samples each side per pixel at half size, with
@@ -132,7 +139,7 @@ The anti-aliasing, cloud and occlusion switches are read from `settings.ini` (`g
 
 ## Not implemented
 
-- Stars, cloud shadows, and volumetric shadows in the air.
+- Cloud shadows, volumetric shadows in the air, moonlight from the moon's real place and phase, and a real star chart.
 
 - Bounced light beyond one constant ground colour: interiors and hollows are dim.
 - Screen-space reflections, global illumination, ray tracing, upscaling.

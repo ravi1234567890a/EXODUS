@@ -64,6 +64,10 @@ void main() {
         bool ground;
         if (atmosphereSegment(a, origin, direction, tMin, tMax, ground))
             mirrored = marchAtmosphere(frame, a, origin, direction, tMin, tMax, 8, 2.0).light * frame.sunIlluminance;
+        // The sea mirrors the night sky too.
+        vec3 night = kNightSky * nightShare(mu);
+        sky += night;
+        mirrored += night * 0.5;
     }
 
     Surface water = Surface(vec3(0.0), normal, roughness, 0.0, 1.0, vec3(0.0));
