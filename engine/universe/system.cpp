@@ -257,6 +257,11 @@ StarSystem generateSystem(Seed seed, const PlanetDesc& home) {
         static constexpr std::array<const char*, 8> kNumerals = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
         const std::string name = system.star.name + " " + kNumerals[i];
         Body b = makeBody(planetSeed, kind, name);
+        if (i == inner + 1) {
+            // The neighbour the game lands on: thin air, and light enough for the ship to leave again with ease.
+            b.desc.atmosphereHeight = 35e3;
+            b.desc.surfaceGravity = std::min(b.desc.surfaceGravity, 6.0);
+        }
         Orbit orbit = makeOrbit(p, distances[i], system.star.mu, 0.05, 0.05);
         if (kind == BodyKind::Home) {
             b.desc = home;

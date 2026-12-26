@@ -41,7 +41,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
-    if (planet.surface().desc().atmosphereHeight <= 0.0) view->m_session->setBarren(); // a moon
+    if (!planet.living()) view->m_session->setBarren(); // a moon or a desert world
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
     // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
@@ -227,7 +227,8 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     if (data.options.empty() && !data.ship.freeCamera)
         for (const gameplay::Offer& o : m_session->services())
             data.services.emplace_back(o.text, o.refusal);
-    if (!data.ship.riding) data.prompt = m_session->prompt();
+    // What the prompt offers is only done on foot: in the pilot's seat or the saddle those keys do nothing.
+    if ((data.ship.onFoot && !data.ship.riding) || data.ship.freeCamera) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();

@@ -322,6 +322,11 @@ private:
     VkSemaphore m_timeline = VK_NULL_HANDLE; // value N: frame N finished
     u64 m_frame = 0;                         // the frame being recorded; the first is 1
     bool m_uploadsOpen = false;
+    struct Written {
+        VkBuffer buffer;
+        u64 offset, size;
+    };
+    std::vector<Written> m_written; // by buffer uploads since the last barrier between copies
     bool m_recording = false;
     BufferHandle m_stagingChunk;
     u64 m_stagingUsed = 0;

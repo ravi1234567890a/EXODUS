@@ -28,8 +28,9 @@ std::vector<std::string> list(const std::string& text) {
 
 Result<std::unique_ptr<Scenery>> Scenery::create(render::Renderer& renderer, streaming::Scheduler& scheduler,
                                                  const PlanetSurface& surface,
-                                                 const std::string& assetDirectory) {
-    auto rules = scatter::Rules::load(assetDirectory + "/scatter/earthlike.scatter");
+                                                 const std::string& assetDirectory, const std::string& rulesFile,
+                                                 std::span<const char* const> biomeNames) {
+    auto rules = scatter::Rules::load(assetDirectory + "/scatter/" + rulesFile, biomeNames);
     if (!rules) return Error{rules.error()};
     auto mapping = Config::load(assetDirectory + "/scatter/earthlike.models");
     if (!mapping) return Error{mapping.error()};

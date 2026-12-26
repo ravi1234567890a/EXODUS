@@ -5,6 +5,7 @@
 #include "streaming/hysteresis.h"
 
 #include <array>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -39,8 +40,10 @@ struct Rules {
     std::array<RangeRules, kRanges> ranges;
     std::vector<Kind> kinds; // sorted by name
 
-    static Result<Rules> parse(const Config& config);
-    static Result<Rules> load(const std::string& path);
+    // `biomeNames` are the names of the surface's biome table, at most planet::kBiomeCount of them; empty means the
+    // Earth-like table.
+    static Result<Rules> parse(const Config& config, std::span<const char* const> biomeNames = {});
+    static Result<Rules> load(const std::string& path, std::span<const char* const> biomeNames = {});
 };
 
 } // namespace exo::scatter
