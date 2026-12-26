@@ -70,6 +70,8 @@ struct GameState {
     std::set<std::string> offered;                       // choices waiting for an answer
     std::map<std::string, std::string> chosen;           // choice -> option
     std::vector<std::string> radio;                      // lines heard, oldest first
+    std::string job;     // the job taken, or empty
+    i64 jobProgress = 0; // towards what it asks
     HeatState heat;
     ShipRecord ship;
     PlayerRecord player;

@@ -120,6 +120,22 @@ struct Service {
     std::vector<Effect> effects;
 };
 
+// Work that can be taken again and again, one at a time. Done, it is paid for on coming back to the ship.
+struct Job {
+    enum class Goal {
+        Salvage, // pull a crate out of the wreck at `target` (a site), then bring it home
+        Scan     // scan `count` things of kind `target` not scanned before
+    };
+    std::string faction; // who asks; they must be willing to deal with the player
+    std::string label;
+    std::string after; // upgrade needed before it is offered, or empty
+    Goal goal = Goal::Salvage;
+    std::string target;
+    i64 count = 1;
+    i64 heat = 0; // raised when the crate is pulled
+    std::vector<Effect> effects;
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -168,6 +184,7 @@ struct Content {
     std::map<std::string, Recipe> recipes;
     std::map<std::string, Choice> choices;
     std::map<std::string, Service> services;
+    std::map<std::string, Job> jobs;
     std::map<std::string, RadioLine> radio;
     std::vector<HeatLevel> heat;                 // [0] is level 1
     std::map<std::string, std::string> upgrades; // id -> name

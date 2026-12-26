@@ -66,6 +66,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
     }
     // What is in reach to use, and failing anything nearer, a landmark to scan.
     m_usable = kNone;
+    m_crate = false;
     m_wreck.reset();
     const dvec3 forward = glm::normalize(view.forward);
     for (size_t i = 0; i < m_landmarks.size(); ++i) {
@@ -75,12 +76,21 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         if (!l.interactable.empty() && reach <= kReach && m_rules.canUse(l.interactable) &&
             (reach < 0.01 || glm::dot(toUse / reach, forward) > kUseAimCosine))
             m_usable = i;
+        // A salvage job's crate is beside the wreck's own interactable, used or not.
+        if (const Job* j = m_rules.job(); j && j->goal == Job::Goal::Salvage && l.site == j->target &&
+                                          m_state.jobProgress < j->count && !l.interactable.empty() &&
+                                          reach <= kReach)
+            m_crate = true;
         const auto found = m_content.scannables.find(l.scannable);
         const dvec3 to = l.scanPoint - view.position;
         const f64 distance = glm::length(to);
         if (!m_creature && !target() && found != m_content.scannables.end() && distance > 0.01 &&
             distance <= m_rules.scanRange(found->second) && glm::dot(to / distance, forward) > kAimCosine)
             m_wreck = ScanTarget{l.scannable, l.instance, distance, glm::normalize(l.scanPoint)};
+    }
+    if (buttons.use && m_crate && !usable()) {
+        m_rules.pullCrate();
+        m_crate = false;
     }
     if (buttons.use)
         if (const Landmark* l = usable()) {
@@ -102,6 +112,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
         m_target = kNone;
     }
     m_wardens.update(m_rules, view.position, view.exposed, m_inOrbit, seconds, view.flying);
+    if (view.onFoot && atShip()) m_rules.reportAtShip();
     if (buttons.repair && atShip())
         if (const std::string recipe = firstCraftable(); !recipe.empty()) m_rules.craft(recipe);
     report();
@@ -226,6 +237,7 @@ std::string Session::prompt() const {
                           m_wreck->distance);
         if (!m_state.scanned.contains(m_wreck->instance)) out += "   hold [F] to scan";
     }
+    if (m_crate && !usable()) out += std::format("{}[V] Pull the salvage crate", out.empty() ? "" : "\n");
     if (const Landmark* l = usable())
         out += std::format("{}[V] {}", out.empty() ? "" : "\n", m_content.interactables.at(l->interactable).prompt);
     if (const std::string recipe = firstCraftable(); !recipe.empty())
@@ -270,6 +282,7 @@ void Session::report() {
             break;
         case Notice::Type::Offer: post(m_content.choices.at(n.subject).prompt); break;
         case Notice::Type::Heat: post(n.amount > 0 ? std::format("Heat {}", n.amount) : std::string("No longer wanted")); break;
+        case Notice::Type::JobDone: post(std::format("Job done: +{} credits", n.amount)); break;
         case Notice::Type::Caught: post("Caught. Your carried cargo is gone."); break;
         case Notice::Type::ShipLost: post("Ship lost. Your carried cargo is gone."); break;
         }

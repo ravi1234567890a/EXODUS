@@ -164,6 +164,8 @@ std::string writeSave(const GameState& s) {
     c.set("story.radio", join(s.radio));
     c.set("world.scanned", join(s.scanned));
     c.set("world.collected", join(s.collected));
+    c.set("job.id", escape(s.job));
+    c.set("job.progress", std::format("{}", s.jobProgress));
     c.set("heat.level", std::format("{}", s.heat.level));
     c.set("heat.timer", std::format("{}", s.heat.timer));
     for (const auto& [id, n] : s.cargo) c.set("cargo." + escape(id), std::format("{}", n));
@@ -229,6 +231,8 @@ Result<GameState> readSave(std::string_view text) {
     for (const auto& w : words(r.text("story.radio"))) s.radio.push_back(unescape(w));
     s.scanned = r.numbers("world.scanned");
     s.collected = r.numbers("world.collected");
+    s.job = unescape(r.text("job.id"));
+    s.jobProgress = r.integer("job.progress", 0, kMany);
     s.heat.level = r.integer("heat.level", 0, 5);
     s.heat.timer = std::max(0.0, r.number("heat.timer", 0.0));
     const auto pile = [&](const char* section, std::map<std::string, i64>& out) {

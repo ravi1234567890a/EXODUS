@@ -1,9 +1,9 @@
 // Plays the first story of the game with keys and mouse, as a player would: take off from the start, land, get out,
 // walk to minerals, scan and collect them, repair the scanner at the ship, take off, save and load, visit the three
-// wrecks, fit the engine core and fly to orbit. It uses the game's own planet, ship and play classes, wired as
-// game/main.cpp wires them. The long way between wrecks is made with the free camera (F2), and the one choice at the
-// end is made by a call, as there is no screen to click. Pictures of key moments are written beside the save; the test
-// does not judge them. With --no-story it stops after save and load, for instrumented builds, which are too slow for
+// wrecks, fit the engine core, fly to orbit and answer the offer. It uses the game's own planet, ship and play
+// classes, wired as game/main.cpp wires them, and only what a player has: no free camera and no calls into the
+// session. Pictures of key moments are written beside the save, with the game's display on them if run in a window
+// (--window); the test does not judge them. With --no-story it stops after save and load, for instrumented builds, which are too slow for
 // the rest.
 #include "app/application.h"
 #include "play_view.h"
@@ -32,8 +32,8 @@ public:
 
 private:
     enum class Step { Start, TakeOff, Land, LeaveShip, Gather, Return, Repair, Board, TakeOffAgain, Save, Drift, Load,
-                      SaveOnFoot, WalkOff, LoadOnFoot, LandForStory, OutForStory, Wrecks, BackToShip, Fit, Aboard,
-                      ToOrbit, Choose, Done };
+                      SaveOnFoot, WalkOff, LoadOnFoot, BoardForStory, Fly, OutAtWreck, UseWreck, BackToShip, Fit,
+                      Aboard, ToOrbit, Choose, Done };
 
     Status onStart() override {
         for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
@@ -69,6 +69,10 @@ private:
 
     void onFixedUpdate(f64 step) override {
         if (m_ship) m_ship->fixedUpdate(step);
+    }
+
+    void onHud() override {
+        if (m_play) m_play->drawHud(*m_ship, m_delta);
     }
 
     void onStop() override {
@@ -224,9 +228,16 @@ private:
             next(Step::SaveOnFoot);
             break;
         case Step::SaveOnFoot:
-            if (m_inStep == 0) hold(SDL_SCANCODE_F2);
-            if (m_inStep == 30) hold(SDL_SCANCODE_F6);
-            if (m_inStep < 31) return;
+            // Land, get out and save there.
+            if (!m_ship->onFoot()) {
+                if (!ship.landed) descend(ship);
+                else if (m_inStep % 10 == 0) hold(SDL_SCANCODE_B);
+                if (m_inStep > 3000) note(false, "land and get out"), next(Step::Done);
+                return;
+            }
+            if (!m_onGround) m_onGround = m_inStep;
+            if (m_inStep == m_onGround + 30) hold(SDL_SCANCODE_F6);
+            if (m_inStep < m_onGround + 31) return;
             m_saved.player = m_planet->position();
             m_saved.ship = ship.position;
             next(Step::WalkOff);
@@ -234,8 +245,7 @@ private:
         case Step::WalkOff:
             hold(SDL_SCANCODE_W);
             hold(SDL_SCANCODE_LSHIFT);
-            finish(glm::distance(m_planet->position(), m_saved.player) > 100.0, Step::LoadOnFoot,
-                   "move away with the free camera");
+            finish(glm::distance(m_planet->position(), m_saved.player) > 20.0, Step::LoadOnFoot, "walk away from there");
             break;
         case Step::LoadOnFoot:
             tap(SDL_SCANCODE_F9);
@@ -248,34 +258,86 @@ private:
             std::printf("      objectives completed:");
             for (const std::string& id : state().completed) std::printf(" %s", id.c_str());
             std::printf("\n");
-            next(m_story ? Step::LandForStory : Step::Done);
+            next(m_story ? Step::BoardForStory : Step::Done);
             break;
-        case Step::LandForStory: {
-            if (m_inStep == 0) {
-                hold(SDL_SCANCODE_F2);
+        case Step::BoardForStory: {
+            if (!m_ship->onFoot()) { // already aboard
+                next(Step::Fly);
                 break;
             }
-            // On a slope the ship slides for as long as down is held, so after a while move on and try again.
-            const u32 phase = m_inStep % 300;
-            if (m_inStep >= 300 && phase < 40) {
-                hold(SDL_SCANCODE_SPACE);
-                hold(SDL_SCANCODE_W);
-            } else if (m_inStep >= 300 && phase < 45) {
-                hold(SDL_SCANCODE_X); // throttle to nothing
-            } else {
-                hold(SDL_SCANCODE_LCTRL);
-            }
-            finish(m_ship->flying() && ship.landed, Step::OutForStory, "land for the trip to the wrecks", 3000);
+            board(ship);
+            finish(m_ship->flying(), Step::Fly, "get back in", 3000);
             break;
         }
-        case Step::OutForStory:
-            tap(SDL_SCANCODE_F2);
-            if (m_inStep > 1) next(Step::Wrecks);
+        case Step::Fly: {
+            const gameplay::Landmark* mark = nextWreck();
+            if (!mark) {
+                next(Step::Fit);
+                break;
+            }
+            // Land beside it, not on it.
+            const TangentFrame here = tangentFrame(glm::normalize(mark->usePoint));
+            // If there is nowhere flat on one side, try the next, as a player circling would.
+            const f64 side = 1.5707963267948966 * static_cast<f64>(m_inStep / 1500);
+            const bool there =
+                flyAndLand(ship, mark->usePoint + (here.north * std::cos(side) + here.east * std::sin(side)) * 34.0);
+            finish(there, Step::OutAtWreck, "fly to " + mark->site + " and land", 12000);
             break;
-        case Step::Wrecks: visitWrecks(); break;
+        }
+        case Step::OutAtWreck:
+            if (m_inStep % 10 == 0 && !m_ship->onFoot()) hold(SDL_SCANCODE_B);
+            finish(m_ship->onFoot(), Step::UseWreck, "get out at the wreck", 100);
+            break;
+        case Step::UseWreck: {
+            if (!m_at.empty() && state().used.contains(m_at)) {
+                note(true, "walk to it and use it (V): " + m_at);
+                m_picture = "7-" + m_at;
+                m_at.clear();
+                next(Step::BackToShip);
+                break;
+            }
+            const gameplay::Landmark* mark = nextWreck();
+            if (!mark) {
+                next(Step::BackToShip);
+                break;
+            }
+            m_at = mark->interactable;
+            if (m_trail.empty() || glm::distance(m_planet->position(), m_trail.back()) > 2.0)
+                m_trail.push_back(m_planet->position()); // the way back out
+            // The way in is on one side. If walking straight at it gets nowhere, go round and try from another.
+            const u32 turn = m_inStep / 500, part = m_inStep % 500;
+            const TangentFrame there = tangentFrame(glm::normalize(mark->usePoint));
+            const f64 side = 0.7853981633974483 * static_cast<f64>(turn * 3);
+            const dvec3 ring = mark->usePoint + (there.north * std::cos(side) + there.east * std::sin(side)) * 28.0;
+            if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkTowards(ring);
+            else if (glm::distance(m_planet->position(), mark->usePoint) > 4.0) walkTowards(mark->usePoint);
+            else {
+                lookAt(mark->usePoint);
+                if (m_inStep % 10 == 0) hold(SDL_SCANCODE_V);
+            }
+            if (m_inStep > 5000) {
+                const TangentFrame at = tangentFrame(glm::normalize(mark->usePoint));
+                const dvec3 off = m_planet->position() - mark->usePoint;
+                std::printf("      stuck %.1f m north %.1f m east of it\n", glm::dot(off, at.north), glm::dot(off, at.east));
+                note(false, "walk to it and use it (V): " + mark->interactable);
+                next(Step::Done);
+            }
+            break;
+        }
         case Step::BackToShip: {
-            const bool there = travel(ship.position, 10.0);
-            finish(there, Step::Fit, "go back to the ship", 3000);
+            const dvec3 hatch = ship.position + ship.orientation * dvec3(-2.0, -1.0, -1.0);
+            const bool there = glm::distance(m_planet->position(), hatch) < 4.0;
+            while (!m_trail.empty() && glm::distance(m_planet->position(), m_trail.back()) < 2.5) m_trail.pop_back();
+            if (glm::distance(m_planet->position(), ship.position) < 15.0) m_trail.clear();
+            if (!there && !m_trail.empty()) walkTowards(m_trail.back());
+            else if (!there) walkRound(ship, hatch);
+            if (!there && m_inStep % 300 == 299) {
+                const dvec3 local = glm::inverse(ship.orientation) * (m_planet->position() - ship.position);
+                std::printf("      at %.1f %.1f %.1f from the ship, %zu steps of the way back left\n", local.x, local.y,
+                            local.z, m_trail.size());
+            }
+            finish(there, nextWreck() ? Step::BoardForStory : Step::Fit, "walk back to the ship", 3000);
+            if (there) m_trail.clear();
             break;
         }
         case Step::Fit:
@@ -286,18 +348,19 @@ private:
             }
             break;
         case Step::Aboard:
-            tap(SDL_SCANCODE_F2);
-            if (m_inStep > 1) finish(m_ship->flying(), Step::ToOrbit, "back at the controls (F2)");
+            board(ship);
+            finish(m_ship->flying(), Step::ToOrbit, "get in with the core fitted", 3000);
             break;
         case Step::ToOrbit:
             hold(SDL_SCANCODE_SPACE);
             finish(state().completed.contains("leave"), Step::Choose, "fly to orbit: the story's last objective", 30000);
             break;
         case Step::Choose:
-            note(state().offered.contains("records_bid"), "the buyer makes an offer");
-            m_play->session().choose("records_bid", "cutters");
-            note(!state().chosen.empty(), "the offer can be answered");
-            m_picture = "6-orbit";
+            if (m_inStep == 0) note(state().offered.contains("records_bid"), "the buyer makes an offer");
+            if (m_inStep == 1) m_picture = "6-orbit";
+            tapAt(20, SDL_SCANCODE_2);
+            if (m_inStep < 22) return;
+            note(!state().chosen.empty(), "the offer can be answered (2)");
             next(Step::Done);
             break;
         case Step::Done: requestExit(); break;
@@ -336,43 +399,77 @@ private:
     // To a point on the ship's hatch side: from the other side the hull is in the way, so go round the nose.
     void walkRound(const gameplay::ShipRecord& ship, const dvec3& goal) {
         const dvec3 local = glm::inverse(ship.orientation) * (m_planet->position() - ship.position);
-        if (local.x < -3.0) return walkTowards(goal);
-        const dvec3 corner(local.z < -8.0 ? -6.0 : std::max(local.x, 4.0), -1.0, -11.0);
+        if (local.x < -1.5) return walkTowards(goal);
+        // Out past the wing, up past the nose, then across.
+        const dvec3 corner = local.z < -10.0 ? dvec3(-6.0, -1.0, -12.0)
+                             : local.x < 7.0 ? dvec3(9.0, -1.0, local.z)
+                                             : dvec3(9.0, -1.0, -12.0);
         walkTowards(ship.position + ship.orientation * corner);
     }
     void tapNow(u32 key) {
         if (m_stuck % 15 == 0) hold(key);
     }
 
-    // The free camera flies high over long distances and comes down at the end. True once within `near` metres.
-    bool travel(const dvec3& mark, f64 near) {
-        const f64 distance = glm::distance(m_planet->position(), mark);
-        if (distance <= near) return true;
-        const bool far = distance > 800.0;
-        steerTowards(far ? mark + glm::normalize(mark) * 500.0 : mark);
-        if (far) hold(SDL_SCANCODE_LSHIFT);
-        return false;
+    void tapAt(u32 frame, u32 key) {
+        if (m_inStep == frame) hold(key);
     }
 
-    // Each wreck has one thing to use, in any order.
-    void visitWrecks() {
-        const gameplay::Session& session = m_play->session();
-        for (const gameplay::Landmark& mark : session.landmarks()) {
-            if (mark.interactable.empty() || state().used.contains(mark.interactable)) continue;
-            if (travel(mark.usePoint, 4.0)) {
-                lookAt(mark.usePoint);
-                if (m_inStep % 10 == 0) hold(SDL_SCANCODE_V);
-            }
-            if (m_inStep > 3000) {
-                note(false, "use " + mark.interactable);
-                next(Step::BackToShip);
-            }
-            return;
+    // The first wreck that still has something to use.
+    [[nodiscard]] const gameplay::Landmark* nextWreck() const {
+        for (const gameplay::Landmark& mark : m_play->session().landmarks())
+            if (!mark.interactable.empty() && !state().used.contains(mark.interactable)) return &mark;
+        return nullptr;
+    }
+
+    // Walks to the hatch and presses B.
+    void board(const gameplay::ShipRecord& ship) {
+        const dvec3 hatch = ship.position + ship.orientation * dvec3(-2.0, -1.0, -1.0);
+        if (glm::distance(m_planet->position(), hatch) > 3.0) walkRound(ship, hatch);
+        else if (m_inStep % 10 == 0) hold(SDL_SCANCODE_B);
+    }
+
+    // Holds down to land. If it has hung over the ground for a while, the ground is too steep: hop on and try again.
+    void descend(const gameplay::ShipRecord& ship) {
+        m_low = !ship.landed && heightAboveGround(ship.position) < 25.0 ? m_low + 1 : (m_low > 200 ? m_low + 1 : 0);
+        if (m_low > 250) m_low = 0;
+        if (m_low > 200) {
+            hold(SDL_SCANCODE_SPACE);
+            hold(m_low < 225 ? SDL_SCANCODE_W : SDL_SCANCODE_X);
+        } else {
+            hold(SDL_SCANCODE_LCTRL);
         }
-        note(state().completed.contains("bow") && state().completed.contains("habitat") &&
-                 state().completed.contains("core"),
-             "read the manifest, play the recorder and pull the engine core (V)");
-        next(Step::BackToShip);
+    }
+
+    // Flies with the keys: climb, turn towards the mark with the arrows, slow down and set down. True once landed
+    // near it.
+    bool flyAndLand(const gameplay::ShipRecord& ship, const dvec3& mark) {
+        const dvec3 up = glm::normalize(ship.position);
+        const dvec3 to = mark - ship.position;
+        const dvec3 flat = to - up * glm::dot(to, up);
+        const f64 distance = glm::length(flat);
+        const f64 speed = glm::length(ship.velocity);
+        const f64 height = heightAboveGround(ship.position);
+        if (m_inStep % 400 == 0)
+            std::printf("      %.0f m to go, %.0f m up, %.0f m/s, landed %d\n", distance, height, speed, ship.landed);
+        if (ship.landed && distance < 80.0) return true;
+        if (distance < 12.0 || (distance < 50.0 && speed < 4.0)) {
+            if (speed > 8.0 && height > 20.0) hold(SDL_SCANCODE_X);
+            else descend(ship);
+            return false;
+        }
+        // High ground stands between: climb well clear before going fast.
+        const f64 cruise = std::min(250.0, 40.0 + distance * 0.2);
+        if (height < cruise) hold(SDL_SCANCODE_SPACE);
+        if (ship.landed) return false;
+        const dvec3 local = glm::inverse(ship.orientation) * flat;
+        const f64 turn = std::atan2(-local.x, -local.z); // positive: to the left
+        if (turn > 0.04) hold(SDL_SCANCODE_LEFT);
+        if (turn < -0.04) hold(SDL_SCANCODE_RIGHT);
+        const bool climbing = distance > 400.0 && height < 120.0;
+        const f64 wanted = std::abs(turn) > 0.4 || climbing ? 0.0 : glm::clamp(distance * 0.15, 3.0, 120.0);
+        if (speed < wanted - 4.0) hold(SDL_SCANCODE_W);
+        if (speed > wanted + 4.0) hold(wanted < 6.0 ? SDL_SCANCODE_X : SDL_SCANCODE_S);
+        return false;
     }
 
     // Goes to the nearest mineral still needed, scans it and picks it up.
@@ -446,7 +543,9 @@ private:
     Step m_step = Step::Start;
     u32 m_inStep = 0, m_onGoal = 0, m_failures = 0;
     u64 m_goal = 0;
-    u32 m_stuck = 0;
+    u32 m_stuck = 0, m_onGround = 0, m_low = 0;
+    std::string m_at; // the interactable being walked to
+    std::vector<dvec3> m_trail;
     f64 m_best = 0.0;
     f64 m_delta = 0.0;
     bool m_wantLandedCheck = false, m_pictured = false;
@@ -459,11 +558,16 @@ private:
 
 int main(int argc, char** argv) {
     const std::string out = argc > 1 ? argv[1] : ".";
-    const bool story = argc <= 2 || std::string(argv[2]) != "--no-story";
+    bool story = true, window = false;
+    for (int i = 2; i < argc; ++i) {
+        story = story && std::string(argv[i]) != "--no-story";
+        window = window || std::string(argv[i]) == "--window";
+    }
     std::filesystem::create_directories(out);
     std::string program = argv[0];
     std::vector<std::string> options = {"--headless", "--validation",  "--size",   "320x200",
                                         "--frames",   "1000000",       "--fixed-delta", "0.05"};
+    if (window) options.erase(options.begin()), options[2] = "1600x900";
     std::vector<char*> arguments{program.data()};
     for (std::string& o : options) arguments.push_back(o.data());
     Playthrough game(out, story);
