@@ -130,14 +130,18 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const float wrap = 440;
         float height = 24 * s + pen.measure(data.objectives[0].first, 30, true, wrap).y +
                        pen.measure(data.objectives[0].second, 20, false, wrap).y;
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 3); ++i)
-            height += pen.measure(data.objectives[i].first, 20, false, wrap).y + 4 * s;
+        const auto line = [&](size_t i) { // a job says what is left to do, other objectives only their names
+            const auto& [title, hint] = data.objectives[i];
+            return title == "Job" ? "Job: " + hint : title;
+        };
+        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
+            height += pen.measure(line(i), 20, false, wrap).y + 4 * s;
         pen.panel({margin, y - 10 * s}, {margin + (wrap + 32) * s, y + height + 10 * s}, kAccent);
         y += pen.write({x, y}, "OBJECTIVE", 17, kAccent, true) + 4 * s;
         y += pen.write({x, y}, data.objectives[0].first, 30, kWhite, true, 0, wrap) + 2 * s;
         y += pen.write({x, y}, data.objectives[0].second, 20, kDim, false, 0, wrap) + 6 * s;
-        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 3); ++i)
-            y += pen.write({x, y}, data.objectives[i].first, 20, kDim, false, 0, wrap) + 4 * s;
+        for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i)
+            y += pen.write({x, y}, line(i), 20, kDim, false, 0, wrap) + 4 * s;
     }
 
     // Wanted level, money, cargo and standing, top right.
@@ -190,9 +194,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     // What the factions offer, on the right: at the ship, or while wanted.
     if (!data.services.empty()) {
         const float x = screen.x - margin;
-        float at = screen.y * 0.46f;
+        float at = screen.y * 0.36f; // room for a full list above the controls
         at += pen.write({x, at}, "RADIO", 18, kAccent, true, 1) + 4 * s;
-        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 4); ++i) {
+        for (size_t i = 0; i < std::min<size_t>(data.services.size(), 9); ++i) {
             const auto& [text, refusal] = data.services[i];
             at += pen.write({x, at}, std::format("[{}]  {}", i + 1, text), 20, refusal.empty() ? kWhite : kDim, false, 1);
             if (!refusal.empty()) at += pen.write({x, at}, refusal, 17, kDim, false, 1);
