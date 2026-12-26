@@ -181,6 +181,12 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
     }
     for (const auto& [id, choice] : c.choices)
         for (const auto& option : choice.options) effects(option.effects, "choice " + id);
+    for (const auto& [id, x] : c.jobs) {
+        need(c.factions.contains(x.faction), "job " + id, "faction " + x.faction);
+        need(x.after.empty() || c.upgrades.contains(x.after), "job " + id, "upgrade " + x.after);
+        need(x.goal != Job::Goal::Salvage || sites.empty() || sites.contains(x.target), "job " + id, "site " + x.target);
+        effects(x.effects, "job " + id);
+    }
     for (const auto& [id, x] : c.services) {
         need(c.factions.contains(x.faction), "service " + id, "faction " + x.faction);
         effects(x.cost, "service " + id);
@@ -358,6 +364,22 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.cost = s.effects("cost");
             x.effects = s.effects("effects");
             c.services[id] = std::move(x);
+        } else if (type == "job") {
+            Job x;
+            x.faction = s.required("faction");
+            x.label = s.required("label");
+            x.after = s.text("after");
+            const auto words = split(s.required("goal"), ' ');
+            if (words.size() >= 2 && words.size() <= 3 && (words[0] == "salvage" || words[0] == "scan")) {
+                x.goal = words[0] == "salvage" ? Job::Goal::Salvage : Job::Goal::Scan;
+                x.target = words[1];
+                if (words.size() == 3 && (!toInt(words[2], x.count) || x.count < 1)) s.fail("bad count in goal");
+            } else {
+                s.fail("goal is 'salvage <site>' or 'scan <kind> [count]'");
+            }
+            x.heat = s.integer("heat", 0);
+            x.effects = s.effects("effects");
+            c.jobs[id] = std::move(x);
         } else if (type == "choice") {
             c.choices[id].prompt = s.required("prompt");
         } else if (type == "radio") {

@@ -18,6 +18,9 @@ constexpr physics::MassProperties kMass{12000.0, {1.6e5, 2.0e5, 9.0e4}};
 
 // Acceleration each set of thrusters can give, m/s^2.
 constexpr f64 kMain = 40.0, kRetro = 18.0, kLiftUp = 25.0, kLiftDown = 10.0, kSide = 14.0, kBoost = 1.8;
+// Terrain avoidance: from how high it watches the ground, and the climb (m/s) and braking (m/s^2) it counts on.
+constexpr f64 kAvoidBelow = 2000.0, kClimbRate = 25.0, kPlannedBraking = 8.0;
+constexpr f64 kLeastClearance = 8.0, kCreep = 8.0; // metres kept over a crest, and the slowest it is held to
 const dvec3 kTurnRate(1.0, 0.7, 1.8);    // rad/s: pitch, yaw, roll
 const dvec3 kTurnAccel(2.0, 1.4, 3.5);   // rad/s^2
 
@@ -241,7 +244,8 @@ void Ship::measure() {
     m_telemetry.tooSteep = m_telemetry.slope > kSteepestLanding;
 }
 
-// Assisted flight does not fly into hills: it lifts off before moving and climbs for what is coming.
+// Assisted flight does not fly into hills: it lifts off before moving, climbs for what is coming, and holds back
+// where the ground rises faster than it can climb.
 void Ship::lookAhead(const ShipControls& c) {
     m_climb = -1e30;
     m_travel = 1.0;
@@ -249,8 +253,8 @@ void Ship::lookAhead(const ShipControls& c) {
     // Slow manoeuvring needs no help, and pressing down at low speed means the pilot wants to land. At speed,
     // pressing down only brings the ship closer to the ground.
     const bool descending = c.lift < -0.05;
-    if (!m_assist || commanded < 3.0 || (descending && std::max(commanded, m_telemetry.speed) < 30.0) ||
-        m_telemetry.groundClearance > 400.0)
+    if (!m_assist || (commanded < 3.0 && m_telemetry.speed < 30.0) ||
+        (descending && std::max(commanded, m_telemetry.speed) < 30.0) || m_telemetry.groundClearance > kAvoidBelow)
         return;
     const KinematicState s = surfaceState();
     const f64 wanted = (descending ? 0.5 : 1.0) *
@@ -262,6 +266,31 @@ void Ship::lookAhead(const ShipControls& c) {
         m_climb = std::max(m_climb, (target - glm::length(s.position)) / std::max(seconds, 1.0));
     }
     m_travel = std::clamp(m_telemetry.groundClearance / 3.0, 0.0, 1.0);
+
+    // Further out, along the way it is going or is about to: what is too high to climb over at this speed.
+    const dvec3 here = glm::normalize(s.position);
+    dvec3 way = s.velocity - here * glm::dot(s.velocity, here);
+    if (glm::length(way) < 20.0) {
+        way = s.orientation * dvec3(c.strafe, 0.0, -m_throttle);
+        way -= here * glm::dot(way, here);
+    }
+    if (glm::length(way) < 1e-6) return;
+    way = glm::normalize(way);
+    const f64 radius = glm::length(s.position);
+    f64 fastest = 1e30;
+    for (const f64 distance : {80.0, 160.0, 260.0, 380.0, 520.0, 700.0, 900.0, 1150.0, 1450.0, 1800.0, 2200.0}) {
+        const f64 ground = physics::groundRadius(m_surface, glm::normalize(s.position + way * distance));
+        const f64 rise = ground + kGearHeight + kLeastClearance - radius;
+        if (rise <= 0.0) continue;
+        // Slow enough to gain that height before arriving, or else to be able to brake down to that speed.
+        // The engines take about a second to answer, which is that much less room.
+        const f64 room = std::max(0.0, distance - m_telemetry.speed * 1.0);
+        const f64 there = kClimbRate * room / rise;
+        m_climb = std::max(m_climb, std::min(kClimbRate, rise * m_telemetry.speed / distance));
+        fastest = std::min(fastest, std::max(kCreep, std::sqrt(there * there + 2.0 * kPlannedBraking * room)));
+    }
+    const f64 asked = std::max(commanded * (c.boost ? 1.3 : 1.0), 1.0);
+    m_travel = std::min(m_travel, fastest / asked);
 }
 
 void Ship::chooseFrame() {

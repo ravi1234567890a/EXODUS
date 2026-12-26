@@ -13,7 +13,8 @@ engine core, until the missions fit it; set `game.engine_core = 1` in `settings.
   4500 m/s high up. With no input the ship holds still. It never sinks faster than the ground below allows.
 - Assist off (Z): the controls are the engines. Gravity and air do the rest.
 - Assisted flight does not fly into hills: opening the throttle lifts off first, and at speed the ship climbs for
-  the ground ahead. Holding down at speed skims lower; slow down to land.
+  the ground ahead. It also watches about 2 km ahead and eases off the speed where the ground rises faster than it
+  can climb, boost or not. Holding down at speed skims lower; slow down to land.
 - Without the engine core the drive cannot lift the ship past 2 km of ground clearance or 250 m/s level speed.
 - "Orbit" means above the atmosphere, not a real orbit: arcade-style, as in No Man's Sky.
 - The simulation runs in the planet's inertial frame high up and in its rotating surface frame near the ground.

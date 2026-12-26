@@ -81,6 +81,7 @@ public:
     // What the factions offer here, and taking the one at `index` of that list.
     [[nodiscard]] std::vector<Offer> services() const;
     void buy(size_t index);
+    [[nodiscard]] bool crateInReach() const { return m_crate; }
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
     // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.
@@ -135,6 +136,7 @@ private:
     f64 m_targetDistance = 0.0;
     f64 m_progress = 0.0;
     bool m_cameraLands = true;
+    bool m_crate = false;
     bool m_hasShip = false;
     bool m_inOrbit = false;
 };
