@@ -27,6 +27,9 @@ public:
     void update(const Input& input, f64 delta, ShipMode& ship);
     // The wrecks, and the markers. After the planet has set the camera.
     void render(render::RenderScene& scene, u32 viewportHeight);
+    // The sky is the game's, not this view's: it says what time a save should hold, and takes the time a load found.
+    void setSkyTime(f64 seconds) { m_session->reportSkyTime(seconds); }
+    [[nodiscard]] std::optional<f64> takeLoadedSkyTime() { return std::exchange(m_loadedSkyTime, std::nullopt); }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
@@ -46,6 +49,7 @@ private:
     Hud& m_hud;
     render::Camera m_camera; // as the last frame was drawn, for placing markers on screen
     bool m_save = false, m_load = false; // asked for by a panel button
+    std::optional<f64> m_loadedSkyTime;
 };
 
 } // namespace exo::game

@@ -20,6 +20,9 @@ public:
 
     // Moves the clock on by `delta` seconds of play. `up` is where the player is, for the length of the night.
     void update(f64 delta, const dvec3& up);
+    // Seconds in the star system, kept in saves.
+    [[nodiscard]] f64 time() const { return m_time; }
+    void setTime(f64 seconds) { m_time = seconds; }
     [[nodiscard]] dvec3 sunDirection() const { return m_system.sunDirection(m_system.home, m_time); }
     // Sets the sun's light and adds the moon and planets. The camera and its frame must already be set.
     void render(render::RenderScene& scene, u32 viewportHeight);

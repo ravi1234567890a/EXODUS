@@ -176,7 +176,10 @@ private:
             m_sky->update(delta, glm::normalize(planet.position()));
             planet.setSun(m_sky->sunDirection());
             ship.update(input, window.get(), delta, alpha);
-            m_world->play().update(input, delta, ship);
+            game::PlayView& play = m_world->play();
+            play.setSkyTime(m_sky->time());
+            play.update(input, delta, ship);
+            if (const auto time = play.takeLoadedSkyTime()) m_sky->setTime(*time);
             return updateSound(delta);
         }
         if (window && look != m_looking) window->setMouseCaptured(m_looking = look);

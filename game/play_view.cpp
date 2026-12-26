@@ -127,6 +127,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
             ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);
             ship.restoreBike(m_session->rules().state().bike);
+            if (const f64 time = m_session->rules().state().skyTime; time >= 0.0) m_loadedSkyTime = time;
         }
 }
 

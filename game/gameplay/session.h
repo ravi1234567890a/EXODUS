@@ -90,6 +90,7 @@ public:
     [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
     void reportBike(const BikeRecord& bike) { m_state.bike = bike; }
+    void reportSkyTime(f64 seconds) { m_state.skyTime = seconds; }
 
     [[nodiscard]] Status save();
     // Returns where the player was. The game in progress is untouched if loading fails.
