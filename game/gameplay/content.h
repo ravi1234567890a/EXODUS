@@ -187,6 +187,24 @@ struct ShipType {
     f64 armour = 1.0; // damage is divided by this
 };
 
+// Someone met at the station who joins the crew for a price, once the debt is paid.
+struct CrewMember {
+    enum class Goal {
+        Deliver, // hand over `count` units of item `target`
+        Scan,    // have scanned `count` things of kind `target`, ever
+        Pay      // `count` credits
+    };
+    std::string name, role;
+    std::string faction; // theirs; it must be willing to deal with the player
+    std::string perk;    // what having them aboard does, for the list
+    Goal goal = Goal::Pay;
+    std::string target;
+    i64 count = 1;
+    f64 scanRange = 1.0, speed = 1.0; // multipliers
+    f64 escape = 1.0;                 // times how long it takes to lose the Wardens
+    i64 cargo = 0;                    // added to the hold
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -238,6 +256,7 @@ struct Content {
     std::map<std::string, Job> jobs;
     Station station;
     std::map<std::string, ShipType> ships;
+    std::map<std::string, CrewMember> crew;
     std::map<std::string, Trade> trades; // by item id
     std::map<std::string, Contract> contracts;
     std::map<std::string, RadioLine> radio;

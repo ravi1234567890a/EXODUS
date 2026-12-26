@@ -207,6 +207,16 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
         need(x.goal != Contract::Goal::Scan || kind, "contract " + id, "kind " + x.target);
         effects(x.effects, "contract " + id);
     }
+    for (const auto& [id, x] : c.crew) {
+        const std::string where = "crew " + id;
+        need(c.factions.contains(x.faction), where, "faction " + x.faction);
+        need(c.radio.contains(id + "_asks"), where, "radio " + id + "_asks");
+        need(c.radio.contains(id + "_joins"), where, "radio " + id + "_joins");
+        need(x.goal != CrewMember::Goal::Deliver || c.items.contains(x.target), where, "item " + x.target);
+        bool kind = false;
+        for (const auto& [sid, s] : c.scannables) kind = kind || s.kind == x.target;
+        need(x.goal != CrewMember::Goal::Scan || kind, where, "kind " + x.target);
+    }
     size_t starters = 0;
     for (const auto& [id, x] : c.ships) {
         starters += x.starter;
@@ -443,6 +453,28 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             if (x.price < 0 || x.cargo < 0 || !(x.speed > 0.0) || !(x.armour > 0.0) || (!x.starter && x.price < 1))
                 s.fail("bad price, cargo, speed or armour");
             c.ships[id] = std::move(x);
+        } else if (type == "crew") {
+            CrewMember x;
+            x.name = s.required("name");
+            x.role = s.required("role");
+            x.faction = s.required("faction");
+            x.perk = s.required("perk");
+            const auto words = split(s.required("goal"), ' ');
+            if (words.size() == 3 && (words[0] == "deliver" || words[0] == "scan") && toInt(words[2], x.count) &&
+                x.count >= 1) {
+                x.goal = words[0] == "deliver" ? CrewMember::Goal::Deliver : CrewMember::Goal::Scan;
+                x.target = words[1];
+            } else if (words.size() == 2 && words[0] == "pay" && toInt(words[1], x.count) && x.count >= 1) {
+                x.goal = CrewMember::Goal::Pay;
+            } else {
+                s.fail("goal is 'deliver <item> <count>', 'scan <kind> <count>' or 'pay <credits>'");
+            }
+            x.scanRange = s.number("scan_range", x.scanRange);
+            x.speed = s.number("speed", x.speed);
+            x.escape = s.number("escape", x.escape);
+            x.cargo = s.integer("cargo", 0);
+            if (!(x.scanRange > 0.0) || !(x.speed > 0.0) || !(x.escape > 0.0) || x.cargo < 0) s.fail("bad perk");
+            c.crew[id] = std::move(x);
         } else if (type == "trade") {
             const Trade x{s.integer("price", 0), s.integer("swing", 0), s.integer("lot", 1)};
             if (x.price < 1 || x.swing < 0 || x.swing > 90 || x.lot < 1) s.fail("bad price, swing or lot");

@@ -89,7 +89,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
     ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
     if (const gameplay::ShipType* type = m_session->rules().shipType())
-        ship.setShipType(type->model, {type->speed, type->armour});
+        ship.setShipType(type->model, {type->speed * m_session->rules().crewSpeed(), type->armour});
     ship.setStation(m_station ? std::optional(m_station->site()) : std::nullopt, m_session->rules().stationOpen());
     m_session->reportShip(ship.record());
     m_session->reportBike(ship.bikeRecord());

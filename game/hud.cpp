@@ -409,7 +409,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (size_t i = 0; i < count; ++i) {
             const HudService& o = data.services[i];
             Row row{serviceGroup(o.id), words(o), o.refusal};
-            if (row.heading == last)
+            // The way back from the shipyard closes its list; it does not start the heading again below the crew.
+            const bool back = o.id == "station:yard" && !last.empty() && (last == "Crew" || last == "Shipyard");
+            if (row.heading == last || back)
                 row.heading.clear();
             else
                 last = row.heading;
@@ -456,10 +458,13 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         pen.spaced({margin, screen.y - margin - 24 * s}, "Free camera   F2 to return", 20, kWhite);
     } else if (!ship.onFoot) {
         const float left = middle.x - out, right = middle.x + out;
-        tape(pen, {left, level}, -1, ship.speed, "Speed", "m/s");
+        // Docked, neither speed nor height changes, and the station's list reaches down over the height scale.
         const bool far = ship.clearance >= 10000.0;
-        tape(pen, {right, level}, 1, std::max(0.0, far ? ship.clearance / 1000.0 : ship.clearance), "Height",
-             far ? "km" : "m");
+        if (!ship.docked) {
+            tape(pen, {left, level}, -1, ship.speed, "Speed", "m/s");
+            tape(pen, {right, level}, 1, std::max(0.0, far ? ship.clearance / 1000.0 : ship.clearance), "Height",
+                 far ? "km" : "m");
+        }
         gauge(pen, {left + 34 * s, level + 130 * s}, "THR", std::abs(ship.throttle),
               ship.throttle < 0 ? kAccent : kWhite);
         gauge(pen, {right - 34 * s, level + 130 * s}, "HULL", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);

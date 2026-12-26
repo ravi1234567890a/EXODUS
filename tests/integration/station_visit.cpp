@@ -1,5 +1,5 @@
 // Visits the station with the keys a player has: fly up to the berth, dock (V), sell what is in the hold, take a
-// contract and buy a ship on the number keys, then cast off. It starts beside the station with the story planet done, which the
+// contract, buy a ship and take a pilot aboard on the number keys, then cast off. It starts beside the station with the story planet done, which the
 // game loop test gets to the long way. Pictures are written to the folder named, with the game's display on them if
 // run in a window (--window); the test does not judge them.
 #include "app/application.h"
@@ -25,7 +25,7 @@ public:
     bool passed() const { return m_step == Step::Done && m_failures == 0; }
 
 private:
-    enum class Step { Look, FlyIn, Dock, Sell, Contract, Shipyard, Buy, CastOff, Done };
+    enum class Step { Look, FlyIn, Dock, Sell, Contract, Shipyard, Buy, Crew, CastOff, Done };
 
     Status onStart() override {
         auto content = gameplay::Content::load(EXODUS_SOURCE_DATA);
@@ -181,7 +181,26 @@ private:
             }
             if (m_inStep == 30) m_picture = "station-5-mule";
             if (m_inStep > 31)
-                next(Step::CastOff, m_play->session().rules().cargoCapacity() == 240, "buy the Mule: its hold is 240");
+                next(Step::Crew, m_play->session().rules().cargoCapacity() == 240, "buy the Mule: its hold is 240");
+            break;
+        case Step::Crew:
+            // Crew only sign on with the debt paid, which takes far longer to earn than a test can run.
+            if (m_inStep == 1) {
+                gameplay::GameState paid = state;
+                paid.debt = 0;
+                paid.cargo["ferrite"] = 30;
+                m_play->session().adopt(std::move(paid));
+            }
+            if (m_inStep == 3 && keyFor("station:ship:") == 0) {
+                const u32 key = keyFor("station:yard");
+                if (key) hold(key);
+            }
+            if (m_inStep == 10) m_picture = "station-6-crew";
+            if (m_inStep == 12) {
+                const u32 key = keyFor("station:crew:oza");
+                if (key) hold(key);
+            }
+            if (m_inStep > 14) next(Step::CastOff, state.crew.contains("oza"), "take Oza aboard");
             break;
         case Step::CastOff:
             if (m_inStep == 1) hold(SDL_SCANCODE_V);
