@@ -195,6 +195,7 @@ VkCommandBuffer Device::uploadCommands() {
         dep.pMemoryBarriers = &barrier;
         vkCmdPipelineBarrier2(cmd, &dep);
         m_uploadsOpen = true;
+        m_written.clear();
     }
     return cmd;
 }
@@ -206,6 +207,21 @@ void Device::upload(BufferHandle buffer, u64 offset, std::span<const std::byte> 
     const VkBuffer destination = target.buffer; // stage() may grow the pool that `target` points into
     const VkCommandBuffer cmd = uploadCommands();
     const Staging s = stage(bytes);
+    // Copies in one batch may run in any order. A place written again before the frame is over, such as a mesh table
+    // entry freed and taken again, has to wait for the first copy.
+    if (std::any_of(m_written.begin(), m_written.end(), [&](const Written& w) {
+            return w.buffer == destination && offset < w.offset + w.size && w.offset < offset + bytes.size();
+        })) {
+        VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        barrier.srcStageMask = barrier.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        barrier.srcAccessMask = barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dep.memoryBarrierCount = 1;
+        dep.pMemoryBarriers = &barrier;
+        vkCmdPipelineBarrier2(cmd, &dep);
+        m_written.clear();
+    }
+    m_written.push_back({destination, offset, bytes.size()});
     const VkBufferCopy region{s.offset, offset, bytes.size()};
     vkCmdCopyBuffer(cmd, get(s.buffer).buffer, destination, 1, &region);
 }
