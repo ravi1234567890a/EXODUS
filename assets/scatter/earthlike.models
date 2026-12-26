@@ -4,7 +4,7 @@
 
 [grass_tuft]
 models = grass_medium_02
-scale = 1.5
+scale = 3
 
 [fern]
 models = fern_02
@@ -12,6 +12,13 @@ models = fern_02
 [pebble]
 models = namaqualand_stones_01, stone_01
 scale = 2.5
+
+[stone]
+models = namaqualand_boulder_05, namaqualand_boulder_03
+
+[scrub]
+models = fern_02
+scale = 1.6
 
 [shrub]
 models = shrub_02

@@ -16,7 +16,8 @@ namespace exo::game {
                        .minDistance = s.minDistance,
                        .maxDistance = s.maxDistance,
                        .minSpacing = s.minSpacing,
-                       .padRadius = s.padRadius});
+                       .padRadius = s.padRadius,
+                       .view = s.view});
     return out;
 }
 

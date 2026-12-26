@@ -18,6 +18,7 @@ struct PlayerView {
     f64 yaw = 0.0, pitch = 0.0; // radians, yaw east of north; only stored in the save
     bool onFoot = true;         // only stored in the save
     bool exposed = false;       // standing in the world, where Wardens can see and catch: not flying, not a free camera
+    bool flying = false;  // at the ship's controls
 };
 
 struct PlayerButtons {
@@ -58,6 +59,9 @@ public:
     [[nodiscard]] f64 creatureRange() const;
     // The animal the scanner points at. While there is one, no mineral is targeted.
     [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
+    // Where the game starts now, metres from the planet's centre. A save from before the landing area moved (world
+    // generator 3) is brought here with its ship.
+    void setHome(const dvec3& position) { m_home = position; }
     // Where the story's things are in this world. Not saved: they follow from the planet's seed.
     void setLandmarks(std::vector<Landmark> landmarks) { m_landmarks = std::move(landmarks); }
     [[nodiscard]] const std::vector<Landmark>& landmarks() const { return m_landmarks; }
@@ -74,6 +78,9 @@ public:
     [[nodiscard]] std::vector<std::string> factionLines() const;
     [[nodiscard]] std::string wantedLine() const; // empty when there is nothing to say
     void choose(const std::string& choice, const std::string& option);
+    // What the factions offer here, and taking the one at `index` of that list.
+    [[nodiscard]] std::vector<Offer> services() const;
+    void buy(size_t index);
     // Once flight reports its own events, the camera touching down no longer counts as a landing.
     void shipEvent(ShipEvent event);
     // For a game with a ship in it: only its events count as landing, and reportShip() keeps what a save holds.
@@ -81,6 +88,7 @@ public:
     // Repairs and fitting happen at the ship. Always true in a game without one.
     [[nodiscard]] bool atShip() const;
     void reportShip(const ShipRecord& ship) { m_state.ship = ship; }
+    void reportBike(const BikeRecord& bike) { m_state.bike = bike; }
 
     [[nodiscard]] Status save();
     // Returns where the player was. The game in progress is untouched if loading fails.
@@ -119,6 +127,7 @@ private:
     std::vector<Notice::Type> m_heard;
     std::optional<ScanTarget> m_creature;
     std::optional<ScanTarget> m_wreck;
+    std::optional<dvec3> m_home;
     std::vector<Landmark> m_landmarks;
     size_t m_usable = ~size_t{0};
     dvec3 m_scannedAround{0.0};

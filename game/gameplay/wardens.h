@@ -18,11 +18,15 @@ struct Occluder {
 
 struct Warden {
     enum class Mode { Watching, Chasing, Returning };
+    // Guards stand at their posts. The others are sent after the player and are gone when the chase is over: drones
+    // and the air hunter with the Heat, the bounty hunter from a faction that hunts the player.
+    enum class Kind { Guard, Drone, Air, Bounty };
     dvec3 post{0.0};     // planet surface frame, on the ground
     dvec3 position{0.0}; // its eye
     dvec3 facing{0.0};   // level, unit
     Mode mode = Mode::Watching;
     bool sees = false;
+    Kind kind = Kind::Guard;
 };
 
 class Wardens {
@@ -37,8 +41,9 @@ public:
     // Back to the posts, with nothing noticed.
     void reset();
 
-    // `eye` is the player's. `exposed` is false in the ship or with the free camera: then nothing sees or catches.
-    void update(Rules& rules, const dvec3& eye, bool exposed, bool inOrbit, f64 seconds);
+    // `eye` is the player's. `exposed` is false in the ship or with the free camera: then nothing on the ground sees
+    // or catches. `flying` is at the ship's controls, where only the air hunter can follow.
+    void update(Rules& rules, const dvec3& eye, bool exposed, bool inOrbit, f64 seconds, bool flying = false);
 
     [[nodiscard]] const std::vector<Warden>& all() const { return m_wardens; }
     [[nodiscard]] bool seen() const { return m_seen; }
@@ -52,7 +57,11 @@ private:
 
     const Content& m_content;
     const PlanetSurface& m_surface;
+    void reinforce(const Rules& rules, const dvec3& eye, bool exposed, bool inOrbit, f64 seconds);
+    void send(Warden::Kind kind, const dvec3& around, f64 distance, f64 bearing);
+
     std::vector<Warden> m_wardens;
+    f64 m_bounty = 0.0; // seconds towards the next hunter
     std::vector<Occluder> m_occluders;
     dvec3 m_lastSeen{0.0};
     f64 m_noticed = 0.0; // seconds in view

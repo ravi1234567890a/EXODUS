@@ -25,6 +25,7 @@ struct HudData {
     std::vector<HudMarker> markers;
     std::string offer; // a question for the player, or empty
     std::vector<std::string> options;
+    std::vector<std::pair<std::string, std::string>> services; // what the factions offer, and why not if they will not
     std::string prompt; // what the buttons would do now, one per line
     f64 scanProgress = 0;
     std::vector<std::string> messages; // oldest first
@@ -53,6 +54,7 @@ private:
     u64 m_seen = 0;
     f64 m_modeAge = 0; // seconds since getting in or out, for the controls list
     bool m_wasOnFoot = false;
+    bool m_wasRiding = false;
     bool m_helpPinned = false;
 };
 

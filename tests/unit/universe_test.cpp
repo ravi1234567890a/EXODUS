@@ -1,4 +1,5 @@
 #include "universe/system.h"
+#include "universe/travel.h"
 
 #include <doctest.h>
 
@@ -160,4 +161,76 @@ TEST_CASE("universe: seed 7 gives the same bits with every compiler") {
           dvec3(0x1.814a473edf7f4p+35, -0x1.cd34d1c5e54efp+29, -0x1.40a6d1059525ep+34));
     CHECK(sys.sunDirection(sys.home, 1.0e6) ==
           dvec3(-0x1.c0a77815951bdp-1, 0x1.5d9bf7dd83d55p-7, -0x1.ed3fb00f0ae96p-2));
+}
+
+TEST_CASE("universe: the moon seen from home is its orbit, turned with the ground") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    const u32 moon = sys.home + 1;
+    for (f64 t : {0.0, 4.0e4, 2.0e6}) {
+        const dvec3 seen = sys.seenFrom(sys.home, moon, t);
+        CHECK(glm::length(seen) == doctest::Approx(glm::length(orbitState(sys.bodies[moon].orbit, t).position)));
+        // The same turning that puts the sun in the sky: the angle between sun and moon survives it.
+        const dvec3 toMoon = glm::normalize(sys.state(moon, t).position - sys.state(sys.home, t).position);
+        const dvec3 toSun = glm::normalize(-sys.state(sys.home, t).position);
+        CHECK(glm::dot(glm::normalize(seen), sys.sunDirection(sys.home, t)) ==
+              doctest::Approx(glm::dot(toMoon, toSun)));
+    }
+}
+
+TEST_CASE("universe: the game can start on a mid-morning") {
+    for (u64 seed = 0; seed < 20; ++seed) {
+        CAPTURE(seed);
+        const StarSystem sys = generateSystem({seed}, homeDesc());
+        for (const dvec3 up : {dvec3(1, 0, 0), glm::normalize(dvec3(0.3, 0.55, -0.7))}) {
+            const f64 t = morningTime(sys, sys.home, up, 0.42);
+            const f64 height = std::asin(glm::dot(sys.sunDirection(sys.home, t), up));
+            CHECK(height > 0.38);
+            CHECK(height < 0.45);
+            CHECK(glm::dot(sys.sunDirection(sys.home, t + 600.0), up) > glm::dot(sys.sunDirection(sys.home, t), up));
+        }
+    }
+}
+
+TEST_CASE("universe: a surface frame turns there and back") {
+    const StarSystem sys = generateSystem({7}, homeDesc());
+    const dvec3 v(1.0, -2.0, 3.0);
+    for (u32 i = 0; i < sys.bodies.size(); ++i)
+        CHECK(glm::length(sys.fromSurface(i, sys.toSurface(i, v, 5.0e4), 5.0e4) - v) < 1e-12);
+}
+
+TEST_CASE("universe: the drive goes to the moon, another planet and back without flying through anything") {
+    for (u64 seed = 0; seed < 12; ++seed) {
+        const StarSystem sys = generateSystem({seed}, homeDesc());
+        const u32 moon = sys.home + 1;
+        u32 next = moon;
+        while (sys.bodies[next].parent >= 0) ++next;
+        for (const auto& [from, to] :
+             {std::pair{sys.home, moon}, std::pair{sys.home, next}, std::pair{moon, sys.home}}) {
+            // Every side of the body, including the one facing away from the target.
+            for (const dvec3 side :
+                 {dvec3(1, 0, 0), dvec3(-1, 0, 0), dvec3(0, 0, 1), dvec3(0, 0, -1), dvec3(0, 1, 0)}) {
+                CAPTURE(seed);
+                CAPTURE(from);
+                CAPTURE(to);
+                const f64 radius = sys.bodies[from].desc.radius;
+                TravelDrive drive(sys);
+                f64 clock = 1000.0;
+                drive.start(from, to, side * (radius + 100e3), clock);
+                f64 played = 0.0, lowest = 1e30;
+                while (!drive.state().arrived && played < 180.0) {
+                    drive.step(1.0 / 60.0, clock);
+                    played += 1.0 / 60.0;
+                    clock += 36.0 / 60.0; // the game's clock: a day in 40 minutes
+                    const u32 near = drive.state().reference;
+                    lowest = std::min(lowest, glm::length(drive.state().offset) - sys.bodies[near].desc.radius);
+                }
+                REQUIRE(drive.state().arrived);
+                CHECK(played < 90.0);
+                CHECK(lowest > 25e3);
+                const PlanetDesc& d = sys.bodies[to].desc;
+                CHECK(glm::length(drive.position(clock)) ==
+                      doctest::Approx(d.radius + d.maxElevation + TravelDrive::kArrivalHeight));
+            }
+        }
+    }
 }

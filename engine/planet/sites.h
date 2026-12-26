@@ -22,6 +22,9 @@ struct SiteRequest {
     f64 maxDistance = 0.0; // ignored for the first site, which may be anywhere
     f64 minSpacing = 0.0;  // metres from every site placed before this one
     f64 padRadius = 30.0;  // metres of level ground around the centre
+    // First site only: of the suitable places, take one with a view. Hills, cliffs or a mountain stand to the north,
+    // the way a ship set down there with heading 0 faces, and the ground around is open.
+    bool view = false;
 };
 
 struct PlacedSite {

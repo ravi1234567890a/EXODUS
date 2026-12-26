@@ -152,3 +152,33 @@ TEST_CASE("sites: the same places everywhere") {
             hash = mix64(hash ^ std::bit_cast<u64>(v));
     CHECK(hash == 0xD5FEAB4E1724AD47ull);
 }
+
+TEST_CASE("sites: a landing area with a view has something standing to the north") {
+    const EarthlikeSurface surface({.seed = Seed{7}});
+    auto wanted = mission();
+    wanted[0].view = true;
+    auto result = placeSites(surface, wanted);
+    REQUIRE(result.ok());
+    const std::vector<PlacedSite> sites = *result;
+    REQUIRE(sites.size() == wanted.size());
+    CHECK(sites[0].heading == 0.0);
+
+    // The highest the ground rises above the level, seen from the pad towards the north.
+    const PlacedSite& home = sites[0];
+    const TangentFrame f = tangentFrame(home.direction);
+    const f64 radius = surface.desc().radius;
+    f64 highest = -1.0;
+    for (const f64 aside : {-0.4, -0.2, 0.0, 0.2, 0.4})
+        for (f64 away = 200.0; away < 8000.0; away += 200.0) {
+            const dvec3 d = unit(home.direction + (f.north + f.east * aside) * (away / radius));
+            highest = std::max(highest, (surface.elevation(d, 30.0) - home.elevation - 8.0) / away);
+        }
+    CHECK(highest > 0.06);
+
+    // Saves find their sites again, with GCC and Visual Studio alike.
+    u64 hash = 0;
+    for (const PlacedSite& site : sites)
+        for (const f64 v : {site.direction.x, site.direction.y, site.direction.z, site.elevation, site.heading})
+            hash = mix64(hash ^ std::bit_cast<u64>(v));
+    CHECK(hash == 0xB81D20D5CD13645Eull);
+}

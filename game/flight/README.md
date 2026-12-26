@@ -58,3 +58,17 @@ whenever the player is not at the ship's controls, and saves record whether the 
 A wrecked ship is replaced, parked near the wreck, after a few seconds.
 The wrecks are solid to the walker (`Hull`, from the boxes in `assets/collision`): walls stop them, decks carry them.
 The ship does not collide with wrecks yet.
+
+## The hover bike
+
+`bike.h` is the bike repaired from the Bow (recipe "Repair the hover bike"). It appears to the left of the ship once
+owned and is saved where it is left. `B` gets on within 3 m and off below 8 m/s. `W`/`S` go and brake or reverse,
+`A`/`D` steer, `Space` hops. The camera follows behind.
+
+Choices, for the reasons given:
+
+- Handling is the old `simple-drive-` speeder with the faults named in its audit fixed, as the design asks.
+- Top speed is 45 m/s, below the old 65, because this ground has rocks and no road.
+- No boost and no skimming over deep water: the design lists both as later upgrades. It crosses 1.2 m of water.
+- While riding, scan, collect, use and repair are off; get off first.
+- A bike left far behind stays there and has a marker on the display. Carrying it in the ship is not in the design.
