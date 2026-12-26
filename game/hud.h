@@ -1,9 +1,13 @@
 #pragma once
-// The in-game display: objective, markers, wanted level, ship readout, scanner and messages. It draws what it is
-// given over the picture and takes no input; PlayView gathers the data and handles the keys.
+// The in-game display: objective, markers, wanted level, ship readout, radio, scanner, messages and the pause menu.
+// It draws what it is given over the picture and takes no input; PlayView and the game gather the data and handle
+// the keys.
+#include "hud_math.h"
+#include "menu.h"
 #include "render/camera.h"
 #include "ship_mode.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,13 +23,21 @@ struct HudMarker {
     bool ship = false;
 };
 
+// One thing that can be had over the radio or at the ship, chosen by its number.
+struct HudService {
+    std::string id; // the offer's id, which says what kind it is
+    std::string text;
+    std::string refusal; // why it cannot be had now, or empty
+};
+
 struct HudData {
     ShipReadout ship;
     std::vector<std::pair<std::string, std::string>> objectives; // title, hint
     std::vector<HudMarker> markers;
     std::string offer; // a question for the player, or empty
     std::vector<std::string> options;
-    std::vector<std::pair<std::string, std::string>> services; // faction and station offers, with why not
+    std::vector<HudService> services; // faction and station offers
+    std::string station;              // the station's name, when some of the services are its own
     std::string prompt; // what the buttons would do now, one per line
     f64 scanProgress = 0;
     std::vector<std::string> messages; // oldest first
@@ -45,6 +57,10 @@ public:
     // All that is shown on the way between bodies.
     void drawTravel(const std::string& destination, f64 metres);
     void draw(const HudData& data, const render::Camera& camera, f64 delta);
+    // Over everything else, while the game is paused.
+    void drawMenu(const PauseMenu& menu);
+    // The entry of the menu, as last drawn, under a point in the display's coordinates.
+    [[nodiscard]] std::optional<size_t> menuEntryAt(f64 x, f64 y) const;
 
 private:
     struct Message {
@@ -53,6 +69,7 @@ private:
     };
     ImFont *m_text = nullptr, *m_bold = nullptr;
     std::vector<Message> m_messages;
+    std::vector<Box> m_menuEntries;
     u64 m_seen = 0;
     f64 m_modeAge = 0; // seconds since getting in or out, for the controls list
     bool m_wasOnFoot = false;

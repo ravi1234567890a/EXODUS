@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace exo::game {
 
@@ -30,5 +31,40 @@ inline ScreenPoint placeMarker(const dvec3& point, const dvec3& camera, const dq
     const f64 reach = std::min(halfX / std::max(std::abs(x), 1e-12), halfY / std::max(std::abs(y), 1e-12));
     return {cx + x * reach, cy + y * reach, false};
 }
+
+// A rectangle on the screen, in pixels.
+struct Box {
+    f64 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    [[nodiscard]] bool overlaps(const Box& o) const { return x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1; }
+};
+
+// Where a label `width` by `height`, wanted with its middle at `x` and its top at `y`, goes so that it stays on the
+// screen and covers none of `taken`: the free place above or below them that is nearest the wanted one. If there is
+// none it stays where it was wanted, on the screen.
+inline Box placeBox(f64 x, f64 y, f64 width, f64 height, f64 screenW, f64 screenH, std::span<const Box> taken) {
+    const f64 left = std::clamp(x - 0.5 * width, 0.0, std::max(0.0, screenW - width));
+    const f64 lowest = std::max(0.0, screenH - height);
+    const auto at = [&](f64 top) { return Box{left, top, left + width, top + height}; };
+    Box best = at(std::clamp(y, 0.0, lowest));
+    f64 nearest = -1.0;
+    const auto consider = [&](f64 top) {
+        if (top < 0.0 || top > lowest) return;
+        const Box box = at(top);
+        const f64 moved = std::abs(top - y);
+        if (nearest >= 0.0 && moved >= nearest) return;
+        if (std::any_of(taken.begin(), taken.end(), [&](const Box& t) { return box.overlaps(t); })) return;
+        best = box, nearest = moved;
+    };
+    consider(std::clamp(y, 0.0, lowest));
+    for (const Box& t : taken) {
+        consider(t.y1);
+        consider(t.y0 - height);
+    }
+    return best;
+}
+
+// How much the display, drawn for a screen 1920 by 1080, grows or shrinks. Narrow screens go by their width, and
+// small ones stop shrinking where the smallest words would stop being readable.
+inline f64 hudScale(f64 width, f64 height) { return std::max(0.75, std::min(height / 1080.0, width / 1600.0)); }
 
 } // namespace exo::game

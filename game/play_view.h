@@ -34,6 +34,7 @@ public:
     // rebuilds the world there and then calls requestLoad().
     [[nodiscard]] std::optional<std::string> takeLoadElsewhere() { return std::exchange(m_elsewhere, std::nullopt); }
     void requestLoad() { m_load = true; }
+    void requestSave() { m_save = true; }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }

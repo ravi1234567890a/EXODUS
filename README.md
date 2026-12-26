@@ -18,6 +18,8 @@ build\windows\bin\Release\Exodus.exe
 
 Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
 
+In the game, the controls for the ship, walking or the hover bike show in the bottom right corner for a while (H keeps them up), and Esc opens a pause menu with the full list, save, load and quit.
+
 Linux builds exist for development and automated tests; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documents

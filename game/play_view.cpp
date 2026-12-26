@@ -225,8 +225,10 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         data.markers.push_back(
             {"Hover bike", data.ship.bikePosition, glm::distance(eye, data.ship.bikePosition), true});
     if (data.options.empty() && !data.ship.freeCamera)
-        for (const gameplay::Offer& o : m_session->services())
-            data.services.emplace_back(o.text, o.refusal);
+        for (const gameplay::Offer& o : m_session->services()) {
+            data.services.push_back({o.id, o.text, o.refusal});
+            if (o.id.starts_with("station:")) data.station = m_content.station.name;
+        }
     // What the prompt offers is only done on foot: in the pilot's seat or the saddle those keys do nothing.
     if ((data.ship.onFoot && !data.ship.riding) || data.ship.freeCamera) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
