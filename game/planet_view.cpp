@@ -64,9 +64,8 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
 
     renderer.terrain().setTopology(view->m_cells);
     renderer.terrain().setBudget(kPatchStore);
-    auto materials = render::loadBiomeMaterials(renderer, assetDirectory,
-                                                settings.airless ? "terrain/moon.biomes" : "terrain/earthlike.biomes",
-                                                biomes);
+    auto materials = render::loadBiomeMaterials(
+        renderer, assetDirectory, settings.airless ? "terrain/moon.biomes" : "terrain/earthlike.biomes", biomes);
     if (!materials) return Error{materials.error()};
     for (const render::MaterialHandle h : *materials) view->m_assets.adopt(h);
 
@@ -99,8 +98,8 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     }
 
     const dvec3 up = !view->m_sites.empty() ? view->m_sites[0].direction
-                   : settings.startUp     ? *settings.startUp
-                                          : landingSpot(*view->m_surface, settings.seed);
+                     : settings.startUp     ? *settings.startUp
+                                            : landingSpot(*view->m_surface, settings.seed);
     const f64 ground = std::max(view->m_surface->elevation(up, 0.0), view->m_surface->desc().seaLevel);
     view->m_position = up * (view->m_surface->desc().radius + ground + std::max(settings.startAltitude, kLowestAltitude));
     const TangentFrame here = tangentFrame(up);

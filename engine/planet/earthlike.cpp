@@ -60,9 +60,9 @@ EarthlikeSurface::EarthlikeSurface(const EarthlikeRecipe& recipe) {
     int slots = f.continentWarp.assignSlots(0);
     slots = f.duneWarp.assignSlots(slots);
     slots = f.meander.assignSlots(slots);
-    for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.gully, &f.roughness, &f.hills,
-                                  &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall, &f.volcanicProvince,
-                                  &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
+    for (noise::Fractal* field : {&f.continent, &f.belt, &f.beltGate, &f.range, &f.crest, &f.gully, &f.roughness,
+                                  &f.hills, &f.mesaProvince, &f.mesa, &f.canyon, &f.duneLarge, &f.duneSmall,
+                                  &f.volcanicProvince, &f.volcanic, &f.patches, &f.bumps, &f.temperature, &f.moisture})
         slots = field->assignSlots(slots);
     EXO_ASSERT(slots <= noise::CornerCache::kSlots);
 
