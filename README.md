@@ -23,6 +23,7 @@ Every picture on this page was rendered by the game on a software driver with no
 | ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![The planet from space](docs/images/planet.jpg)<br>The planet from space |
 | ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
 | ![Snow](docs/images/snow.jpg)<br>Snow | ![Landed on the ice moon](docs/images/ice-moon.jpg)<br>Landed on the ice moon |
+| ![The title screen](docs/images/title.jpg)<br>The title screen | ![A Warden, a patrol drone, beside a wreck](docs/images/warden.jpg)<br>A Warden beside a wreck |
 
 ## Get and run it on Windows
 
