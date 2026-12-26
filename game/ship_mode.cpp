@@ -201,16 +201,13 @@ void ShipMode::stepBike(f64 step) {
 void ShipMode::stepOff() {
     const dvec3 up = glm::normalize(m_bike.position());
     const dvec3 left = glm::cross(up, m_bike.facing());
-    // To the left, unless the ship is there: its boxes are hollow, and someone put inside could not get out.
+    // To the left, unless the fuselage is there: its boxes are hollow, and someone put inside could not get out.
     dvec3 spot = m_bike.position() + left * 1.6;
     const KinematicState ship = m_ship.surfaceState();
-    for (const f64 along : kHull) {
-        const dvec3 away = spot - (ship.position + ship.orientation * dvec3(0.0, 0.0, along));
-        if (glm::length(away - up * glm::dot(away, up)) < 1.2 + flight::Walker::kRadius) {
-            spot = m_bike.position() - left * 1.6;
-            break;
-        }
-    }
+    const dvec3 local = glm::conjugate(ship.orientation) * (spot - ship.position);
+    // The fuselage from nose to tail, widened by the walker's radius.
+    if (std::abs(local.x) < 1.7 + flight::Walker::kRadius && local.z > -7.4 && local.z < 7.0)
+        spot = m_bike.position() - left * 1.6;
     m_walker.place(spot, m_bike.facing(), 0.0);
     m_walk = {};
 }
