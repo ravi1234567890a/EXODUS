@@ -38,6 +38,7 @@ struct HudData {
     std::vector<std::string> options;
     std::vector<HudService> services; // faction and station offers
     std::string station;              // the station's name, when some of the services are its own
+    std::string servicesTitle = "Radio";
     std::string prompt; // what the buttons would do now, one per line
     f64 scanProgress = 0;
     std::vector<std::string> messages; // oldest first

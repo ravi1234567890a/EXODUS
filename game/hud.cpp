@@ -108,7 +108,7 @@ constexpr Key kWalk[] = {{"W A S D", "walk"}, {"Shift", "run"},          {"Space
 constexpr Key kFly[] = {{"Space / Ctrl", "up / down"}, {"W S", "thrust"},        {"A D", "strafe"},
                         {"Q E", "roll"},               {"Click", "steer"},       {"Shift", "boost"},
                         {"X", "stop"},                 {"G", "landing gear"},    {"Z", "assist"},
-                        {"C", "view"},                 {"J", "travel drive"},    {"N", "destination"},
+                        {"C", "view"},                 {"J", "travel drive"},    {"N", "destination"},   {"V", "dock"},
                         {"B", "get out"},              {"H", "hide controls"},   {"F6 / F9", "save / load"},
                         {"Esc", "menu"}};
 constexpr Key kRide[] = {{"W", "go"},           {"S", "brake, reverse"}, {"A D", "steer"},
@@ -133,6 +133,8 @@ void writeKeys(const Pen& pen, ImVec2 at, std::span<const Key> keys) {
 std::string serviceGroup(const std::string& id) {
     if (id.starts_with("station:sell:")) return "Sell";
     if (id.starts_with("station:pay")) return "Debt";
+    if (id.starts_with("station:yard") || id.starts_with("station:ship:")) return "Shipyard";
+    if (id.starts_with("station:crew:")) return "Crew";
     if (id.starts_with("station:")) return "Contracts";
     if (id.starts_with("job:")) return "Jobs";
     return "Services";
@@ -282,7 +284,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     Box radio;
     if (!data.services.empty()) {
         constexpr float kBadge = 36, kWidest = 470;
-        const std::string title = data.station.empty() ? "Radio" : data.station;
+        const std::string title = data.station.empty() ? data.servicesTitle : data.station;
         const size_t count = std::min<size_t>(data.services.size(), 9); // as many as there are number keys
         const std::string prefix = data.station + ": ";
         // Without what the headings already say: the station's name, and that a contract is one.
@@ -362,6 +364,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         pen.write({left + 115 * s, y + 112 * s}, ship.assist ? "Assist on" : "Assist off", 19,
                   ship.assist ? kWhite : kAccent, true);
         const char* state = ship.destroyed ? "Destroyed: a replacement is coming"
+                            : ship.docked  ? "Docked"
                             : ship.landed  ? "Landed"
                                            : "In flight";
         pen.write({left, y + 140 * s}, state, 20, ship.destroyed ? kAlert : kAccent, true);

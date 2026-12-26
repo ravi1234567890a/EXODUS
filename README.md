@@ -20,6 +20,8 @@ Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shi
 
 The in-game display shows your objective, money and cargo, ship readouts, markers to places and, on the right, the radio offers. In the game, the controls for the ship, walking or the hover bike show in the bottom right corner for a while (H keeps them up), and Esc opens a pause menu with the full list, save, load and quit.
 
+To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
+
 Linux builds exist for development and automated tests; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documents
