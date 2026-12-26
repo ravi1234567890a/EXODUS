@@ -16,6 +16,8 @@ cmake --build --preset windows-release
 build\windows\bin\Release\Exodus.exe
 ```
 
+The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted plating, weathered grey replacement panels and chipped yellow trim ([ASSET_LICENSES.md](ASSET_LICENSES.md)). Nothing on it is a generated texture.
+
 Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
 
 Linux builds exist for development and automated tests; see [CONTRIBUTING.md](CONTRIBUTING.md).
