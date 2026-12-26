@@ -1,6 +1,7 @@
 #include "flight/ship.h"
 
 #include "core/assert.h"
+#include "flight/station.h"
 #include "physics/environment.h"
 
 #include <algorithm>
@@ -459,6 +460,16 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         if (!upgrades.engineCore && clearance > kHopCeiling) {
             const f64 rise = glm::dot(wanted, up);
             if (rise > 0.0) wanted -= up * rise;
+        }
+        // Coming in on a place above the air, no faster than one can stop there. Flying away is left alone.
+        if (m_approach && radius - planet.radius > planet.atmosphereHeight) {
+            KinematicState there;
+            there.frame = m_planetFrames.surface;
+            there.position = *m_approach;
+            const dvec3 to = m_frames.convert(there, m_body.frame).position - m_body.position;
+            const f64 distance = glm::length(to), asked = glm::length(wanted), most = approachSpeed(distance);
+            if (distance < kApproachRange && asked > most && glm::dot(wanted, to) > 0.5 * asked * distance)
+                wanted *= most / asked;
         }
         const dvec3 needed = (wanted - relative) * 1.2 - natural - (m_body.orientation * aero) / kMass.mass;
         thrust = toBody * needed;

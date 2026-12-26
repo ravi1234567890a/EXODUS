@@ -18,10 +18,11 @@ Every picture on this page was rendered by the game on a software driver with no
 | ![Flying low](docs/images/flying.jpg)<br>Flying low | ![From the cockpit view](docs/images/cockpit.jpg)<br>From the cockpit view |
 | ![The hover bike beside the ship](docs/images/hover-bike.jpg)<br>The hover bike beside the ship | ![A piece of the wrecked freighter](docs/images/wreck.jpg)<br>A piece of the wrecked freighter |
 | ![Wildlife](docs/images/herd.jpg)<br>Wildlife | ![Night](docs/images/night.jpg)<br>Night |
-| ![Calling the relay station from orbit](docs/images/station.jpg)<br>Calling the relay station from orbit | ![Landed on the moon](docs/images/moon.jpg)<br>Landed on the moon |
-| ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![Above the clouds with a low sun](docs/images/sunset.jpg)<br>Low sun above the clouds |
-| ![The planet from space](docs/images/planet.jpg)<br>The planet from space | ![Mountains](docs/images/mountains.jpg)<br>Mountains |
-| ![Desert](docs/images/desert.jpg)<br>Desert | ![Snow](docs/images/snow.jpg)<br>Snow |
+| ![Flying up to the station](docs/images/station.jpg)<br>Flying up to Kestrel Relay | ![Docked at the station with its market open](docs/images/docked.jpg)<br>Docked, with the market open |
+| ![Above the clouds with a low sun](docs/images/sunset.jpg)<br>Low sun above the clouds | ![Landed on the moon](docs/images/moon.jpg)<br>Landed on the moon |
+| ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![The planet from space](docs/images/planet.jpg)<br>The planet from space |
+| ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
+| ![Snow](docs/images/snow.jpg)<br>Snow |  |
 
 ## Get and run it on Windows
 
@@ -40,8 +41,9 @@ There is no autosave: press **F6** to save and **F9** to load.
 ## What to do
 
 The display says what comes next and marks where to go. Take off and land, get out, scan and collect minerals, repair
-your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. From orbit you
-can call a relay station to sell what you dug up, take contracts and pay off your debt, and press **J** to travel to
+your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
+first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
+take contracts and pay off your debt. From above the air press **J** to travel to
 the moon, or **N** first to choose the desert planet.
 
 ## Controls
@@ -57,6 +59,7 @@ Press **H** in the game to see them.
 | Right mouse (hold) | Look around |
 | Left Shift, G, Z, C | Boost, landing gear, flight assist, view |
 | B | Get out, when landed |
+| V | Dock at the station, or cast off |
 | J, N | Travel to another world from above the air, choose which one |
 
 | On foot | |
@@ -78,7 +81,7 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Day and night, with a lit night and stars.
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
-- A relay station, reached by radio from orbit, with a market, a contract board and your debt.
+- A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
 - Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
 - Saving and loading.
 - Sound.
@@ -90,7 +93,7 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
   camera.
 - The sound has not been listened to and gamepads have not been tested.
-- The relay station has no model yet: it is a voice on the radio.
+- The ship passes through the station: it is not solid yet.
 - The moon and the desert planet have ground to land on, but no story, plants or wildlife.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
 - Terrain takes some seconds to sharpen, especially after moving fast.
@@ -132,6 +135,8 @@ build\windows\bin\Release\Exodus.exe
 The second line downloads about 1.5 GB of textures and models, which are not stored in Git, and builds them. Without
 them the planet is drawn in plain colours. Linux builds are used for development and tests; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 
 ## Documents
 

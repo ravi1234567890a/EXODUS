@@ -156,14 +156,26 @@ void Shoot::makeShots() {
             const auto [y, p] = aim(above(stand, 1.7), bike.position);
             walker(stand, y, p); }});
 
-    // The relay station's radio, from orbit, once the story planet has been left.
-    m_shots.push_back({.name = "27-station-radio", .hud = true, .setup = [this, home] {
+    // The relay station, once the story planet has been left: flying up to it, and docked with its market open.
+    auto station = [this, home](f64 back, f64 drop) {
         gameplay::GameState state = m_play->session().rules().state();
         state.flags.insert("next_destination");
         state.cargo["ferrite"] = 30;
         state.debt = 40000;
         m_play->session().adopt(std::move(state));
-        flyAt(home, 220000.0, sunBearing(home) + 1.3, -0.25, 2000.0); }});
+        freeCam(false);
+        const flight::StationSite site = flight::stationAbove(m_planet->surface().desc(), home);
+        gameplay::ShipRecord r = m_ship->record();
+        r.placed = true; r.landed = false; r.gearDown = false; r.assist = true; r.hull = 1.0; r.throttle = 0.0;
+        r.velocity = dvec3(0); r.angularVelocity = dvec3(0); r.orientation = site.orientation;
+        r.position = site.berth + site.orientation * dvec3(0.0, -drop, back);
+        m_ship->restore(r, r.position, false); };
+    m_shots.push_back({.name = "27-station", .hud = true, .setup = [station] { station(260.0, -25.0); }});
+    m_shots.push_back({.name = "31-docked", .hud = true, .setup = [station] { station(30.0, 0.0); },
+        .act = [this](u32 i) {
+            options.fixedDelta = i < 4 ? 1e-4 : 0.1;
+            if (i == 4) hold(SDL_SCANCODE_V);
+            return i >= 45; }});
 
     // Half a day later: night at the landing site. It moves the sun, so it stays last.
     m_shots.push_back({.name = "28-night", .setup = [this, home, camAt] {

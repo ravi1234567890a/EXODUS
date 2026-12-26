@@ -118,6 +118,12 @@ private:
         dvec3 from{0.0}, to{0.0};
     };
 
+    // Where the print with this key lies, found on first use: asking the surface for its height is slow.
+    template <typename Find> dvec3 printGround(u64 key, const Find& find) const {
+        if (const auto found = m_printGround.find(key); found != m_printGround.end()) return found->second;
+        if (m_printGround.size() >= 4096) m_printGround.clear(); // far more than are ever in range at once
+        return m_printGround.emplace(key, find()).first->second;
+    }
     void populateAround(const dvec3& position);
     void wake(const Group& group);
     void step(const Observer& observer, const Sky& sky);
@@ -134,6 +140,7 @@ private:
     std::unordered_map<u64, std::vector<Group>> m_cells; // cache of populate(), by PatchId::key
     std::vector<Group> m_placed;                         // trail herds and addGroup()
     std::vector<Trail> m_trails;
+    mutable std::unordered_map<u64, dvec3> m_printGround; // by trail and step, or by lair and print
     std::vector<Event> m_events;
     f64 m_time = 0.0; // not yet stepped
     u64 m_placedCount = 0;

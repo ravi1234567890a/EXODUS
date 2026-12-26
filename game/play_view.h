@@ -8,6 +8,7 @@
 #include "platform/input.h"
 #include "render_assets.h"
 #include "ship_mode.h"
+#include "station_view.h"
 #include "wreck_view.h"
 
 #include <memory>
@@ -47,6 +48,7 @@ private:
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
+    std::unique_ptr<StationView> m_station; // only over the home planet
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
