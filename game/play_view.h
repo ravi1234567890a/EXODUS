@@ -36,6 +36,12 @@ public:
     [[nodiscard]] std::optional<std::string> takeLoadElsewhere() { return std::exchange(m_elsewhere, std::nullopt); }
     void requestLoad() { m_load = true; }
     void requestSave() { m_save = true; }
+    // The models of the ships the data lists, for ShipMode::loadShips.
+    [[nodiscard]] std::vector<std::string> shipModels() const {
+        std::vector<std::string> out;
+        for (const auto& [id, ship] : m_content.ships) out.push_back(ship.model);
+        return out;
+    }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }

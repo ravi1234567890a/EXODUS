@@ -43,7 +43,7 @@ There is no autosave: press **F6** to save and **F9** to load.
 The display says what comes next and marks where to go. Take off and land, get out, scan and collect minerals, repair
 your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
 first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
-take contracts and pay off your debt. From above the air press **J** to travel to
+take contracts, buy a different ship and pay off your debt. From above the air press **J** to travel to
 the moon, or **N** first to choose the desert planet.
 
 ## Controls
@@ -82,6 +82,7 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
 - A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
+- A shipyard at the station that sells two more ships: the Mule with a big hold, and the faster Dart.
 - Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
 - Saving and loading.
 - Sound.
@@ -93,7 +94,6 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
   camera.
 - The sound has not been listened to and gamepads have not been tested.
-- The ship passes through the station: it is not solid yet.
 - The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.

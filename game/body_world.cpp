@@ -21,6 +21,8 @@ Result<std::unique_ptr<BodyWorld>> BodyWorld::create(const BodyWorldContext& con
     if (!play) return Error{play.error()};
     world->m_play = std::move(*play);
     world->m_play->session().useShip();
+    if (const Status ships = world->m_ship->loadShips(context.assetDirectory, world->m_play->shipModels()); !ships)
+        return Error{ships.error()};
     world->m_ship->setHulls(world->m_play->hulls());
     return world;
 }

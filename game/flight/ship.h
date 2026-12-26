@@ -32,6 +32,12 @@ struct ShipControls {
     bool boost = false;
 };
 
+// How one kind of ship differs from another.
+struct ShipTune {
+    f64 speed = 1.0;  // times the assisted speed limit
+    f64 armour = 1.0; // damage is divided by this
+};
+
 struct ShipUpgrades {
     bool engineCore = false; // without it the ship only makes short hops
 };
@@ -80,6 +86,8 @@ public:
     Ship(const PlanetSurface& surface, FrameTree& frames, PlanetFrames planetFrames);
 
     ShipUpgrades upgrades;
+    ShipTune tune;
+    void repair() { m_hull = 1.0; }
 
     // Advances by one fixed step. Call PlanetFrames::setTime first.
     void step(const ShipControls& controls, f64 dt);

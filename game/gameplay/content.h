@@ -172,6 +172,19 @@ struct Station {
     std::vector<Effect> cleared; // applied once, when the debt is gone
 };
 
+// A ship the player can fly: the one the game starts with, or one the station sells.
+struct ShipType {
+    std::string name;
+    std::string about;   // a few words for the shipyard
+    std::string model;   // assets/models/<model>.emodel
+    std::string faction; // who sells it; they must be willing to deal with the player
+    bool starter = false;
+    i64 price = 0;
+    i64 cargo = 0;  // hold size; 0 is the tuning's cargo_capacity
+    f64 speed = 1.0;  // times the assisted speed limit
+    f64 armour = 1.0; // damage is divided by this
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -222,6 +235,7 @@ struct Content {
     std::map<std::string, Service> services;
     std::map<std::string, Job> jobs;
     Station station;
+    std::map<std::string, ShipType> ships;
     std::map<std::string, Trade> trades; // by item id
     std::map<std::string, Contract> contracts;
     std::map<std::string, RadioLine> radio;
