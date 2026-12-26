@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Layered orange cliffs, steep slopes
+[material]
+metallic = 0
+tile_metres = 1.83
+height_metres = 0.06621   # estimated from the normal map
+[textures]
+base_color = textures/cliff_side/albedo.ktx2
+normal = textures/cliff_side/normal.ktx2
+orm = textures/cliff_side/orm.ktx2
+height = textures/cliff_side/height.ktx2

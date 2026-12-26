@@ -1,0 +1,29 @@
+#version 460
+// Runs water_waves.glsl on water vertices, to compare it with engine/terrain/water.cpp.
+#extension GL_GOOGLE_include_directive : require
+#include "water_waves.glsl"
+
+layout(local_size_x = 64) in;
+struct Case { // 320 bytes in scalar layout
+    WaterWaves waves;
+    vec3 wrappedOrigin, origin, position, morphOffset, parentStep;
+    float depth;
+    vec2 parentDepths;
+    float spacing, morph;
+};
+layout(buffer_reference, scalar) readonly buffer Cases { Case v[]; };
+struct Result {
+    vec3 offset, normal;
+};
+layout(buffer_reference, scalar) writeonly buffer Results { Result v[]; };
+layout(push_constant, scalar) uniform Push { Cases cases; Results results; uint count; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) return;
+    Case c = cases.v[i];
+    WaterWavesBuffer waves = WaterWavesBuffer(uint64_t(cases) + uint64_t(i) * 320ul); // each case starts with its own
+    WaterSurfacePoint p = waterVertex(waves, c.wrappedOrigin, c.origin, c.position, c.morphOffset, c.parentStep,
+                                      c.depth, c.parentDepths, c.spacing, c.morph);
+    results.v[i] = Result(p.offset, p.normal);
+}

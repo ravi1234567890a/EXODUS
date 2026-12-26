@@ -1,0 +1,346 @@
+{
+  "assets": [
+    {
+      "id": "namaqualand_boulder_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Large boulder",
+      "author": "Greg Zaal, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_boulder_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "namaqualand_boulder_03",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Large boulder",
+      "author": "Jenelle van Heerden, Dario Barresi",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_boulder_03",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "namaqualand_boulder_05",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Small boulder",
+      "author": "Jenelle van Heerden, Dario Barresi",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "namaqualand_boulders_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Cluster of small rocks",
+      "author": "Greg Zaal, Jenelle van Heerden",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_boulders_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "boulder_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "grassland",
+      "intended_use": "Rounded boulder",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/boulder_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "rock_moss_set_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "forest",
+      "intended_use": "Mossy rock set",
+      "author": "Kless Gyzen",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/rock_moss_set_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "rock_face_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "mountain",
+      "intended_use": "Cliff piece for steep slopes",
+      "author": "Dario Barresi",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/rock_face_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "rock_face_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "mountain",
+      "intended_use": "Cliff piece for steep slopes",
+      "author": "Dario Barresi, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/rock_face_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "namaqualand_cliff_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Cliff landmark",
+      "author": "Jenelle van Heerden, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_cliff_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "fern_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "forest",
+      "intended_use": "Ground ferns",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/fern_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "shrub_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "grassland",
+      "intended_use": "Large shrub",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/shrub_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "shrub_03",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "grassland",
+      "intended_use": "Low shrub",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/shrub_03",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "shrub_04",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "forest",
+      "intended_use": "Leafy saplings",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/shrub_04",
+      "inspected": "2026-12-23",
+      "split": 4
+    },
+    {
+      "id": "wild_rooibos_bush",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "desert",
+      "intended_use": "Dry bush",
+      "author": "James Ray Cock, Jenelle van Heerden",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "flower_gazania",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "grassland",
+      "intended_use": "Flowers to scan",
+      "author": "James Ray Cock, Jenelle van Heerden",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/flower_gazania",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "flower_ursinia",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "grassland",
+      "intended_use": "Flowers to scan",
+      "author": "Jenelle van Heerden, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/flower_ursinia",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "grass_medium_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "grassland",
+      "intended_use": "Grass clumps",
+      "author": "Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/grass_medium_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "quiver_tree_02",
+      "trunk_radius": 0.35,
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "plant",
+      "biome": "desert",
+      "intended_use": "Small tree and landmark",
+      "author": "Dario Barresi, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/quiver_tree_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "dead_tree_trunk_02",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "wood",
+      "biome": "forest",
+      "intended_use": "Fallen trunk",
+      "author": "Jenelle van Heerden, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/dead_tree_trunk_02",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "tree_stump_01",
+      "source": "polyhaven",
+      "resolution": "2k",
+      "category": "wood",
+      "biome": "forest",
+      "intended_use": "Stump",
+      "author": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/tree_stump_01",
+      "inspected": "2026-12-23"
+    },
+    {
+      "id": "island_tree_02",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "temperate forest",
+      "intended_use": "Broadleaf tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/island_tree_02",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "drop": [
+        "island_tree_02_branches"
+      ]
+    },
+    {
+      "id": "jacaranda_tree",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "rainforest",
+      "intended_use": "Large broadleaf tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/jacaranda_tree",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "merge": {
+        "jacaranda_tree_branches": "jacaranda_tree_trunk"
+      }
+    },
+    {
+      "id": "fir_sapling_medium",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "plant",
+      "biome": "boreal forest",
+      "intended_use": "Pine or fir tree",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/fir_sapling_medium",
+      "inspected": "2026-12-23",
+      "base": "trunk",
+      "triangles": [
+        20000,
+        5000,
+        1000,
+        250
+      ],
+      "merge": {
+        "fir_sapling_medium_branches_dead": "fir_sapling_medium_branches"
+      }
+    },
+    {
+      "id": "namaqualand_stones_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "rock",
+      "biome": "desert",
+      "intended_use": "Pebbles",
+      "author": "Greg Zaal, Jenelle van Heerden",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/namaqualand_stones_01",
+      "inspected": "2026-12-23",
+      "triangles": [
+        500,
+        150,
+        64
+      ]
+    },
+    {
+      "id": "stone_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "rock",
+      "biome": "rock",
+      "intended_use": "Pebble",
+      "author": "Dario Barresi, Rico Cilliers",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/stone_01",
+      "inspected": "2026-12-23",
+      "triangles": [
+        600,
+        200,
+        64
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# The moon's ground (planet::kCraterBiomeNames). Keys as in earthlike.biomes.
+
+[regolith]
+flat = moon_regolith
+steep = moon_scarp
+slope = 0.10 0.25
+color = 0.15 0.145 0.14
+steep_color = 0.09 0.09 0.088
+
+[ejecta]
+flat = moon_ejecta
+steep = moon_wall
+slope = 0.12 0.28
+color = 0.32 0.31 0.29
+steep_color = 0.18 0.175 0.17

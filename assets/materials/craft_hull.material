@@ -1,0 +1,9 @@
+# Craft material (tools/assets/build_craft.py). Painted hull panels: pale paint over worn metal.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 2.0 1.95 1.82
+metallic = 0
+[textures]
+base_color = textures/Metal063/albedo.ktx2
+normal = textures/Metal063/normal.ktx2
+orm = textures/Metal063/orm.ktx2

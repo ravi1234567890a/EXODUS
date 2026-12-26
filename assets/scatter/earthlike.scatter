@@ -1,0 +1,135 @@
+# What grows and lies on an Earth-like planet. See engine/scatter/README.md.
+# Changing a kind's name, range level or density changes which objects exist, so saves would no longer match.
+
+[range.near]
+level = 15         # cell size: about 70 m on a 1500 km planet
+enter = 180        # metres: a cell is wanted when it comes this close ...
+exit = 220         # ... and stays wanted until it is this far
+priority = 4
+
+[range.middle]
+level = 13         # about 290 m
+enter = 850
+exit = 980
+priority = 2
+
+[range.far]
+level = 11         # about 1.2 km
+enter = 3500
+exit = 4000
+priority = 1
+
+[kind.grass_tuft]
+range = near
+gameplay = false
+density = 1000000  # per square kilometre where fully suitable
+biomes = grassland:1, temperate forest:0.4, rainforest:0.5, boreal forest:0.2, tundra:0.15
+max_slope = 0.7
+min_height = 1
+scale = 0.7 1.4
+align = 1
+clump_size = 14
+clump = 0.8
+
+[kind.fern]
+range = near
+gameplay = false
+density = 6000
+biomes = rainforest:1, temperate forest:0.6, boreal forest:0.3
+max_slope = 0.6
+min_height = 1
+min_moisture = 0.4
+scale = 0.6 1.3
+align = 0.6
+clump_size = 25
+clump = 0.9
+
+[kind.pebble]
+range = near
+gameplay = false
+density = 30000
+biomes = rock:1, desert:0.4, beach:0.3, tundra:0.5, volcanic:0.8, salt flat:0.1
+min_height = 0     # not on the seabed
+scale = 0.3 1.2
+align = 1
+sink = 0.2
+
+[kind.stone]
+range = near        # loose rocks underfoot; too small to matter, so not saved with the game
+gameplay = false
+density = 12000
+biomes = rock:1, desert:0.8, grassland:0.5, tundra:0.7, volcanic:1, beach:0.2
+min_height = 0      # not on the seabed
+scale = 0.12 0.55
+align = 1
+sink = 0.25
+clump_size = 30
+clump = 0.6
+
+[kind.scrub]
+range = near        # low bushes between the grass
+gameplay = false
+density = 22000
+biomes = grassland:1, desert:0.5, temperate forest:0.6, tundra:0.4
+max_slope = 0.6
+min_height = 1
+scale = 0.6 1.4
+align = 0.3
+clump_size = 45
+clump = 0.85
+
+[kind.shrub]
+range = middle
+gameplay = true
+density = 900
+biomes = grassland:0.5, temperate forest:0.7, desert:0.25, tundra:0.3, boreal forest:0.4
+max_slope = 0.7
+min_height = 1
+scale = 0.6 1.5
+align = 0.3
+clump_size = 60
+clump = 0.8
+
+[kind.rock]
+range = middle
+gameplay = true
+density = 250
+biomes = rock:1, desert:0.5, tundra:0.6, volcanic:1, grassland:0.15, ice:0.2, beach:0.2
+min_height = 0     # not on the seabed
+scale = 0.5 2.5
+align = 1
+sink = 0.15
+
+[kind.broadleaf_tree]
+range = far
+gameplay = true
+density = 3000
+biomes = temperate forest:1, rainforest:1, grassland:0.02
+max_slope = 0.6
+min_height = 2
+max_height = 2600
+scale = 0.7 1.5
+clump_size = 350
+clump = 0.7
+
+[kind.pine_tree]
+range = far
+gameplay = true
+density = 2500
+biomes = boreal forest:1, temperate forest:0.25, tundra:0.03
+max_slope = 0.7
+min_height = 2
+max_height = 3000
+scale = 0.7 1.6
+clump_size = 300
+clump = 0.7
+
+[kind.boulder]
+range = far
+gameplay = true
+density = 40
+biomes = rock:1, desert:0.6, tundra:0.5, volcanic:0.8, grassland:0.2, ice:0.3
+min_height = 0     # not on the seabed
+scale = 1 4
+align = 1
+sink = 0.2

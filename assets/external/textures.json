@@ -1,0 +1,885 @@
+{
+  "version": 1,
+  "normal_convention": "OpenGL (+Y up)",
+  "assets": [
+    {
+      "id": "dense_sand",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/dense_sand",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "coast",
+      "use": "Dry beach sand, near ground",
+      "tile_m": 1.8,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "damp_beach_sand_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/damp_beach_sand_02",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "coast",
+      "use": "Wet sand at the waterline",
+      "tile_m": 1.87,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "ganges_river_pebbles",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/ganges_river_pebbles",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "coast",
+      "use": "River beds and pebble beaches",
+      "tile_m": 2.16,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "aerial_beach_01",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/aerial_beach_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "coast",
+      "use": "Rippled sand, mid-distance layer",
+      "tile_m": 30.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "sandy_gravel_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/sandy_gravel_02",
+      "authors": [
+        "Dario Barresi"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Desert floor, near ground",
+      "tile_m": 2.53,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "red_laterite_soil_stones",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/red_laterite_soil_stones",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Red stony soil, near ground",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "cracked_red_ground",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/cracked_red_ground",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Cracked red clay flats",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "mud_cracked_dry_riverbed_002",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/mud_cracked_dry_riverbed_002",
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Dry lake and river beds",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "cliff_side",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/cliff_side",
+      "authors": [
+        "James Ray Cock",
+        "Jenelle van Heerden",
+        "Dario Barresi"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Layered orange cliffs, steep slopes",
+      "tile_m": 1.83,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "rock_face",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rock_face",
+      "authors": [
+        "Greg Zaal",
+        "Dario Barresi"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Red-brown canyon walls",
+      "tile_m": 2.38,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "rock_boulder_cracked",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rock_boulder_cracked",
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "desert",
+      "use": "Scattered desert boulders",
+      "tile_m": 1.39,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "coast_sand_rocks_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/coast_sand_rocks_02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "grassland",
+      "use": "Grass and rock, mid-distance layer",
+      "tile_m": 15.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "grass_ground",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/grass_ground",
+      "authors": [
+        "Charlotte Baglioni"
+      ],
+      "license": "CC0-1.0",
+      "biome": "grassland",
+      "use": "Worn grass on soil, near ground",
+      "tile_m": 2.51,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "brown_mud_leaves_01",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "forest",
+      "use": "Forest soil with clover, near ground",
+      "tile_m": 1.3,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "forest_leaves_03",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/forest_leaves_03",
+      "authors": [
+        "Rob Tuytel",
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "forest",
+      "use": "Dense leaf litter, near ground",
+      "tile_m": 2.3,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "rock_face_03",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rock_face_03",
+      "authors": [
+        "Dario Barresi",
+        "Rico Cilliers"
+      ],
+      "license": "CC0-1.0",
+      "biome": "mountain",
+      "use": "Brown mountain rock, steep slopes",
+      "tile_m": 2.7,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "lichen_rock",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/lichen_rock",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "license": "CC0-1.0",
+      "biome": "mountain",
+      "use": "Weathered rock with lichen, boulders",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "rocks_ground_01",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rocks_ground_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "mountain",
+      "use": "Scree and talus slopes",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "aerial_rocks_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/aerial_rocks_02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "mountain",
+      "use": "Mossy cliffs, far-distance layer",
+      "tile_m": 50.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "marble_cliff_05",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/marble_cliff_05",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "mountain",
+      "use": "Bare fractured cliffs, mid-distance layer",
+      "tile_m": 20.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "snow_03",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/snow_03",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "snow",
+      "use": "Thin, melting snow over soil at the snow line",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "dark_rock",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/dark_rock",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "volcanic",
+      "use": "Dark layered lava rock, steep slopes",
+      "tile_m": 2.42,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "dark_rock_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/dark_rock_02",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "volcanic",
+      "use": "Dark stratified rock, flats and boulders",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "gravel_stones",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/gravel_stones",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "volcanic",
+      "use": "Dark cinder gravel, near ground",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "moon_01",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/moon_01",
+      "authors": [
+        "Greg Zaal",
+        "Rico Cilliers",
+        "Jenelle van Heerden",
+        "Dario Barresi"
+      ],
+      "license": "CC0-1.0",
+      "biome": "crater",
+      "use": "Regolith on crater floors and airless moons",
+      "tile_m": 3.1,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "moon_meteor_01",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/moon_meteor_01",
+      "authors": [
+        "Greg Zaal",
+        "Rico Cilliers",
+        "Jenelle van Heerden"
+      ],
+      "license": "CC0-1.0",
+      "biome": "crater",
+      "use": "Impact debris around craters",
+      "tile_m": 3.2,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "pine_bark",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/pine_bark",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "vegetation",
+      "use": "Trunks, plated bark",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "bark_platanus",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/bark_platanus",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "license": "CC0-1.0",
+      "biome": "vegetation",
+      "use": "Trunks, flaking plated bark",
+      "tile_m": 1.5,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "bark_willow_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/bark_willow_02",
+      "authors": [
+        "Charlotte Baglioni"
+      ],
+      "license": "CC0-1.0",
+      "biome": "vegetation",
+      "use": "Trunks, deeply fissured bark",
+      "tile_m": 2.15,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "blue_metal_plate",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/blue_metal_plate",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "spacecraft",
+      "use": "Painted hull panels",
+      "tile_m": 2.5,
+      "resolution": "4k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "metal_plate_02",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/metal_plate_02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0-1.0",
+      "biome": "spacecraft",
+      "use": "Rust-worn metal panels near engines",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Ground037",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Ground037",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "grassland",
+      "use": "Moss and leaf litter on soil, near ground",
+      "tile_m": 2.1,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Moss001",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Moss001",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "forest",
+      "use": "Dense moss on ground, rock and trunks",
+      "tile_m": 0.45,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Snow006",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Snow006",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "snow",
+      "use": "Compacted snow cover, near ground",
+      "tile_m": 2.5,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "LeafSet024",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=LeafSet024",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "vegetation",
+      "use": "Broad leaves for tree and shrub cards",
+      "tile_m": 0.4,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "opacity"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "LeafSet029",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=LeafSet029",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photometric-stereo",
+      "biome": "vegetation",
+      "use": "Ivy leaves for vines and ground cover",
+      "tile_m": 0.25,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "opacity",
+        "scattering"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "LeafSet023",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=LeafSet023",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "vegetation",
+      "use": "Light green leaves for shrub cards",
+      "tile_m": null,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "opacity",
+        "scattering"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Foliage008",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Foliage008",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photometric-stereo",
+      "biome": "vegetation",
+      "use": "Grass blades for grass cards",
+      "tile_m": 0.06,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "opacity",
+        "scattering"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Foliage007",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Foliage007",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photometric-stereo",
+      "biome": "vegetation",
+      "use": "Small grass tufts for ground cards",
+      "tile_m": null,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "opacity",
+        "scattering"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "DiamondPlate009",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=DiamondPlate009",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-photogrammetry",
+      "biome": "spacecraft",
+      "use": "Worn, dirty ramp floor",
+      "tile_m": null,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao",
+        "metalness"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Metal063",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Metal063",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-approximated",
+      "biome": "spacecraft",
+      "use": "Grey metal with light rust, landing gear and fittings",
+      "tile_m": null,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "metalness"
+      ],
+      "inspected": "2026-12-22"
+    },
+    {
+      "id": "Fabric030",
+      "source": "ambientcg",
+      "page": "https://ambientcg.com/view?id=Fabric030",
+      "authors": [
+        "ambientCG"
+      ],
+      "license": "CC0-1.0",
+      "technique": "surface-approximated",
+      "biome": "spacecraft",
+      "use": "Plain dark cockpit seat fabric",
+      "tile_m": null,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "inspected": "2026-12-22"
+    }
+  ]
+}

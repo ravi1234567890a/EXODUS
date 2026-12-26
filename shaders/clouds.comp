@@ -1,0 +1,241 @@
+#version 460
+// Clouds in a shell around the planet, ray marched at half size. Density is computed from noise where it is sampled;
+// light reaches each sample from the sun (marched a short way towards it), with a cheap stand-in for light scattered
+// more than once, and from the sky.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+#include "common.glsl"
+#include "atmosphere.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant, scalar) uniform Push { CloudPush pc; };
+
+const float kClimateSize = 450000.0; // wide belts and clear regions, seen from space
+const float kSwirlSize = 320000.0;
+const float kWeatherSize = 70000.0; // metres between the noise lattice points of the weather, the shapes and the edges
+const float kClumpSize = 24000.0; // groups of clouds and the gaps between them
+const float kShapeSize = 3500.0;
+const float kTowerSize = 9000.0;
+const float kLumpSize = 1100.0;
+const float kDetailSize = 320.0;
+const float kReach = 150000.0;      // metres of cloud layer a ray looks through at most
+const float kDetailReach = 30000.0; // beyond this the small shapes are left out
+const float kManyTimes = 0.45;      // of the sunlight, what comes back out after very many scatterings
+
+float lattice(ivec3 cell) {
+    uvec3 v = uvec3(cell) * uvec3(0x9E3779B1u, 0x85EBCA77u, 0xC2B2AE3Du);
+    uint h = (v.x ^ (v.y >> 13) ^ v.y ^ (v.z << 7) ^ v.z) * 0x27D4EB2Fu;
+    return float((h ^ (h >> 15)) * 0x165667B1u >> 8) / 16777216.0;
+}
+
+float valueNoise(vec3 p) {
+    vec3 base = floor(p);
+    vec3 f = p - base;
+    f = f * f * (3.0 - 2.0 * f);
+    ivec3 c = ivec3(base);
+    return mix(mix(mix(lattice(c), lattice(c + ivec3(1, 0, 0)), f.x),
+                   mix(lattice(c + ivec3(0, 1, 0)), lattice(c + ivec3(1, 1, 0)), f.x), f.y),
+               mix(mix(lattice(c + ivec3(0, 0, 1)), lattice(c + ivec3(1, 0, 1)), f.x),
+                   mix(lattice(c + ivec3(0, 1, 1)), lattice(c + ivec3(1, 1, 1)), f.x), f.y),
+               f.z);
+}
+
+// 0..1, mostly near the middle. `resolved` is how many lattice spacings of the first octave a pixel is wide, inverted:
+// octaves finer than the pixel give their average, 0.5, so that distant clouds do not break up into grain.
+float fractal(vec3 p, int octaves, float resolved) {
+    float sum = 0.0, weight = 0.5, total = 0.0;
+    for (int i = 0; i < octaves; ++i) {
+        float seen = clamp(resolved, 0.0, 1.0);
+        sum += weight * (seen > 0.0 ? mix(0.5, valueNoise(p), seen) : 0.5);
+        total += weight;
+        weight *= 0.5;
+        resolved /= 2.03;
+        p = p * 2.03 + vec3(17.1, 5.3, 11.9);
+    }
+    return sum / total;
+}
+
+// Rounded lumps with creases between them, about -0.5..0.5: the creases are where the noise crosses its middle.
+float billows(vec3 p, int octaves, float resolved) {
+    float sum = 0.0, weight = 0.5, total = 0.0;
+    for (int i = 0; i < octaves; ++i) {
+        float seen = clamp(resolved, 0.0, 1.0);
+        sum += weight * (seen > 0.0 ? mix(0.25, abs(2.0 * valueNoise(p) - 1.0), seen) : 0.25);
+        total += weight;
+        weight *= 0.5;
+        resolved /= 2.21;
+        p = p * 2.21 + vec3(3.7, 29.1, 7.3);
+    }
+    return sum / total - 0.25;
+}
+
+// Extinction per metre at `p`, relative to the planet's centre. `detail` 0 leaves out the small shapes; `footprint` is
+// how wide a pixel is there, in metres.
+float density(Clouds c, vec3 p, float detail, float footprint) {
+    float height = (length(p) - c.bottomRadius) / (c.topRadius - c.bottomRadius);
+    if (height <= 0.0 || height >= 1.0) return 0.0;
+    vec3 q = p + c.drift;
+    // Weather: wide regions that are clearer or more overcast than the average.
+    // The winds twist the wide pattern into streaks and swirls, which is what is seen from space.
+    vec3 bend = q / kSwirlSize;
+    vec3 swirled = q + (vec3(valueNoise(bend), valueNoise(bend + 31.4), valueNoise(bend + 71.9)) - 0.5) * kSwirlSize;
+    float climate = fractal(swirled / kClimateSize, 4, 1e6) - 0.5;
+    float weather = fractal(swirled / kWeatherSize, 4, kWeatherSize / footprint) - 0.5;
+    float clump = fractal(q / kClumpSize, 4, kClumpSize / (28.0 * footprint)) - 0.5;
+    // The variation shrinks towards the ends, so that a coverage of 0 is a clear sky and 1 an overcast one.
+    float room = min(4.0 * c.coverage * (1.0 - c.coverage), 1.0);
+    float coverage = clamp(c.coverage + room * (climate * 2.4 + weather * 1.6 + clump * 2.0), 0.0, 1.0);
+    if (coverage <= 0.0) return 0.0;
+    // Heaped clouds: where the air rises strongly they tower, elsewhere they stay low and flat. All have flat bases.
+    float rise = clamp((fractal(q / kTowerSize, 2, kTowerSize / (16.0 * footprint)) - 0.5) * 4.5 + 0.55, 0.0, 1.0);
+    float top = mix(0.45, 1.0, rise);
+    float profile = smoothstep(0.0, 0.08, height) * smoothstep(top, 0.45 * top, height);
+    if (profile <= 1.0 - coverage) return 0.0; // no shape reaches the threshold here
+    // Only two octaves decide where a cloud is, so that none breaks up into scraps; rounded lumps are then raised on
+    // it, as large as a third of the cloud.
+    float shape = clamp((fractal(q / kShapeSize, 2, kShapeSize / (8.0 * footprint)) - 0.5) * 1.8 + 0.55, 0.0, 1.0);
+    // From space a pixel holds many clouds and gaps: thick middles and thin fringes, not solid paint with hard edges.
+    float far = smoothstep(400.0, 2500.0, footprint);
+    float d = (shape * profile - (1.0 - coverage)) * mix(3.0, 0.9, far);
+    if (d > -0.25) // fading in from outside, so that a lump cannot stand by itself
+        d += billows(q / kLumpSize, 2, kLumpSize / (4.0 * footprint)) * 2.4 * smoothstep(-0.25, 0.3, d) *
+             smoothstep(0.05, 0.35, height);
+    if (d > 0.0 && detail > 0.0) // wisps and crevices are eaten out of the outside; deep cores stay
+        d -= detail * clamp(1.2 - d, 0.0, 1.0) * clamp(0.45 - billows(q / kDetailSize, 3, 1e6), 0.0, 1.0);
+    // Thicker towards the top, as droplets grow on the way up: soft bases, crisp crowns.
+    return clamp(d * 1.6, 0.0, 1.0) * c.extinction * mix(0.45, 1.0, smoothstep(0.0, 0.5, height)) * mix(1.0, 0.06, far);
+}
+
+// Optical depth from `p` towards the sun.
+float towardsSun(Clouds c, vec3 p, vec3 sun, float footprint) {
+    float depth = 0.0, at = 0.0, step = 50.0;
+    for (int i = 0; i < 6; ++i) {
+        depth += density(c, p + sun * (at + 0.5 * step), 0.0, footprint) * step;
+        at += step;
+        step *= 2.0;
+    }
+    return depth;
+}
+
+float henyeyGreenstein(float g, float cosine) {
+    return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
+}
+
+// The part of the ray inside the shell, in front of the ground. Where a ray leaves the shell downwards and comes back
+// into it further on, only the first part is taken.
+bool shellSegment(Clouds c, float groundRadius, vec3 origin, vec3 direction, out float tMin, out float tMax) {
+    vec2 top, bottom, ground;
+    if (!raySphere(origin, direction, c.topRadius, top) || top.y <= 0.0) return false;
+    bool below = length(origin) < c.bottomRadius;
+    bool hitsBase = raySphere(origin, direction, c.bottomRadius, bottom) && bottom.y > 0.0;
+    if (below) {
+        tMin = bottom.y;
+        tMax = top.y;
+        if (raySphere(origin, direction, groundRadius, ground) && ground.x > 0.0) return false;
+    } else {
+        tMin = max(top.x, 0.0);
+        tMax = hitsBase && bottom.x > tMin ? bottom.x : top.y;
+    }
+    return tMax > tMin;
+}
+
+void main() {
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    FrameData frame = pc.frame.v;
+    ivec2 size = ivec2(frame.renderSize);
+    if (any(greaterThanEqual(texel, (size + 1) / 2))) return;
+    ivec2 pixel = min(texel * 2, size - 1);
+    float depth = texelFetch(sampler2D(gTextures[pc.depth], gSamplers[SAMPLER_NEAREST_CLAMP]), pixel, 0).r;
+    vec2 ndc = (vec2(pixel) + 0.5) / frame.renderSize * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+    vec4 near = frame.inverseViewProjection * vec4(ndc, 1.0, 1.0);
+    vec3 direction = normalize(near.xyz / near.w);
+
+    Clouds c = frame.clouds;
+    Atmosphere a = frame.atmosphere;
+    vec3 origin = -a.center; // the camera, from the planet's centre
+    vec4 result = vec4(0.0, 0.0, 0.0, 1.0);
+    float tMin, tMax;
+    if (shellSegment(c, a.bottomRadius, origin, direction, tMin, tMax)) {
+        if (depth > 0.0) {
+            vec4 p = frame.inverseViewProjection * vec4(ndc, depth, 1.0);
+            tMax = min(tMax, length(p.xyz / p.w));
+        }
+        tMax = min(tMax, tMin + kReach);
+    } else {
+        tMax = tMin = 0.0;
+    }
+
+    if (tMax > tMin) {
+        float length_ = tMax - tMin;
+        int steps = int(clamp(length_ / 90.0, 24.0, 96.0));
+        // Where in each step to sample, spread over neighbouring pixels and frames.
+        float offset = fract(52.9829189 * fract(dot(vec2(texel) + 5.588238 * float(c.dither), vec2(0.06711056, 0.00583715))));
+        float cosine = dot(direction, frame.sunDirection);
+        // How wide a cloud texel is, per metre of distance.
+        vec4 beside = frame.inverseViewProjection * vec4(ndc + vec2(4.0 / frame.renderSize.x, 0.0), 1.0, 1.0);
+        float spread = length(normalize(beside.xyz / beside.w) - direction);
+        float through = 1.0, distanceSum = 0.0, weightSum = 0.0;
+        vec3 light = vec3(0.0);
+        float previous = tMin;
+        for (int i = 0; i < steps && through > 0.02; ++i) {
+            float next = tMin + length_ * pow(float(i + 1) / float(steps), 1.4);
+            float dt = next - previous;
+            float t = previous + offset * dt;
+            previous = next;
+            vec3 p = origin + direction * t;
+            float detail = 1.0 - smoothstep(0.5 * kDetailReach, kDetailReach, t);
+            float extinction = density(c, p, detail, max(t * spread, 1.0)) * (1.0 - smoothstep(0.6 * kReach, kReach, t - tMin));
+            if (extinction <= 0.0) continue;
+
+            float r = length(p);
+            float mu = dot(p, frame.sunDirection) / r;
+            float opticalDepth = towardsSun(c, p, frame.sunDirection, max(t * spread, 1.0));
+            // Sunlight scattered a few times, each time further spread out and reaching deeper (Wrenninge's octaves):
+            // the first gives the bright rim around the sun and the shading of the lumps. What is scattered very often
+            // leaves a thick cloud about evenly in all directions and falls off with depth only as diffusion does
+            // (transmission about 1 / (1 + 3/4 (1 - g) depth) with g = 0.85).
+            float scattered = kManyTimes / (PI * (1.0 + 0.11 * opticalDepth));
+            float share = 1.0, spreadOut = 1.0, reach = 1.0;
+            for (int n = 0; n < 3; ++n) {
+                float phase = mix(henyeyGreenstein(0.75 * spreadOut, cosine), henyeyGreenstein(-0.2 * spreadOut, cosine), 0.35);
+                scattered += share * phase * exp(-opticalDepth * reach);
+                share *= 0.55;
+                spreadOut *= 0.5;
+                reach *= 0.3;
+            }
+            // Seen from the lit side, the thin outside of a cloud is darker than its thick parts: little light has had
+            // the chance to turn back there.
+            float powder = 1.0 - 0.5 * exp(-4.0 * extinction / c.extinction) * (1.0 - smoothstep(400.0, 2500.0, t * spread));
+            scattered *= mix(powder, 1.0, clamp(0.5 + 0.5 * cosine, 0.0, 1.0));
+            vec3 sunlight = frame.sunIlluminance * sunTransmittance(frame, a, r, mu);
+            float height = clamp((r - c.bottomRadius) / (c.topRadius - c.bottomRadius), 0.0, 1.0);
+            // The sky lights the tops; bases see it only past the cloud above, and some light back from the ground.
+            vec3 sky = readTable(frame.skyLightLut, sunAltitudeParameters(a, r, mu), kSkyLightSize) *
+                       frame.sunIlluminance * mix(0.55, 1.25, sqrt(height));
+            sky += sunlight * max(mu, 0.0) * 0.02 * (1.0 - height);
+            float absorbed = 1.0 - exp(-extinction * dt);
+            float weight = through * absorbed;
+            light += weight * (sunlight * scattered + sky);
+            distanceSum += weight * t;
+            weightSum += weight;
+            through *= 1.0 - absorbed;
+        }
+        through = clamp((through - 0.02) / 0.98, 0.0, 1.0);
+
+        if (weightSum > 0.0) {
+            // The air between the camera and the cloud hazes it like anything else at that distance.
+            float airMin, airMax;
+            bool ground;
+            if (atmosphereSegment(a, origin, direction, airMin, airMax, ground)) {
+                float to = distanceSum / weightSum;
+                if (to > airMin) {
+                    Scattering air = marchAtmosphere(frame, a, origin, direction, airMin, to, 12,
+                                                     airMin <= 0.0 ? 2.0 : 1.0);
+                    light = air.transmittance * light + air.light * frame.sunIlluminance * (1.0 - through);
+                }
+            }
+        }
+        result = vec4(min(light, vec3(64000.0)), through);
+    }
+    imageStore(gImages[pc.result], texel, result);
+}

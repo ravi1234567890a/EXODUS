@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Dark stratified rock, flats and boulders
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.06844   # estimated from the normal map
+[textures]
+base_color = textures/dark_rock_02/albedo.ktx2
+normal = textures/dark_rock_02/normal.ktx2
+orm = textures/dark_rock_02/orm.ktx2
+height = textures/dark_rock_02/height.ktx2
