@@ -1,0 +1,11 @@
+# Deposit material (tools/assets/build_craft.py). Glassy pale crystal.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 1.0 1.7 1.6
+metallic = 0
+roughness = 0.25
+emissive = 30 160 140
+[textures]
+base_color = textures/Snow006/albedo.ktx2
+normal = textures/Snow006/normal.ktx2
+orm = textures/Snow006/orm.ktx2

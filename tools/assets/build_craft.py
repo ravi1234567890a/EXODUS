@@ -21,7 +21,8 @@ TILES = {"craft_hull": 2.5, "craft_worn": 2.0, "craft_bare": 1.0, "craft_dark": 
          "craft_deck": 1.0, "craft_seat": 0.4, "craft_glass": 2.0, "craft_glow": 1.0, "craft_glow_red": 1.0, "craft_glow_eye": 1.0,
          # The mineral deposits: one surface each, and the rock they sit in.
          "craft_ore_rock": 1.2, "craft_ore_ferrite": 0.7, "craft_ore_lumen_quartz": 1.5, "craft_ore_ilmenite": 0.8,
-         "craft_ore_impact_glass": 1.0, "craft_ore_rock_salt": 1.0, "craft_ore_sunstone": 1.2}
+         "craft_ore_impact_glass": 1.0, "craft_ore_rock_salt": 1.0, "craft_ore_sunstone": 1.2,
+         "craft_ore_clathrate": 1.0, "craft_ore_cryolite": 1.0}
 HULL, WORN, BARE, DARK, ACCENT, DECK, SEAT, GLASS, GLOW, RED, EYE = list(TILES)[:11]
 
 
@@ -639,6 +640,8 @@ def deposits():
                (rng.uniform(-25, 25), rng.uniform(0, 90), rng.uniform(-25, 25)))
         for k, s in enumerate((0.62, 0.45, 0.4, 0.36, 0.3, 0.28))])
     add("sunstone", 16, lambda rng: cluster(rng, "craft_ore_sunstone", 6, 0.9, 0.24, 0.8, 5))
+    add("clathrate", 17, lambda rng: lumps(rng, "craft_ore_clathrate", 7, 0.5, 0.3, 0.55, 1.3))
+    add("cryolite", 18, lambda rng: cluster(rng, "craft_ore_cryolite", 7, 1.3, 0.22, 0.7, 4))
     return variants
 
 

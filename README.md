@@ -36,7 +36,8 @@ You need a 64-bit Windows PC, a processor with AVX2 (2013 or later) and a graphi
 
 If it closes at once, update the graphics driver. The log is at `%LOCALAPPDATA%\Exodus\logs\EXODUS.log`.
 
-There is no autosave: press **F6** to save and **F9** to load.
+The game opens on a title screen. It saves by itself every few minutes, when an objective is done and when you quit;
+**F6** saves and **F9** loads at any time.
 
 ## What to do
 
@@ -86,7 +87,10 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
 - Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
   snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
-- Saving and loading.
+- A title screen, settings (volume, mouse speed, field of view, inverted look), saving by itself, and a log of every
+  radio call.
+- Wardens are patrol drones that sound an alert, salvage crates are real crates, and each wreck has a flashing distress
+  mast until you have searched it.
 - Sound.
 
 ## What does not work yet, or has not been checked
@@ -99,7 +103,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - The ship passes through the station: it is not solid yet.
 - The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet, or on the ice moon.
-- Wardens use placeholder shapes, and the ship does not collide with wrecks.
+- The ship does not collide with wrecks.
+- Nobody speaks yet. The radio lines play recordings when there are some ([docs/NARRATION.md](docs/NARRATION.md)).
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
 
@@ -117,6 +122,9 @@ Create `%LOCALAPPDATA%\Exodus\settings.ini` with any of these:
 fullscreen = true
 [audio]
 volume = 0.8
+[input]
+mouse_speed = 1.0
+invert_look = false
 [graphics]
 clouds = true
 ambient_occlusion = true
@@ -140,7 +148,7 @@ The second line downloads about 1.5 GB of textures and models, which are not sto
 them the planet is drawn in plain colours. Linux builds are used for development and tests; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the radio log, the full list, settings, save, load and quit. Money, factions and wreck markers appear once the story has brought them up.
 
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 
