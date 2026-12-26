@@ -6,6 +6,7 @@
 #include "scatter/visible.h"
 
 #include <memory>
+#include <span>
 #include <string>
 
 namespace exo::game {
@@ -13,8 +14,11 @@ namespace exo::game {
 class Scenery : NonCopyable {
 public:
     // Between Device::beginFrame and endFrame. A model that was never built is left out with a warning.
+    // `rulesFile` is in assets/scatter; `biomeNames` as in scatter::Rules::load.
     static Result<std::unique_ptr<Scenery>> create(render::Renderer& renderer, streaming::Scheduler& scheduler,
-                                                   const PlanetSurface& surface, const std::string& assetDirectory);
+                                                   const PlanetSurface& surface, const std::string& assetDirectory,
+                                                   const std::string& rulesFile = "earthlike.scatter",
+                                                   std::span<const char* const> biomeNames = {});
 
     // Before Scheduler::update.
     void stream(const dvec3& camera) { m_streamer->update(camera); }

@@ -282,16 +282,25 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             static constexpr const char* kFly[] = {"Space / Ctrl  up, down    W S  thrust    X  stop",
                                                    "Click  steer    Q E  roll    A D  strafe    Shift  boost",
                                                    "G  gear    Z  assist    C  view    B  get out",
+                                                   "J  travel drive    N  destination",
                                                    "F6  save    F9  load    H  help"};
             static constexpr const char* kRide[] = {"W  go    S  brake, reverse    A D  steer",
                                                     "Space  hop",
                                                     "B  get off when slow",
                                                     "F6  save    F9  load    H  help"};
-            float at = bottom - 4 * 23 * s;
-            for (const char* line : ship.riding ? kRide : ship.onFoot ? kWalk : kFly) {
-                pen.write({x, at}, line, 19, kDim, false, 1);
-                at += 23 * s;
-            }
+            const auto write = [&](const auto& lines) {
+                float at = bottom - static_cast<float>(std::size(lines)) * 23 * s;
+                for (const char* line : lines) {
+                    pen.write({x, at}, line, 19, kDim, false, 1);
+                    at += 23 * s;
+                }
+            };
+            if (ship.riding)
+                write(kRide);
+            else if (ship.onFoot)
+                write(kWalk);
+            else
+                write(kFly);
         } else {
             pen.write({x, bottom - 22 * s}, "H  controls", 18, kDim, false, 1);
         }
