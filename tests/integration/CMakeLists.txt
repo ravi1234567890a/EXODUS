@@ -58,11 +58,13 @@ if(TEST window_scenarios)
     endif()
 endif()
 
+# The screenshot tool (shoot.cpp): built with the tests so that it keeps compiling, but run by hand.
 set(g ${CMAKE_SOURCE_DIR}/game)
 add_executable(exodus_shoot shoot.cpp ${g}/planet_view.cpp ${g}/creature_view.cpp ${g}/scenery.cpp
-    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp)
+    ${g}/ship_mode.cpp ${g}/play_view.cpp ${g}/hud.cpp ${g}/model_mesh.cpp ${g}/wreck_view.cpp ${g}/sky_view.cpp)
 target_include_directories(exodus_shoot PRIVATE ${g})
-target_link_libraries(exodus_shoot PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay exo_flight SDL3::SDL3-static)
+target_link_libraries(exodus_shoot PRIVATE exo_app exo_landscape exo_planet exo_ecosystem exo_scatter exo_gameplay exo_flight
+    exo_universe SDL3::SDL3-static)
 target_compile_definitions(exodus_shoot PRIVATE EXODUS_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets" EXODUS_SOURCE_DATA="${g}/data")
 add_dependencies(exodus_shoot shaders)
 set_target_properties(exodus_shoot PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:exodus>)

@@ -1,6 +1,10 @@
-// Throwaway screenshot tool: the game's own planet, ship and play classes, placed by script.
+// Screenshot tool, run by hand, not a test. It puts the game's own planet, sky, ship and play classes where the
+// shots in shots.inc ask, without playing through, and saves 1080p pictures. It needs a window (the display is drawn
+// only with one) and the built textures and models in assets/:
+//   xvfb-run -a -s "-screen 0 1920x1080x24" exodus_shoot OUTDIR [shot-name,shot-name]
 #include "app/application.h"
 #include "play_view.h"
+#include "sky_view.h"
 #include "story_sites.h"
 #include "planet/biome.h"
 #include <SDL3/SDL_scancode.h>
@@ -41,9 +45,15 @@ private:
                                                {.sites = game::siteRequests(*content)});
         if (!planet) return Error{planet.error()};
         m_planet = std::move(*planet);
-        auto ship = game::ShipMode::create(*renderer, frames, pf, *m_planet, input, settings);
+        auto sky = game::SkyView::create(*renderer, m_planet->surface().desc(), game::PlanetViewSettings{}.seed,
+                                         glm::normalize(m_planet->position()), settings);
+        if (!sky) return Error{sky.error()};
+        m_sky = std::move(*sky);
+        m_planet->setSun(m_sky->sunDirection());
+        auto ship = game::ShipMode::create(*renderer, frames, pf, *m_planet, input, settings, EXODUS_SOURCE_ASSETS);
         if (!ship) return Error{ship.error()};
         m_ship = std::move(*ship);
+        if (const Status bike = m_ship->loadBike(*renderer, EXODUS_SOURCE_ASSETS); !bike) return Error{bike.error()};
         std::filesystem::remove(m_out + "/slot.sav");
         auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
                                            EXODUS_SOURCE_ASSETS, m_out + "/slot.sav");
@@ -51,15 +61,13 @@ private:
         m_play = std::move(*play);
         m_play->session().useShip();
         m_ship->setHulls(m_play->hulls());
-        const dvec3 up = m_planet->sites()[0].direction;
-        const TangentFrame here = tangentFrame(up);
-        m_sun = glm::normalize(up * 0.6 + here.east * 0.7 + here.north * 0.2);
+        m_sun = m_sky->sunDirection();
         makeShots();
         if (!m_only.empty())
             std::erase_if(m_shots, [&](const Shot& s) { return ("," + m_only + ",").find("," + s.name + ",") == std::string::npos; });
         return Ok{};
     }
-    void onStop() override { m_play.reset(); m_ship.reset(); m_planet.reset(); }
+    void onStop() override { m_play.reset(); m_ship.reset(); m_sky.reset(); m_planet.reset(); }
     void onFixedUpdate(f64 step) override { if (m_ship) m_ship->fixedUpdate(step); }
     void onHud() override { if (m_play && m_at < m_shots.size() && m_shots[m_at].hud) m_play->drawHud(*m_ship, m_delta); }
 
@@ -83,6 +91,8 @@ private:
             if (now) m_take = true;
             ++m_fullAt;
         }
+        m_sky->update(delta, glm::normalize(m_planet->position()));
+        m_planet->setSun(m_sky->sunDirection());
         m_ship->update(input, nullptr, delta, alpha);
         m_play->update(input, delta, *m_ship);
         ++m_frame;
@@ -90,6 +100,7 @@ private:
     void onRender(render::RenderScene& scene) override {
         if (!m_play || m_at >= m_shots.size()) return;
         m_planet->render(scene, viewportSize().y, m_delta);
+        m_sky->render(scene, viewportSize().y);
         m_ship->render(scene);
         m_play->render(scene, viewportSize().y);
         if (m_fullAt == ~0u) return scene.clear();
@@ -164,6 +175,7 @@ private:
 
     std::string m_out, m_only;
     std::unique_ptr<game::PlanetView> m_planet;
+    std::unique_ptr<game::SkyView> m_sky;
     std::unique_ptr<game::ShipMode> m_ship;
     std::unique_ptr<game::PlayView> m_play;
     std::vector<Shot> m_shots;
