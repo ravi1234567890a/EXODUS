@@ -53,7 +53,9 @@ Rebind any `ship.*` action under `[bindings]` in `settings.ini`.
 ## On foot
 
 `walker.h` is the player outside the ship: walking, running, jumping and wading on the terrain in the surface frame,
-stopped by upright cylinders (the fuselage, and scatter kinds marked `solid` in `assets/scatter/earthlike.models`).
+stopped by upright cylinders (scatter kinds marked `solid` in `assets/scatter/earthlike.models`). The ship is solid
+through its boxes in `assets/collision/ship.ini`, the gear's only while it is down; without the built model it is a row
+of cylinders, which the bike always uses.
 B (gamepad Start) gets out of a landed ship and back in beside the hatch. The `foot.*` actions of gameplay work
 whenever the player is not at the ship's controls, and saves record whether the player was on foot.
 A wrecked ship is replaced, parked near the wreck, after a few seconds.
