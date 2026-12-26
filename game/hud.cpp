@@ -14,10 +14,11 @@ namespace exo::game {
 namespace {
 
 constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 20.0;
-constexpr ImU32 kWhite = IM_COL32(236, 242, 246, 255), kDim = IM_COL32(188, 201, 210, 255),
-                kAccent = IM_COL32(255, 184, 64, 255), kShip = IM_COL32(92, 214, 255, 255),
-                kAlert = IM_COL32(255, 78, 64, 255), kPanel = IM_COL32(8, 14, 20, 165),
-                kTrack = IM_COL32(255, 255, 255, 50);
+// One ink, one accent and a red for trouble, flat.
+constexpr ImU32 kWhite = IM_COL32(236, 233, 224, 255), kDim = IM_COL32(208, 204, 194, 255),
+                kAccent = IM_COL32(226, 180, 98, 255), kAlert = IM_COL32(222, 88, 68, 255),
+                kPlate = IM_COL32(16, 17, 18, 215), kRule = IM_COL32(236, 233, 224, 90),
+                kTrack = IM_COL32(0, 0, 0, 150);
 
 // Sizes are given for a screen 1920 by 1080 and grow with it (hudScale).
 struct Pen {
@@ -35,9 +36,11 @@ struct Pen {
         const ImVec2 box = measure(t, size, strong, wrap);
         const ImVec2 p(std::floor(at.x - box.x * align), std::floor(at.y));
         ImFont* f = strong ? bold : text;
-        // A dark edge keeps the words readable over bright sky and ground.
-        list.AddText(f, size * s, {p.x + 1.5f * s, p.y + 1.5f * s}, faded(IM_COL32(0, 0, 0, 200), alpha), t.c_str(),
-                     nullptr, wrap * s);
+        // Most words lie straight on the picture: a thin dark outline keeps them readable over bright sky.
+        const float edge = std::max(1.0f, 1.2f * s);
+        for (const ImVec2 o : {ImVec2(-edge, 0), ImVec2(edge, 0), ImVec2(0, -edge), ImVec2(0, edge), ImVec2(edge, edge)})
+            list.AddText(f, size * s, {p.x + o.x, p.y + o.y}, faded(IM_COL32(0, 0, 0, 205), alpha), t.c_str(), nullptr,
+                         wrap * s);
         list.AddText(f, size * s, p, faded(colour, alpha), t.c_str(), nullptr, wrap * s);
         return box.y;
     }
@@ -45,13 +48,12 @@ struct Pen {
         const ImU32 a = static_cast<ImU32>(static_cast<float>(c >> IM_COL32_A_SHIFT) * alpha);
         return (c & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
     }
-    // A backing for words, with a coloured bar down its left side unless `edge` is 0.
-    void panel(const Box& box, ImU32 edge, float alpha = 1) const {
-        const ImVec2 min(static_cast<float>(box.x0), static_cast<float>(box.y0));
-        const ImVec2 max(static_cast<float>(box.x1), static_cast<float>(box.y1));
-        list.AddRectFilled(min, max, faded(kPanel, alpha), 4 * s);
-        if (edge) list.AddRectFilled(min, {min.x + 3 * s, max.y}, faded(edge, alpha));
+    // A plain backing, for the lists that are read and chosen from.
+    void plate(const Box& box) const {
+        list.AddRectFilled({static_cast<float>(box.x0), static_cast<float>(box.y0)},
+                           {static_cast<float>(box.x1), static_cast<float>(box.y1)}, kPlate);
     }
+    void rule(ImVec2 at, float width) const { list.AddLine(at, {at.x + width, at.y}, kRule, std::max(1.0f, s)); }
     void bar(ImVec2 at, float width, float height, f64 share, ImU32 colour) const {
         list.AddRectFilled(at, {at.x + width, at.y + height}, kTrack);
         list.AddRectFilled(at, {at.x + width * static_cast<float>(std::clamp(share, 0.0, 1.0)), at.y + height}, colour);
@@ -129,11 +131,11 @@ void writeKeys(const Pen& pen, ImVec2 at, std::span<const Key> keys) {
 
 // The heading a service is listed under.
 std::string serviceGroup(const std::string& id) {
-    if (id.starts_with("station:sell:")) return "SELL";
-    if (id.starts_with("station:pay")) return "DEBT";
-    if (id.starts_with("station:")) return "CONTRACTS";
-    if (id.starts_with("job:")) return "JOBS";
-    return "SERVICES";
+    if (id.starts_with("station:sell:")) return "Sell";
+    if (id.starts_with("station:pay")) return "Debt";
+    if (id.starts_with("station:")) return "Contracts";
+    if (id.starts_with("job:")) return "Jobs";
+    return "Services";
 }
 
 } // namespace
@@ -159,7 +161,7 @@ void Hud::drawTravel(const std::string& destination, f64 metres) {
     const ImVec2 at(screen.x * 0.5f, screen.y * 0.82f);
     pen.write(at, "Travelling to " + destination, 34, kAccent, true, 0.5f);
     pen.write(ImVec2(at.x, at.y + 44 * pen.s), std::to_string(static_cast<i64>(metres / 1000.0)) + " km to go", 24,
-              kShip, false, 0.5f);
+              kWhite, false, 0.5f);
 }
 
 void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
@@ -188,9 +190,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     list.ChannelsSplit(2);
     list.ChannelsSetCurrent(1);
     std::vector<Box> taken; // what a marker must not cover
-    const auto backed = [&](ImVec2 min, ImVec2 max, ImU32 edge, float alpha = 1) {
+    const auto reserve = [&](ImVec2 min, ImVec2 max, bool plate = false) {
         const Box box{min.x, min.y, max.x, max.y};
-        pen.panel(box, edge, alpha);
+        if (plate) pen.plate(box);
         taken.push_back(box);
     };
 
@@ -199,8 +201,8 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     if (!data.objectives.empty()) {
         const float wrap = 420;
         Column c;
-        c.add("OBJECTIVE", 19, kAccent, true);
-        c.add(data.objectives[0].first, 30, kWhite, true);
+        c.add("Objective", 19, kAccent, true);
+        c.add(data.objectives[0].first, 30, kWhite, true, 10);
         c.add(data.objectives[0].second, 21, kDim);
         for (size_t i = 1; i < std::min<size_t>(data.objectives.size(), 4); ++i) {
             // Jobs and contracts say what is left to do, other objectives only their names.
@@ -209,8 +211,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         }
         const float height = c.measure(pen, wrap).y;
         leftEdge = margin + wrap * s + 2 * pad;
-        backed({margin, margin}, {leftEdge, margin + height + 2 * pad}, kAccent);
+        reserve({margin, margin}, {leftEdge, margin + height + 2 * pad});
         c.write(pen, {margin + pad, margin + pad}, 0, wrap);
+        pen.rule({margin + pad, margin + pad + pen.measure("Objective", 19, true).y + 4 * s}, 150 * s);
     }
 
     // Wanted level, money, cargo and standing, top right.
@@ -222,7 +225,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         // Under the large "WANTED" only what to do about it is left to say.
         std::string wanted = data.wanted;
         if (const size_t colon = wanted.find(": "); data.heat > 0 && colon != std::string::npos) wanted.erase(0, colon + 2);
-        if (data.heat > 0) c.add("WANTED", 30, kAlert, true);
+        if (data.heat > 0) c.add("Wanted", 30, kAlert, true);
         const size_t barsAfter = c.lines.size();
         if (!wanted.empty()) c.add(wanted, 20, data.heat > 0 ? kWhite : kAccent, false, data.heat > 0 ? 20.0f : 2.0f);
         c.add(std::format("{} cr", data.credits), 30, kWhite, true, data.heat > 0 && wanted.empty() ? 20.0f : 8.0f);
@@ -236,11 +239,11 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const float width = std::max(size.x, 150 * s);
         rightEdge = screen.x - margin - width - 2 * pad;
         rightBottom = margin + size.y + 2 * pad;
-        backed({rightEdge, margin}, {screen.x - margin, rightBottom}, 0);
+        reserve({rightEdge, margin}, {screen.x - margin, rightBottom});
         const float x = screen.x - margin - pad;
         c.write(pen, {x, margin + pad}, 1, wrap);
         if (data.heat > 0 && barsAfter > 0) {
-            const float y = margin + pad + pen.measure("WANTED", 30, true).y + 4 * s;
+            const float y = margin + pad + pen.measure("Wanted", 30, true).y + 4 * s;
             for (i64 i = 0; i < levels; ++i) {
                 const float left = x - static_cast<float>(levels - i) * 38 * s + 6 * s;
                 list.AddRectFilled({left, y}, {left + 32 * s, y + 8 * s}, i < data.heat ? kAlert : kTrack);
@@ -256,7 +259,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (const Message& m : m_messages) {
             const float alpha = static_cast<float>(std::clamp(kMessageSeconds - m.age, 0.0, 1.0));
             const ImVec2 size = pen.measure(m.text, 22, false, wrap);
-            backed({middle.x - size.x / 2 - pad, top}, {middle.x + size.x / 2 + pad, top + size.y + 10 * s}, 0, alpha);
+            reserve({middle.x - size.x / 2 - pad, top}, {middle.x + size.x / 2 + pad, top + size.y + 10 * s});
             pen.write({middle.x, top + 5 * s}, m.text, 22, kWhite, false, 0.5f, wrap, alpha);
             top += size.y + 14 * s;
         }
@@ -271,7 +274,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             c.add(std::format("[{}]  {}", i + 1, data.options[i]), 23, kAccent, false, i == 0 ? 14.0f : 6.0f);
         const float height = c.measure(pen, wrap).y;
         const float at = std::max(screen.y * 0.24f, top + 8 * s);
-        backed({middle.x - wrap * s / 2 - pad, at}, {middle.x + wrap * s / 2 + pad, at + height + 2 * pad}, kAccent);
+        reserve({middle.x - wrap * s / 2 - pad, at}, {middle.x + wrap * s / 2 + pad, at + height + 2 * pad}, true);
         c.write(pen, {middle.x, at + pad}, 0.5f, wrap);
     }
 
@@ -279,7 +282,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     Box radio;
     if (!data.services.empty()) {
         constexpr float kBadge = 36, kWidest = 470;
-        const std::string title = data.station.empty() ? "RADIO" : data.station;
+        const std::string title = data.station.empty() ? "Radio" : data.station;
         const size_t count = std::min<size_t>(data.services.size(), 9); // as many as there are number keys
         const std::string prefix = data.station + ": ";
         // Without what the headings already say: the station's name, and that a contract is one.
@@ -317,17 +320,16 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const float x = screen.x - margin - pad - wide * s;
         float y = std::max(screen.y * 0.24f, rightBottom + 12 * s);
         radio = {x - pad, y, screen.x - margin, y + height + 2 * pad};
-        backed({static_cast<float>(radio.x0), y}, {screen.x - margin, static_cast<float>(radio.y1)}, kShip);
+        reserve({static_cast<float>(radio.x0), y}, {screen.x - margin, static_cast<float>(radio.y1)}, true);
         y += pad;
-        y += pen.write({x, y}, title, 26, kShip, true);
+        y += pen.write({x, y}, title, 26, kWhite, true);
+        pen.rule({x, y + 3 * s}, wide * s);
         for (size_t i = 0; i < rows.size(); ++i) {
             const Row& row = rows[i];
             const bool open = row.refusal.empty();
             if (!row.heading.empty()) y += 8 * s, y += pen.write({x, y}, row.heading, 19, kAccent, true);
             y += 5 * s;
-            list.AddRectFilled({x, y}, {x + 26 * s, y + 24 * s}, open ? kAccent : kTrack, 4 * s);
-            list.AddText(pen.bold, 20 * s, {std::floor(x + 9 * s), std::floor(y + 2 * s)},
-                         open ? IM_COL32(8, 14, 20, 255) : kDim, std::to_string(i + 1).c_str());
+            pen.write({x + 4 * s, y + 2 * s}, std::to_string(i + 1), 20, open ? kAccent : kDim, true);
             const float used = pen.write({x + kBadge * s, y + 2 * s}, row.text, 20, open ? kWhite : kDim, false, 0, inner);
             y += std::max(used, 24 * s);
             if (!open) y += pen.write({x + kBadge * s, y}, row.refusal, 18, kDim, false, 0, inner);
@@ -336,15 +338,15 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
 
     // Ship or bike readout, bottom left.
     if (ship.freeCamera) {
-        const std::string words = "FREE CAMERA   F2 to return";
+        const std::string words = "Free camera   F2 to return";
         const ImVec2 size = pen.measure(words, 22, true);
         const float y = screen.y - margin - size.y - 2 * pad;
-        backed({margin, y}, {margin + size.x + 2 * pad, screen.y - margin}, kShip);
-        pen.write({margin + pad, y + pad}, words, 22, kShip, true);
+        reserve({margin, y}, {margin + size.x + 2 * pad, screen.y - margin});
+        pen.write({margin + pad, y + pad}, words, 22, kWhite, true);
     } else if (!ship.onFoot) {
         const float left = margin + pad;
         const float y = screen.y - margin - 190 * s;
-        backed({margin, y - 10 * s}, {margin + 340 * s, screen.y - margin}, kShip);
+        reserve({margin, y - 10 * s}, {margin + 340 * s, screen.y - margin});
         pen.write({left, y}, std::format("{:.0f}", whole(ship.speed)), 52, kWhite, true);
         pen.write({left + 130 * s, y + 26 * s}, "m/s", 20, kDim);
         pen.write({left + 180 * s, y + 4 * s}, std::format("height {}", distanceText(ship.clearance)), 21, kWhite);
@@ -353,20 +355,20 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             pen.write({left, at}, name, 19, kDim);
             pen.bar({left + 80 * s, at + 8 * s}, 220 * s, 7 * s, share, colour);
         };
-        gauge(y + 62 * s, "THRUST", std::abs(ship.throttle), ship.throttle < 0 ? kAccent : kShip);
-        gauge(y + 86 * s, "HULL", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);
-        pen.write({left, y + 112 * s}, ship.gearDown ? "GEAR DOWN" : "GEAR UP", 19, ship.gearDown ? kWhite : kDim,
+        gauge(y + 62 * s, "Thrust", std::abs(ship.throttle), ship.throttle < 0 ? kAccent : kWhite);
+        gauge(y + 86 * s, "Hull", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);
+        pen.write({left, y + 112 * s}, ship.gearDown ? "Gear down" : "Gear up", 19, ship.gearDown ? kWhite : kDim,
                   true);
-        pen.write({left + 115 * s, y + 112 * s}, ship.assist ? "ASSIST ON" : "ASSIST OFF", 19,
+        pen.write({left + 115 * s, y + 112 * s}, ship.assist ? "Assist on" : "Assist off", 19,
                   ship.assist ? kWhite : kAccent, true);
-        const char* state = ship.destroyed ? "DESTROYED: a replacement is coming"
-                            : ship.landed  ? "LANDED"
-                                           : "IN FLIGHT";
-        pen.write({left, y + 140 * s}, state, 20, ship.destroyed ? kAlert : kShip, true);
+        const char* state = ship.destroyed ? "Destroyed: a replacement is coming"
+                            : ship.landed  ? "Landed"
+                                           : "In flight";
+        pen.write({left, y + 140 * s}, state, 20, ship.destroyed ? kAlert : kAccent, true);
     } else if (ship.riding) {
         const float left = margin + pad;
         const float y = screen.y - margin - 70 * s;
-        backed({margin, y - 10 * s}, {margin + 240 * s, screen.y - margin}, kShip);
+        reserve({margin, y - 10 * s}, {margin + 240 * s, screen.y - margin});
         pen.write({left, y}, std::format("{:.0f}", whole(ship.bikeSpeed)), 52, kWhite, true);
         pen.write({left + 130 * s, y + 26 * s}, "m/s", 20, kDim);
     }
@@ -381,12 +383,12 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         const ImVec2 min(max.x - size.x - 2 * pad, max.y - size.y - 2 * pad);
         const bool room = !radio.overlaps({min.x, min.y, max.x, max.y});
         if (room && (m_helpPinned || m_modeAge < kHelpSeconds)) {
-            backed(min, max, 0);
+            reserve(min, max, true);
             writeKeys(pen, {min.x + pad, min.y + pad}, keys);
         } else {
             const std::string hint = "H  controls    Esc  menu";
             const ImVec2 small = pen.measure(hint, 19);
-            backed({max.x - small.x - 2 * pad, max.y - small.y - 10 * s}, max, 0);
+            reserve({max.x - small.x - 2 * pad, max.y - small.y - 10 * s}, max);
             pen.write({max.x - pad, max.y - small.y - 5 * s}, hint, 19, kDim, false, 1);
         }
     }
@@ -394,7 +396,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
     // Scanner and what the buttons would do, together above the bottom of the screen.
     {
         Column c;
-        if (data.scanProgress > 0.0) c.add("SCANNING", 19, kShip, true);
+        if (data.scanProgress > 0.0) c.add("Scanning", 19, kAccent, true);
         const size_t barRow = c.lines.size();
         for (size_t from = 0; from < data.prompt.size();) {
             const size_t end = std::min(data.prompt.find('\n', from), data.prompt.size());
@@ -422,11 +424,11 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
             const float width = std::max(size.x, scanning ? 260 * s : 0.0f);
             const float bottom = screen.y * 0.86f;
             const float y = bottom - size.y - extra - 2 * pad;
-            backed({middle.x - width / 2 - pad, y}, {middle.x + width / 2 + pad, bottom}, 0);
+            reserve({middle.x - width / 2 - pad, y}, {middle.x + width / 2 + pad, bottom});
             c.write(pen, {middle.x, y + pad}, 0.5f, wrap);
             if (scanning)
-                pen.bar({middle.x - 130 * s, y + pad + pen.measure("SCANNING", 19, true).y + 6 * s}, 260 * s, 7 * s,
-                        data.scanProgress, kShip);
+                pen.bar({middle.x - 130 * s, y + pad + pen.measure("Scanning", 19, true).y + 6 * s}, 260 * s, 7 * s,
+                        data.scanProgress, kAccent);
         }
     }
 
@@ -448,7 +450,7 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         marks.push_back(box);
         const float x = static_cast<float>(box.x0 + box.x1) / 2, head = static_cast<float>(box.y0);
         const ImVec2 at(x, head + 10 * s);
-        const ImU32 colour = m.ship ? kShip : kAccent;
+        const ImU32 colour = m.ship ? kWhite : kAccent;
         const float r = (p.inView ? 9 : 7) * s;
         const ImVec2 diamond[] = {{at.x, at.y - r}, {at.x + r, at.y}, {at.x, at.y + r}, {at.x - r, at.y}};
         if (p.inView)
@@ -477,17 +479,16 @@ void Hud::drawMenu(const PauseMenu& menu) {
                   static_cast<float>(hudScale(screen.x, screen.y))};
     const float s = pen.s, pad = 24 * s;
     const ImVec2 middle(screen.x * 0.5f, screen.y * 0.5f);
-    list.AddRectFilled({0, 0}, screen, IM_COL32(4, 8, 12, 170));
+    list.AddRectFilled({0, 0}, screen, IM_COL32(0, 0, 0, 150));
     const auto frame = [&](float width, float height) {
         const Box box{middle.x - width / 2, middle.y - height / 2, middle.x + width / 2, middle.y + height / 2};
-        pen.panel(box, kAccent);
-        pen.panel(box, 0); // twice as solid as the readouts
+        pen.plate(box);
         return static_cast<float>(box.y0) + pad;
     };
 
     if (menu.showingControls()) {
         const std::pair<const char*, std::span<const Key>> pages[] = {
-            {"IN THE SHIP", kFly}, {"ON FOOT", kWalk}, {"ON THE HOVER BIKE", kRide}};
+            {"In the ship", kFly}, {"On foot", kWalk}, {"On the hover bike", kRide}};
         float height = 2 * pad + 40 * s;
         for (const auto& [name, keys] : pages) height += 34 * s + keysSize(pen, keys).y;
         const float width = 2 * kKeyColumn * s + 2 * pad;
@@ -503,22 +504,20 @@ void Hud::drawMenu(const PauseMenu& menu) {
         return;
     }
 
-    constexpr float kRow = 46, kWidth = 340;
-    float y = frame(kWidth * s + 2 * pad,
-                    2 * pad + 56 * s + static_cast<float>(kMenuEntries.size()) * kRow * s + 30 * s);
-    pen.write({middle.x, y}, "PAUSED", 36, kWhite, true, 0.5f);
-    y += 56 * s;
+    constexpr float kRow = 40, kWidth = 340;
+    const float width = kWidth * s + 2 * pad;
+    float y = frame(width, 2 * pad + 62 * s + static_cast<float>(kMenuEntries.size()) * kRow * s + 34 * s);
+    const float x = middle.x - width / 2 + pad;
+    pen.write({x, y}, "Paused", 34, kWhite, true);
+    pen.rule({x, y + 46 * s}, kWidth * s);
+    y += 62 * s;
     for (size_t i = 0; i < kMenuEntries.size(); ++i, y += kRow * s) {
-        const Box box{middle.x - kWidth * s / 2, y, middle.x + kWidth * s / 2, y + (kRow - 8) * s};
         const bool chosen = i == menu.selected();
-        list.AddRectFilled({static_cast<float>(box.x0), y}, {static_cast<float>(box.x1), static_cast<float>(box.y1)},
-                           chosen ? kAccent : kTrack, 4 * s);
-        const ImVec2 size = pen.measure(kMenuEntries[i].label, 25, true);
-        list.AddText(pen.bold, 25 * s, {std::floor(middle.x - size.x / 2), std::floor(y + (38 * s - size.y) / 2)},
-                     chosen ? IM_COL32(8, 14, 20, 255) : kWhite, kMenuEntries[i].label);
-        m_menuEntries.push_back(box);
+        if (chosen) list.AddRectFilled({x, y + 8 * s}, {x + 4 * s, y + 28 * s}, kAccent);
+        pen.write({x + 18 * s, y + 4 * s}, kMenuEntries[i].label, 26, chosen ? kAccent : kWhite, chosen);
+        m_menuEntries.push_back({x, y, x + kWidth * s, y + kRow * s});
     }
-    pen.write({middle.x, y + 4 * s}, "Loading or quitting drops what is not saved", 18, kDim, false, 0.5f);
+    pen.write({x, y + 10 * s}, "Loading or quitting drops what is not saved", 18, kDim);
 }
 
 std::optional<size_t> Hud::menuEntryAt(f64 x, f64 y) const {
