@@ -309,6 +309,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
     f.sunDirection = glm::normalize(scene.sunDirection);
     f.sunIlluminance = scene.sunIlluminance;
     f.ambientLuminance = scene.ambientLuminance;
+    f.lamp = scene.lamp;
+    f.stars = scene.stars ? 1u : 0u;
     f.exposure = 1.0f / (1.2f * std::exp2(scene.exposureEv100)); // saturation-based sensitivity
     f.time = static_cast<f32>(std::fmod(scene.time, 3600.0));
     f.frameIndex = static_cast<u32>(m_device.frameNumber());
@@ -589,7 +591,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
 
     // The air goes over the finished surfaces; what follows draws over the result.
     TextureRef lit = hdr;
-    if ((air || occluded) && settings.debugView == DebugView::Off) {
+    if ((air || occluded || scene.stars) && settings.debugView == DebugView::Off) {
         lit = m_graph.createTexture({.width = size.x, .height = size.y, .format = kHdrFormat, .name = "lit"});
         TextureRef clouds;
         const bool cloudy = f.clouds.bottomRadius > 0.0f; // only with air

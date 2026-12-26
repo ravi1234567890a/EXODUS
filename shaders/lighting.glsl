@@ -118,6 +118,8 @@ vec4 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
     }
     vec3 around = shadeAmbient(s, v, diffuseAround, mirrored);
     vec3 total = shadeDirect(s, v, frame.sunDirection, sunlight * sun) + around + s.emissive;
+    // The lamp shines from the eye, so it casts no shadows that could be seen.
+    if (frame.lamp > 0.0) total += shadeDirect(s, v, v, vec3(frame.lamp / max(dot(position, position), 9.0)));
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
     return vec4(total, clamp(dot(around, luma) / max(dot(total, luma), 1e-6), 0.0, 1.0));
 }

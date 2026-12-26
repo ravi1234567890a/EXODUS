@@ -6,6 +6,8 @@
 namespace exo::game {
 namespace {
 constexpr f64 kBeaconHeight = 300.0; // metres: how tall the line over an unvisited site is
+constexpr f32 kLampCandela = 1.2e6f; // the suit's lamp
+constexpr f64 kLampReach = 2.0;      // metres beyond a hull's walls at which it still counts as inside
 constexpr f64 kTrailStart = 0.6;     // share of the way from the landing area to the Bow that is past the herd
 } // namespace
 
@@ -85,6 +87,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
 }
 
 void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
+    m_onFoot = ship.onFoot() && !ship.freeCamera();
     for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
     ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
@@ -153,6 +156,18 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
 void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {
     m_camera = scene.camera;
     m_wrecks->render(scene, viewportHeight);
+    // The suit's lamp comes on by itself where the player could not see: at night, and in or beside a wreck. It is
+    // bright because it has to show against an exposure set for daylight.
+    if (m_onFoot) {
+        const dvec3 eye = scene.camera.position;
+        bool dark = glm::dot(dvec3(scene.sunDirection), glm::normalize(eye)) < 0.05;
+        for (const gameplay::Occluder& o : m_wrecks->occluders()) {
+            const dvec3 up = glm::normalize(o.base), from = eye - o.base;
+            const f64 height = glm::dot(from, up);
+            dark = dark || (glm::length(from - up * height) < o.radius + kLampReach && height < o.height);
+        }
+        if (dark) scene.lamp = kLampCandela;
+    }
     if (m_station) m_station->render(scene, viewportHeight);
     for (const gameplay::Landmark& l : m_session->landmarks()) {
         if (l.interactable.empty() || m_session->rules().state().used.contains(l.interactable)) continue;
