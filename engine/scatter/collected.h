@@ -21,8 +21,9 @@ public:
 
     // Calls fn(instance) for every object of the cell that is still there.
     template <typename Fn> void forEachPresent(const ScatterCell& cell, const Fn& fn) const {
+        const bool none = m_ids.empty(); // the usual case, and this runs for every object every frame
         for (const Instance& instance : cell.instances)
-            if (!contains(instance.id)) fn(instance);
+            if (none || !contains(instance.id)) fn(instance);
     }
 
 private:

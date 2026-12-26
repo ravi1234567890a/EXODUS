@@ -234,6 +234,15 @@ void Application::loop() {
         m_workerMs = jobs->takeBusyMilliseconds();
         if (!options.benchmark.empty()) {
             const auto& t = device->gpuTimings();
+            // The second half of the run, when the world has mostly streamed in. A zone or pass that did not run in a
+            // frame counts as zero for that frame.
+            if (rendered > options.frames / 2) {
+                ++m_measured;
+                for (const auto& g : t) m_passMs[g.name] += g.milliseconds;
+                // These are the zones of the frame before this one: beginFrame() has not run since.
+                for (const auto& z : profiler::lastFrame()) m_zoneMs[z.name] += z.durationMs;
+                m_workerTotalMs += m_workerMs;
+            }
             m_gpuTotals.push_back(std::accumulate(t.begin(), t.end(), 0.0,
                                                   [](f64 sum, const gpu::GpuTiming& g) { return sum + g.milliseconds; }));
         }
@@ -320,6 +329,11 @@ Status Application::writeBenchmark() const {
     out += std::format("# frames,{}\n# average_ms,{:.3f}\n# median_ms,{:.3f}\n# p99_ms,{:.3f}\n# max_ms,{:.3f}\n"
                        "# average_fps,{:.1f}\n# one_percent_low_fps,{:.1f}\n",
                        s.frames, s.averageMs, s.medianMs, s.p99Ms, s.maxMs, s.averageFps, s.onePercentLowFps);
+    const f64 measured = std::max<f64>(1.0, m_measured);
+    out += std::format("# breakdown_frames,{}\n", m_measured);
+    for (const auto& [name, total] : m_passMs) out += std::format("# gpu_pass_ms,{},{:.3f}\n", name, total / measured);
+    for (const auto& [name, total] : m_zoneMs) out += std::format("# cpu_zone_ms,{},{:.3f}\n", name, total / measured);
+    out += std::format("# worker_ms,{:.3f}\n", m_workerTotalMs / measured);
     out += "frame,frame_ms,gpu_ms\n"; // gpu_ms belongs to a frame about two earlier
     for (size_t i = 0; i < m_all.samples().size(); ++i)
         out += std::format("{},{:.3f},{:.3f}\n", i + 1, m_all.samples()[i],

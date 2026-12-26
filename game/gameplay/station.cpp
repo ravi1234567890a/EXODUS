@@ -30,6 +30,12 @@ bool Rules::stationOpen() const {
     return !s.name.empty() && m_state.heat.level <= 0 && (s.opens.empty() || m_state.flags.contains(s.opens));
 }
 
+std::string Rules::stationRefusal() const {
+    if (stationOpen()) return {};
+    return m_content.station.name +
+           (m_state.heat.level > 0 ? " will not open for a wanted ship" : " has no berth for you yet");
+}
+
 void Rules::updateMarket() {
     const i64 period = static_cast<i64>(m_state.playTime / m_content.station.marketSeconds);
     if (period == m_state.marketPeriod) return;
@@ -96,7 +102,7 @@ std::string Rules::contractText() const {
     const i64 wanted = c->count * m_state.contractSize;
     const std::string label = filled(c->label, wanted);
     const i64 have = c->goal == Contract::Goal::Scan ? m_state.contractProgress : std::min(count(c->target), wanted);
-    if (have >= wanted) return label + ": hand it in from orbit";
+    if (have >= wanted) return label + ": hand it in at " + m_content.station.name;
     return label + ": " + std::to_string(have) + " of " + std::to_string(wanted);
 }
 
@@ -112,7 +118,7 @@ std::vector<Offer> Rules::stationOffers() {
         const std::string& name = m_content.items.at(item).name;
         const std::string lot = std::to_string(t.lot);
         (offWorld ? away : out).push_back({"station:sell:" + item,
-                       m_content.station.name + ": sell " + lot + " " + name + " (+" +
+                       "Sell " + lot + " " + name + " (+" +
                            std::to_string(price(item) * t.lot) + " cr)",
                        count(item) >= t.lot ? std::string() : "needs " + lot + " " + name});
     }

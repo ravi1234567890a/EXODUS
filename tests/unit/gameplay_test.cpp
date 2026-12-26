@@ -491,7 +491,7 @@ TEST_CASE("station: a delivery contract is handed in once, and used up for the p
     const Contract& c = data().contracts.at(state.contract);
     CHECK_FALSE(rules.stationBuy("station:turnin")); // nothing to hand in yet
     state.storage[c.target] = c.count * state.contractSize;
-    CHECK(rules.contractText().ends_with("hand it in from orbit"));
+    CHECK(rules.contractText().ends_with("hand it in at Kestrel Relay"));
     const i64 debt = state.debt, credits = state.credits;
     REQUIRE(rules.stationBuy("station:turnin"));
     CHECK(rules.count(c.target) == 0);

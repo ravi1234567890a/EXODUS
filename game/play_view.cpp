@@ -41,6 +41,14 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
                                     planet.surface().desc().radius);
     if (!wrecks) return Error{wrecks.error()};
     view->m_wrecks = std::move(*wrecks);
+    // The station hangs over the landing area. Only the home planet has one, and only it has story sites.
+    if (!planet.sites().empty()) {
+        auto station = StationView::create(renderer, assetDirectory,
+                                           flight::stationAbove(planet.surface().desc(),
+                                                                planet.sites().front().direction));
+        if (!station) return Error{station.error()};
+        view->m_station = std::move(*station);
+    }
     view->m_session->setWorld(planet.world());
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
@@ -80,11 +88,12 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
     ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
+    ship.setStation(m_station ? std::optional(m_station->site()) : std::nullopt, m_session->rules().stationOpen());
     m_session->reportShip(ship.record());
     m_session->reportBike(ship.bikeRecord());
     gameplay::PlayerView view{m_planet.position(), m_planet.viewDirection(),
                               m_planet.yaw(), m_planet.pitch(), !ship.flying(), ship.onFoot() && !ship.freeCamera(),
-                              ship.flying()};
+                              ship.flying(), ship.docked()};
     // The camera trails the bike, but the player is in the saddle.
     if (ship.riding() && !ship.freeCamera()) {
         view.position = ship.riderEye();
@@ -140,6 +149,7 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
 void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {
     m_camera = scene.camera;
     m_wrecks->render(scene, viewportHeight);
+    if (m_station) m_station->render(scene, viewportHeight);
     for (const gameplay::Landmark& l : m_session->landmarks()) {
         if (l.interactable.empty() || m_session->rules().state().used.contains(l.interactable)) continue;
         const dvec3 up = glm::normalize(l.usePoint);
@@ -229,6 +239,21 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
             data.services.emplace_back(o.text, o.refusal);
     // What the prompt offers is only done on foot: in the pilot's seat or the saddle those keys do nothing.
     if ((data.ship.onFoot && !data.ship.riding) || data.ship.freeCamera) data.prompt = m_session->prompt();
+    if (m_station) {
+        const std::string& name = m_content.station.name;
+        const flight::StationSite& site = m_station->site();
+        // Marked from space, and from the ground once it has work for the player.
+        const PlanetDesc& planet = m_planet.surface().desc();
+        const bool inSpace = glm::length(eye) > planet.radius + planet.atmosphereHeight;
+        if (!data.ship.docked && (inSpace || rules.stationOpen()))
+            data.markers.push_back({name, site.berth, glm::distance(eye, site.berth), false});
+        std::string line;
+        if (data.ship.docked) line = "[V] cast off";
+        if (data.ship.canDock) line = "[V] dock at " + name;
+        if (data.ship.berthClosed) line = rules.stationRefusal();
+        if (!line.empty()) data.prompt += (data.prompt.empty() ? "" : "\n") + line;
+        if (data.ship.docked) data.servicesTitle = name;
+    }
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();
