@@ -1,5 +1,5 @@
-// Travels between home and the moon and back, as the travel drive does it, and loads a save made on the moon while at
-// home. Each time a world is built the renderer must hold exactly what it held the last time in that place, and the new
+// Travels between home and the moon and back, as the travel drive does it, loads a save made on the moon while at
+// home, and goes on to the desert planet, twice. Each time a world is built the renderer must hold exactly what it held the last time in that place, and the new
 // world must draw ground: a mesh or material left behind would fill the renderer after enough journeys. The game must
 // come along: what was owned, and the ship in the air at the other end.
 #include "app/application.h"
@@ -25,8 +25,9 @@ public:
     bool passed() const { return m_step == Step::Done && m_failures == 0; }
 
 private:
-    // Home, to the moon (and save there), home, to the moon again, home, then load the moon's save.
-    enum class Step { Home, Moon, HomeAgain, MoonAgain, HomeLast, Loaded, Done };
+    // Home, to the moon (and save there), home, to the moon again, home, then load the moon's save. From the moon to
+    // the desert planet, home, and to the desert planet again.
+    enum class Step { Home, Moon, HomeAgain, MoonAgain, HomeLast, Loaded, Desert, HomeFromDesert, DesertAgain, Done };
 
     Status onStart() override {
         auto content = gameplay::Content::load(EXODUS_SOURCE_DATA);
@@ -70,21 +71,26 @@ private:
     // The world has been drawn for a while: check it, and go on to the next one.
     void next() {
         game::BodyWorld& world = *m_voyage->world();
-        const bool moon = !atHome();
+        const bool away = !atHome();
+        const bool desert = m_voyage->body() == *m_voyage->neighbour();
+        const char* where = desert ? "desert" : away ? "moon" : "home";
         const size_t meshes = renderer->meshes().size(), materials = renderer->materialCount();
-        std::printf("step %d (%s): %zu meshes, %zu materials\n", static_cast<int>(m_step), moon ? "moon" : "home",
+        std::printf("step %d (%s): %zu meshes, %zu materials\n", static_cast<int>(m_step), where,
                     meshes, materials);
-        Held& before = m_held[moon ? 1 : 0];
+        Held& before = m_held[desert ? 2 : away ? 1 : 0];
         if (!before.meshes) before = {meshes, materials};
         expect(meshes == before.meshes && materials == before.materials,
                "the renderer holds what it held the last time here");
         expect(world.planet().patchesDrawn() > 0, "ground is drawn");
         gameplay::Session& session = world.play().session();
         expect(session.rules().state().credits == m_credits || m_step == Step::Home, "what was owned came along");
-        expect(session.rules().state().body.empty() != moon, "the game knows which body it is on");
+        expect(session.rules().state().body.empty() != away, "the game knows which body it is on");
         if (m_step != Step::Home && m_step != Step::Loaded)
             expect(!world.ship().readout().landed && !world.ship().onFoot(), "the ship arrives in the air");
         m_credits = session.rules().state().credits;
+
+        const bool wantDesert = m_step == Step::Loaded || m_step == Step::HomeFromDesert;
+        if (m_step == Step::Desert || m_step == Step::DesertAgain) expect(desert, "this is the desert planet");
 
         if (m_step == Step::Moon) expect(session.save().ok(), "saving on the moon");
         const bool wasHomeLast = m_step == Step::HomeLast;
@@ -93,8 +99,11 @@ private:
         if (m_step == Step::Done) return requestExit();
         if (wasHomeLast)
             world.play().requestLoad();
-        else
+        else {
+            if (wantDesert)
+                while (m_voyage->destination() != m_voyage->neighbour()) m_voyage->chooseNext();
             m_voyage->depart(*m_voyage->destination());
+        }
     }
 
     void onRender(render::RenderScene& scene) override {
@@ -122,7 +131,7 @@ private:
     struct Held {
         size_t meshes = 0, materials = 0;
     };
-    Held m_held[2]; // at home, on the moon
+    Held m_held[3]; // at home, on the moon, in the desert
     Step m_step = Step::Home;
     i64 m_credits = 0;
     u32 m_frame = 0, m_travelled = 0;

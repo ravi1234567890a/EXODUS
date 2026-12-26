@@ -27,6 +27,9 @@ struct PlanetViewSettings {
     // Set for a body without air, such as a moon: cratered ground of this size, with no water, rocks, plants, animals
     // or story. The seed above and the sites are then unused.
     std::optional<PlanetDesc> airless;
+    // Set for a dry world with thin air: rust plains, dunes, mesas and canyons, with loose rock but no water, plants,
+    // animals or story. The seed above and the sites are then unused.
+    std::optional<PlanetDesc> desert;
     // Where the game starts when there are no sites: a unit vector in the surface frame. Unset picks a spot.
     std::optional<dvec3> startUp;
 };
@@ -46,6 +49,8 @@ public:
     [[nodiscard]] std::shared_ptr<const PlanetSurface> sharedSurface() const { return m_surface; }
     // Towards the sun, in the planet surface frame.
     void setSun(const dvec3& direction) { m_sun = direction; }
+    // Whether this is the Earth-like world, with plants, animals and the story.
+    [[nodiscard]] bool living() const { return m_living; }
     // Lets the animals carry on while something other than the free camera is in charge.
     // Rocks and other things that stop a walker.
     void solidsNear(const dvec3& position, f64 radius, std::vector<scatter::Solid>& out) const;
@@ -96,6 +101,8 @@ private:
     std::optional<dquat> m_placed; // set by setCamera
     dvec3 m_sun{0, 1, 0};
     u32 m_drawn = 0;
+    bool m_living = true;
+    bool m_dusty = false; // thin air full of rust-coloured dust
 };
 
 } // namespace exo::game

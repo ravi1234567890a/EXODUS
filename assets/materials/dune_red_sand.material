@@ -1,0 +1,11 @@
+# The desert planet: dunes. A sourced texture of the dense_sand set, tinted rust; source and license: ASSET_LICENSES.md
+[material]
+base_color = 1.05 0.68 0.50
+metallic = 0
+tile_metres = 1.8
+height_metres = 0.01908   # estimated from the normal map
+[textures]
+base_color = textures/dense_sand/albedo.ktx2
+normal = textures/dense_sand/normal.ktx2
+orm = textures/dense_sand/orm.ktx2
+height = textures/dense_sand/height.ktx2

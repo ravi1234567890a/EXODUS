@@ -10,6 +10,7 @@ Result<std::unique_ptr<Voyage>> Voyage::create(BodyWorldContext context, PlanetV
                                                gameplay::Content content) {
     Config defaults;
     defaults.set("bindings.ship.travel", "key:J, pad:11");
+    defaults.set("bindings.ship.destination", "key:N, pad:12");
     context.input.loadBindings(defaults);
     context.input.loadBindings(context.settings);
 
@@ -27,23 +28,43 @@ Result<std::unique_ptr<Voyage>> Voyage::create(BodyWorldContext context, PlanetV
     voyage->m_drive = std::make_unique<universe::TravelDrive>(voyage->system());
     voyage->m_body = voyage->system().home;
 
-    if (c.settings.getBool("debug.start_on_moon", false)) {
-        const std::optional<u32> moon = voyage->destination();
-        if (!moon) return Error{"the home planet has no moon"};
+    const bool onMoon = c.settings.getBool("debug.start_on_moon", false);
+    if (onMoon || c.settings.getBool("debug.start_on_desert", false)) {
+        const std::optional<u32> there = onMoon ? voyage->destination() : voyage->neighbour();
+        if (!there) return Error{"there is no such world to start on"};
         voyage->m_carried = voyage->m_world->play().session().rules().state();
         voyage->m_world.reset(); // two worlds do not fit in the renderer
-        if (const Status built = voyage->build(*moon); !built) return Error{built.error()};
+        if (const Status built = voyage->build(*there); !built) return Error{built.error()};
     }
     voyage->m_world->planet().setSun(voyage->m_sky->sunDirection());
     return voyage;
 }
 
-std::optional<u32> Voyage::destination() const {
+std::optional<u32> Voyage::neighbour() const {
     const universe::StarSystem& s = system();
-    if (m_body != s.home) return s.home;
-    for (u32 i = 0; i < s.bodies.size(); ++i)
-        if (s.bodies[i].parent == static_cast<i32>(s.home)) return i;
+    for (u32 i = s.home + 1; i < s.bodies.size(); ++i)
+        if (s.bodies[i].parent < 0 && s.bodies[i].landable) return i;
     return std::nullopt;
+}
+
+std::vector<u32> Voyage::destinations() const {
+    const universe::StarSystem& s = system();
+    std::vector<u32> all{s.home};
+    for (u32 i = 0; i < s.bodies.size(); ++i)
+        if (s.bodies[i].parent == static_cast<i32>(s.home)) all.push_back(i);
+    if (const auto planet = neighbour()) all.push_back(*planet);
+    std::erase(all, m_body);
+    return all;
+}
+
+std::optional<u32> Voyage::destination() const {
+    const std::vector<u32> all = destinations();
+    if (all.empty()) return std::nullopt;
+    return all[m_choice % all.size()];
+}
+
+std::string Voyage::shownName(u32 body) const {
+    return body == system().home ? "the home planet" : system().bodies[body].name;
 }
 
 std::string Voyage::nameOf(u32 body) const {
@@ -54,7 +75,11 @@ Status Voyage::build(u32 body) {
     m_sky->setBody(body);
     PlanetViewSettings view = m_home;
     if (body != system().home) {
-        view.airless = system().bodies[body].desc;
+        const universe::Body& there = system().bodies[body];
+        if (there.kind == universe::BodyKind::Moon)
+            view.airless = there.desc;
+        else
+            view.desert = there.desc;
         view.sites.clear();
         // Down on the day side, with the sun well up and to one side, so that the ground shows its shape.
         const dvec3 sun = m_sky->sunDirection();
@@ -64,6 +89,7 @@ Status Voyage::build(u32 body) {
     if (!world) return Error{world.error()};
     m_world = std::move(*world);
     m_body = body;
+    m_choice = 0;
 
     gameplay::GameState state = m_carried;
     state.body = nameOf(body);
@@ -111,6 +137,11 @@ void Voyage::update(Input& input, Window* window, f64 delta, f64 alpha) {
         for (u32 i = 0; i < system().bodies.size(); ++i)
             if (nameOf(i) == *name) m_loadAt = i;
         if (!m_loadAt) play.session().post("Could not load: the save is from an unknown world");
+    }
+    if (input.pressed("ship.destination") && ship.flying()) {
+        chooseNext();
+        if (const std::optional<u32> to = destination())
+            play.session().post("Travel drive set for " + shownName(*to) + " (J to go)");
     }
     if (input.pressed("ship.travel") && ship.flying()) {
         const std::optional<u32> to = destination();
@@ -166,8 +197,7 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
 
 void Voyage::drawHud(f64 delta) {
     if (m_travelling) {
-        const std::string name = m_to == system().home ? "the home planet" : system().bodies[m_to].name;
-        m_context.hud.drawTravel(name, m_drive->remaining(m_sky->time()));
+        m_context.hud.drawTravel(shownName(m_to), m_drive->remaining(m_sky->time()));
     } else if (m_world) {
         m_world->play().drawHud(m_world->ship(), delta);
     }

@@ -1,0 +1,57 @@
+# Loose rock on the desert planet. Keys as in earthlike.scatter, and drawn with the models of earthlike.models.
+
+[range.near]
+level = 15
+enter = 180
+exit = 220
+priority = 4
+
+[range.middle]
+level = 13
+enter = 850
+exit = 980
+priority = 2
+
+[range.far]
+level = 11
+enter = 3500
+exit = 4000
+priority = 1
+
+[kind.pebble]
+range = near
+gameplay = false
+density = 26000
+biomes = plain:1, rock:0.8, dunes:0.03, salt:0.04
+scale = 0.3 1.2
+align = 1
+sink = 0.2
+
+[kind.stone]
+range = near
+gameplay = false
+density = 16000
+biomes = plain:1, rock:1, salt:0.05
+scale = 0.12 0.55
+align = 1
+sink = 0.25
+clump_size = 30
+clump = 0.6
+
+[kind.rock]
+range = middle
+gameplay = true
+density = 260
+biomes = plain:0.6, rock:1, dunes:0.04, salt:0.02
+scale = 0.5 2.5
+align = 1
+sink = 0.15
+
+[kind.boulder]
+range = far
+gameplay = true
+density = 45
+biomes = plain:0.5, rock:1
+scale = 1 4
+align = 1
+sink = 0.2

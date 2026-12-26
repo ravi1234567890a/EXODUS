@@ -107,8 +107,8 @@ set_target_properties(exodus_world_rebuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY $
 add_test(NAME world_rebuild COMMAND exodus_world_rebuild ${CMAKE_BINARY_DIR}/captures)
 set_tests_properties(world_rebuild PROPERTIES TIMEOUT 900)
 if(EXODUS_SANITIZER)
-    # Six worlds built under instrumentation.
-    set_tests_properties(world_rebuild PROPERTIES TIMEOUT 1800 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    # Nine worlds built under instrumentation.
+    set_tests_properties(world_rebuild PROPERTIES TIMEOUT 2700 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # The game's planet, flown from orbit to the ground and back under validation. Not in instrumented builds: terrain
