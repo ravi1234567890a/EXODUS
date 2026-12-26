@@ -180,5 +180,5 @@ TEST_CASE("sites: a landing area with a view has something standing to the north
     for (const PlacedSite& site : sites)
         for (const f64 v : {site.direction.x, site.direction.y, site.direction.z, site.elevation, site.heading})
             hash = mix64(hash ^ std::bit_cast<u64>(v));
-    CHECK(hash == 0xB81D20D5CD13645Eull);
+    CHECK(hash == 0xB66E1B595C750A68ull);
 }

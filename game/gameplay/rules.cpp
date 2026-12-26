@@ -51,6 +51,7 @@ void Rules::resume() {
     stopScan();
     for (const auto& [id, f] : m_content.factions) m_state.standing.try_emplace(id, f.start);
     if (!job()) m_state.job.clear(), m_state.jobProgress = 0;
+    if (!contract()) m_state.contract.clear(), m_state.contractProgress = 0;
     // A save may name a level that the data no longer has, which nothing could then clear.
     m_state.heat.level = std::clamp<i64>(m_state.heat.level, 0, static_cast<i64>(m_content.heat.size()));
     updateObjectives();
@@ -172,7 +173,12 @@ void Rules::apply(const std::vector<Effect>& effects) {
             break;
         case Effect::Type::Heat: alarm(e.amount); break;
         case Effect::Type::ClearHeat: setHeat(0); break;
-        case Effect::Type::Debt: m_state.debt = std::max<i64>(0, m_state.debt + e.amount); break;
+        case Effect::Type::Debt: {
+            const bool owed = m_state.debt > 0;
+            m_state.debt = std::max<i64>(0, m_state.debt + e.amount);
+            if (owed && m_state.debt == 0) debtCleared();
+            break;
+        }
         }
     }
 }
@@ -197,6 +203,8 @@ f64 Rules::scan(const ScanTarget& target, f64 seconds) {
     if (const Job* j = job(); j && j->goal == Job::Goal::Scan && found->second.kind == j->target &&
                               m_state.jobProgress < j->count)
         ++m_state.jobProgress;
+    if (const Contract* c = contract(); c && c->goal == Contract::Goal::Scan && found->second.kind == c->target)
+        m_state.contractProgress = std::min(m_state.contractProgress + 1, c->count * m_state.contractSize);
     auto [it, first] = m_state.discoveries.try_emplace(target.scannable);
     ++it->second.count;
     if (first) {

@@ -1,0 +1,174 @@
+// The relay station's rules: what it pays, which contracts are on its board and what paying the debt does.
+// Everything it offers follows from the planet's seed and the market period, so loading a save changes nothing.
+#include "core/random.h"
+#include "gameplay/rules.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace exo::gameplay {
+namespace {
+
+constexpr i64 kGlutPerUnit = 1;  // percent off the price for each unit already sold this period
+constexpr i64 kGlutFloor = 50;   // percent of the price that is always paid
+constexpr size_t kMaxOffers = 3; // contracts listed; more would run out of number keys
+
+u64 hashText(u64 h, const std::string& text) {
+    for (const char c : text) h = mix64(h ^ static_cast<u8>(c));
+    return h;
+}
+
+std::string filled(std::string label, i64 count) {
+    if (const auto at = label.find("%n"); at != std::string::npos) label.replace(at, 2, std::to_string(count));
+    return label;
+}
+
+} // namespace
+
+bool Rules::stationOpen() const {
+    const Station& s = m_content.station;
+    return !s.name.empty() && m_state.heat.level <= 0 && (s.opens.empty() || m_state.flags.contains(s.opens));
+}
+
+void Rules::updateMarket() {
+    const i64 period = static_cast<i64>(m_state.playTime / m_content.station.marketSeconds);
+    if (period == m_state.marketPeriod) return;
+    m_state.marketPeriod = period;
+    m_state.sold.clear();
+    m_state.contractsDone.clear();
+}
+
+i64 Rules::price(const std::string& item) const {
+    const auto t = m_content.trades.find(item);
+    if (t == m_content.trades.end()) return 0;
+    const u64 draw = mix64(hashText(m_state.planetSeed, item) ^ static_cast<u64>(m_state.marketPeriod));
+    const i64 swing = t->second.swing;
+    const i64 moved = 100 - swing + static_cast<i64>(draw % static_cast<u64>(2 * swing + 1));
+    const auto sold = m_state.sold.find(item);
+    const i64 glut = sold == m_state.sold.end() ? 0 : sold->second * kGlutPerUnit;
+    const i64 kept = std::max(kGlutFloor, 100 - glut);
+    return std::max<i64>(1, t->second.price * moved * kept / 10000);
+}
+
+const Contract* Rules::contract() const {
+    const auto found = m_content.contracts.find(m_state.contract);
+    return found == m_content.contracts.end() ? nullptr : &found->second;
+}
+
+i64 Rules::contractSize(const std::string& id) const {
+    const u64 draw = mix64(hashText(~m_state.planetSeed, id) ^ static_cast<u64>(m_state.marketPeriod));
+    return 1 + static_cast<i64>(draw % static_cast<u64>(m_content.station.sizes));
+}
+
+// The contracts on offer this period: a draw from those whose factions will deal with the player.
+std::vector<std::string> Rules::board() const {
+    std::vector<std::pair<u64, std::string>> drawn;
+    for (const auto& [id, c] : m_content.contracts)
+        if (standing(c.faction) >= Standing::Neutral)
+            drawn.emplace_back(mix64(hashText(m_state.planetSeed, id) + static_cast<u64>(m_state.marketPeriod)), id);
+    std::sort(drawn.begin(), drawn.end());
+    drawn.resize(std::min({drawn.size(), static_cast<size_t>(m_content.station.boardSize), kMaxOffers}));
+    std::vector<std::string> out;
+    for (auto& [order, id] : drawn)
+        if (!m_state.contractsDone.contains(id)) out.push_back(std::move(id));
+    return out;
+}
+
+std::vector<Effect> Rules::contractPay(const Contract& c, i64 size) const {
+    std::vector<Effect> pay = priced(c.effects, c.faction, 1.0);
+    for (Effect& e : pay)
+        if (e.type == Effect::Type::Credits || e.type == Effect::Type::Debt || e.type == Effect::Type::Give)
+            e.amount *= size;
+    return pay;
+}
+
+std::string Rules::contractText() const {
+    const Contract* c = contract();
+    if (!c) return {};
+    const i64 wanted = c->count * m_state.contractSize;
+    const std::string label = filled(c->label, wanted);
+    const i64 have = c->goal == Contract::Goal::Scan ? m_state.contractProgress : std::min(count(c->target), wanted);
+    if (have >= wanted) return label + ": hand it in from orbit";
+    return label + ": " + std::to_string(have) + " of " + std::to_string(wanted);
+}
+
+std::vector<Offer> Rules::stationOffers() {
+    std::vector<Offer> out;
+    if (!stationOpen()) return out;
+    updateMarket();
+    for (const auto& [item, t] : m_content.trades) {
+        const std::string& name = m_content.items.at(item).name;
+        const std::string lot = std::to_string(t.lot);
+        out.push_back({"station:sell:" + item,
+                       m_content.station.name + ": sell " + lot + " " + name + " (+" +
+                           std::to_string(price(item) * t.lot) + " cr)",
+                       count(item) >= t.lot ? std::string() : "needs " + lot + " " + name});
+    }
+    if (m_state.debt > 0) {
+        const i64 some = std::min(m_content.station.payment, m_state.debt);
+        out.push_back({"station:pay", "Pay " + std::to_string(some) + " cr of the debt",
+                       m_state.credits >= some ? std::string() : "not enough credits"});
+        out.push_back({"station:payall", "Pay all you can towards the debt",
+                       m_state.credits > 0 ? std::string() : "not enough credits"});
+    }
+    if (const Contract* c = contract()) {
+        const i64 wanted = c->count * m_state.contractSize;
+        const bool ready = (c->goal == Contract::Goal::Scan ? m_state.contractProgress : count(c->target)) >= wanted;
+        out.push_back({"station:turnin", "Hand in: " + filled(c->label, wanted), ready ? "" : "not finished"});
+        out.push_back({"station:drop", "Drop the contract", {}});
+        return out;
+    }
+    for (const std::string& id : board()) {
+        const Contract& c = m_content.contracts.at(id);
+        const i64 size = contractSize(id);
+        std::string text = "Contract: " + filled(c.label, c.count * size);
+        for (const Effect& e : contractPay(c, size)) {
+            if (e.type == Effect::Type::Credits) text += " (+" + std::to_string(e.amount) + " cr)";
+            if (e.type == Effect::Type::Debt) text += " (" + std::to_string(-e.amount) + " cr off the debt)";
+        }
+        out.push_back({"station:take:" + id, std::move(text), {}});
+    }
+    return out;
+}
+
+bool Rules::stationBuy(const std::string& id) {
+    const std::vector<Offer> offers = stationOffers();
+    const auto offer = std::find_if(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == id; });
+    if (offer == offers.end() || !offer->refusal.empty()) return false;
+    if (id.starts_with("station:sell:")) {
+        const std::string item = id.substr(13);
+        const i64 lot = m_content.trades.at(item).lot;
+        const i64 pay = price(item) * lot; // before the sale lowers it
+        take(item, lot);
+        m_state.sold[item] += lot;
+        apply({{Effect::Type::Credits, {}, pay}});
+    } else if (id == "station:pay" || id == "station:payall") {
+        const i64 most = id == "station:pay" ? m_content.station.payment : m_state.credits;
+        const i64 paid = std::min({most, m_state.credits, m_state.debt});
+        m_state.credits -= paid;
+        apply({{Effect::Type::Debt, {}, -paid}});
+    } else if (id.starts_with("station:take:")) {
+        m_state.contract = id.substr(13);
+        m_state.contractSize = contractSize(m_state.contract);
+        m_state.contractProgress = 0;
+        m_state.contractsDone.insert(m_state.contract);
+    } else if (id == "station:turnin") {
+        const Contract& c = *contract();
+        if (c.goal == Contract::Goal::Deliver) take(c.target, c.count * m_state.contractSize);
+        const std::vector<Effect> pay = contractPay(c, m_state.contractSize);
+        m_state.contract.clear();
+        m_state.contractProgress = 0;
+        apply(pay);
+        for (const Effect& e : pay)
+            if (e.type == Effect::Type::Credits) notify(Notice::Type::JobDone, {}, e.amount);
+    } else { // station:drop
+        m_state.contract.clear();
+        m_state.contractProgress = 0;
+    }
+    updateObjectives();
+    return true;
+}
+
+void Rules::debtCleared() { apply(m_content.station.cleared); }
+
+} // namespace exo::gameplay

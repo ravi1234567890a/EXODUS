@@ -9,6 +9,7 @@ constexpr f64 kRefreshAfter = 40.0; // metres of travel before looking for depos
 constexpr f64 kRefreshHeight = 600.0;
 constexpr f64 kMarkerHeight = 0.5;
 constexpr size_t kNone = ~size_t{0};
+constexpr f64 kRelayHeight = 20000.0; // metres: the least, for worlds with no air to climb out of
 constexpr const char* kStandingNames[] = {"Hunted", "Distrusted", "Neutral", "Trusted", "Family"};
 } // namespace
 
@@ -30,6 +31,7 @@ void Session::newGame() {
     m_progress = 0.0;
     m_cameraLands = true;
     m_inOrbit = false;
+    m_atRelay = false;
     m_wardens.reset();
     report();
 }
@@ -65,6 +67,10 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
                      const std::optional<ScanTarget>& creature) {
     m_rules.advance(seconds);
     m_state.player = {view.onFoot, view.position, view.yaw, view.pitch};
+    // By height and not by the orbit event, so that it also holds after loading a save made up there.
+    const PlanetDesc& world = m_surface.desc();
+    m_atRelay =
+        view.flying && glm::length(view.position) > world.radius + std::max(world.atmosphereHeight, kRelayHeight);
     refreshNearby(view.position);
 
     const f64 radius = glm::length(view.position);
@@ -207,12 +213,22 @@ std::string Session::wantedLine() const {
     return out;
 }
 
-std::vector<Offer> Session::services() const { return m_rules.services(m_state.player.onFoot && atShip()); }
+std::vector<Offer> Session::services() {
+    std::vector<Offer> out = m_rules.services(m_state.player.onFoot && atShip());
+    if (m_atRelay) {
+        const std::vector<Offer> station = m_rules.stationOffers();
+        out.insert(out.end(), station.begin(), station.end());
+    }
+    return out;
+}
 
 void Session::buy(size_t index) {
     const std::vector<Offer> offers = services();
     if (index >= offers.size()) return;
-    if (!m_rules.buy(offers[index].id, m_state.player.onFoot && atShip())) post(offers[index].refusal);
+    const std::string& id = offers[index].id;
+    const bool done =
+        id.starts_with("station:") ? m_rules.stationBuy(id) : m_rules.buy(id, m_state.player.onFoot && atShip());
+    if (!done) post(offers[index].refusal);
     report();
 }
 
@@ -324,7 +340,7 @@ Result<PlayerView> Session::load() {
         return Error{why};
     }
     const bool older = loaded->state.generatorVersion != m_generator;
-    constexpr u32 kLandingMoved = 3; // the generator version that moved the landing area and the sites
+    constexpr u32 kLandingMoved = 4; // the last generator version that moved the landing area and the sites
     const bool moved = m_home && loaded->state.generatorVersion < kLandingMoved && m_generator >= kLandingMoved;
     const bool backup = loaded->fromBackup;
     m_state = std::move(loaded->state);
@@ -337,6 +353,7 @@ Result<PlayerView> Session::load() {
     m_rules.resume();
     m_wardens.reset();
     m_inOrbit = false;
+    m_atRelay = false;
     (void)m_rules.takeNotices(); // nothing on loading is news
     m_nearby.clear();
     m_points.clear();

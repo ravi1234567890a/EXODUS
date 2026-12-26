@@ -310,7 +310,9 @@ private:
             const f64 side = 0.7853981633974483 * static_cast<f64>(turn * 3);
             const dvec3 ring = mark->usePoint + (there.north * std::cos(side) + there.east * std::sin(side)) * 28.0;
             if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkTowards(ring);
-            else if (glm::distance(m_planet->position(), mark->usePoint) > 4.0) walkTowards(mark->usePoint);
+            // A player can use it from anywhere within reach, and wreckage may stop them getting any closer.
+            else if (glm::distance(m_planet->position(), mark->usePoint) > gameplay::Session::kReach - 1.0)
+                walkTowards(mark->usePoint);
             else {
                 lookAt(mark->usePoint);
                 if (m_inStep % 10 == 0) hold(SDL_SCANCODE_V);

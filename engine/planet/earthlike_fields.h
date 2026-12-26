@@ -9,7 +9,7 @@ struct EarthlikeFields {
     f64 shore = 0.0;          // continent value at the coastline
     f64 continentScale = 1.0; // brings this planet's continent field to unit deviation
     noise::DomainWarp continentWarp;
-    noise::Fractal continent, belt, beltGate, range, crest;
+    noise::Fractal continent, belt, beltGate, range, crest, gully;
     noise::Fractal roughness, hills;
     noise::Fractal mesaProvince, mesa, canyon;
     noise::DomainWarp duneWarp;
