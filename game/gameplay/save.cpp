@@ -166,6 +166,12 @@ std::string writeSave(const GameState& s) {
     c.set("world.collected", join(s.collected));
     c.set("job.id", escape(s.job));
     c.set("job.progress", std::format("{}", s.jobProgress));
+    c.set("station.period", std::format("{}", s.marketPeriod));
+    c.set("station.done", join(s.contractsDone));
+    c.set("station.contract", escape(s.contract));
+    c.set("station.size", std::format("{}", s.contractSize));
+    c.set("station.progress", std::format("{}", s.contractProgress));
+    for (const auto& [id, n] : s.sold) c.set("sold." + escape(id), std::format("{}", n));
     c.set("heat.level", std::format("{}", s.heat.level));
     c.set("heat.timer", std::format("{}", s.heat.timer));
     for (const auto& [id, n] : s.cargo) c.set("cargo." + escape(id), std::format("{}", n));
@@ -233,6 +239,11 @@ Result<GameState> readSave(std::string_view text) {
     s.collected = r.numbers("world.collected");
     s.job = unescape(r.text("job.id"));
     s.jobProgress = r.integer("job.progress", 0, kMany);
+    s.marketPeriod = r.integer("station.period", 0, kMany);
+    s.contractsDone = r.names("station.done");
+    s.contract = unescape(r.text("station.contract"));
+    s.contractSize = r.integer("station.size", 1, 100, 1);
+    s.contractProgress = r.integer("station.progress", 0, kMany);
     s.heat.level = r.integer("heat.level", 0, 5);
     s.heat.timer = std::max(0.0, r.number("heat.timer", 0.0));
     const auto pile = [&](const char* section, std::map<std::string, i64>& out) {
@@ -242,6 +253,7 @@ Result<GameState> readSave(std::string_view text) {
     };
     pile("cargo", s.cargo);
     pile("storage", s.storage);
+    pile("sold", s.sold);
     r.each("standing", [&](const std::string& id, const std::string& v) {
         s.standing[id] = std::clamp<i64>(parse<i64>(v, 0), -100, 100);
     });

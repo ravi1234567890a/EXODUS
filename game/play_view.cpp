@@ -188,6 +188,7 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         data.objectives.push_back({o.title, hint});
     }
     if (const std::string job = rules.jobText(); !job.empty()) data.objectives.push_back({"Job", job});
+    if (const std::string c = rules.contractText(); !c.empty()) data.objectives.push_back({"Contract", c});
     const dvec3 eye = m_planet.position();
     for (const gameplay::Landmark& l : m_session->landmarks()) {
         if (l.interactable.empty() || state.used.contains(l.interactable)) continue;

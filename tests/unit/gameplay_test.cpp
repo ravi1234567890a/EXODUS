@@ -69,7 +69,7 @@ private:
 } // namespace
 
 TEST_CASE("gameplay data: loads, and mistakes are refused with a reason") {
-    CHECK(data().objectives.size() == 6);
+    CHECK(data().objectives.size() == 7);
     CHECK(data().factions.size() == 3);
     const auto refused = [](const char* text, const char* reason) {
         const auto r = Content::parse({text});
@@ -420,4 +420,130 @@ TEST_CASE("gameplay: jobs can be taken again and again, are paid at the ship, an
 
     REQUIRE(rules.buy("cutters_debt", true));
     CHECK(state.debt == 38000);
+}
+
+namespace {
+// The state after the story planet: the station answers, the debt stands.
+void leftThePlanet(Rules& rules, GameState& state) {
+    rules.newGame(7, 1);
+    state.flags.insert("next_destination");
+    state.completed.insert("leave");
+}
+std::string offerStarting(Rules& rules, const std::string& prefix) {
+    for (const Offer& o : rules.stationOffers())
+        if (o.id.starts_with(prefix)) return o.id;
+    return {};
+}
+} // namespace
+
+TEST_CASE("station: silent before the story allows it, and while the player is wanted") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    CHECK(rules.stationOffers().empty());
+    CHECK_FALSE(rules.stationBuy("station:pay"));
+    leftThePlanet(rules, state);
+    CHECK_FALSE(rules.stationOffers().empty());
+    CHECK(rules.stationOffers().size() <= 9);
+    rules.alarm(1);
+    CHECK(rules.stationOffers().empty());
+}
+
+TEST_CASE("station: selling takes the cargo, pays, and a glut lowers the price") {
+    GameState state;
+    Rules rules(data(), state);
+    leftThePlanet(rules, state);
+    CHECK_FALSE(rules.stationBuy("station:sell:ferrite")); // nothing to sell
+    state.storage["ferrite"] = 30;
+    const i64 first = rules.price("ferrite");
+    CHECK(first >= 45 * 75 / 100);
+    CHECK(first <= 45 * 125 / 100);
+    REQUIRE(rules.stationBuy("station:sell:ferrite"));
+    CHECK(state.credits == first * 10);
+    CHECK(rules.count("ferrite") == 20);
+    CHECK(rules.price("ferrite") < first);
+    state.playTime += data().station.marketSeconds; // the market moves on and forgets the glut
+    (void)rules.stationOffers();
+    CHECK(state.sold.empty());
+}
+
+TEST_CASE("station: a delivery contract is handed in once, and used up for the period") {
+    GameState state;
+    Rules rules(data(), state);
+    leftThePlanet(rules, state);
+    state.contract.clear();
+    // Find a period whose board has a delivery on it.
+    std::string take;
+    for (int period = 0; period < 50 && take.empty(); ++period) {
+        state.playTime = period * data().station.marketSeconds;
+        for (const Offer& o : rules.stationOffers())
+            if (o.id.starts_with("station:take:") &&
+                data().contracts.at(o.id.substr(13)).goal == Contract::Goal::Deliver)
+                take = o.id;
+    }
+    REQUIRE(!take.empty());
+    REQUIRE(rules.stationBuy(take));
+    const Contract& c = data().contracts.at(state.contract);
+    CHECK_FALSE(rules.stationBuy("station:turnin")); // nothing to hand in yet
+    state.storage[c.target] = c.count * state.contractSize;
+    CHECK(rules.contractText().ends_with("hand it in from orbit"));
+    const i64 debt = state.debt, credits = state.credits;
+    REQUIRE(rules.stationBuy("station:turnin"));
+    CHECK(rules.count(c.target) == 0);
+    CHECK((state.credits > credits || state.debt < debt));
+    CHECK(state.contract.empty());
+    CHECK_FALSE(rules.stationBuy(take));
+}
+
+TEST_CASE("station: a survey contract counts only new scans of its kind") {
+    GameState state;
+    Rules rules(data(), state);
+    leftThePlanet(rules, state);
+    state.contract = "ground_survey";
+    state.contractSize = 1;
+    scanFully(rules, "grazer", 100);
+    CHECK(state.contractProgress == 0);
+    for (u64 i = 200; i < 205; ++i) scanFully(rules, "ferrite", i);
+    scanFully(rules, "ferrite", 200);
+    CHECK(state.contractProgress == 5);
+    REQUIRE(rules.stationBuy("station:turnin"));
+    CHECK(state.credits >= 700);
+}
+
+TEST_CASE("station: paying the last of the debt finishes the objective and frees the player") {
+    GameState state;
+    Rules rules(data(), state);
+    leftThePlanet(rules, state);
+    CHECK(state.debt == 40000);
+    state.credits = 1000;
+    REQUIRE(rules.stationBuy("station:pay"));
+    CHECK(state.debt == 39000);
+    CHECK(state.credits == 0);
+    CHECK_FALSE(rules.stationBuy("station:pay"));
+    state.credits = 50000;
+    const i64 cutters = state.standing["cutters"];
+    REQUIRE(rules.stationBuy("station:payall"));
+    CHECK(state.debt == 0);
+    CHECK(state.credits == 11000);
+    CHECK(state.standing["cutters"] == cutters + 30);
+    CHECK(state.completed.contains("pay_debt"));
+    CHECK(offerStarting(rules, "station:pay").empty());
+}
+
+TEST_CASE("station: the market and a contract survive a save") {
+    GameState state;
+    state.marketPeriod = 3;
+    state.sold["ferrite"] = 20;
+    state.contractsDone = {"hull_plates", "herd_count"};
+    state.contract = "herd_count";
+    state.contractSize = 3;
+    state.contractProgress = 2;
+    auto back = readSave(writeSave(state));
+    REQUIRE(back.ok());
+    CHECK(back->marketPeriod == 3);
+    CHECK(back->sold == state.sold);
+    CHECK(back->contractsDone == state.contractsDone);
+    CHECK(back->contract == "herd_count");
+    CHECK(back->contractSize == 3);
+    CHECK(back->contractProgress == 2);
 }

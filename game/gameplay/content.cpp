@@ -187,6 +187,16 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
         need(x.goal != Job::Goal::Salvage || sites.empty() || sites.contains(x.target), "job " + id, "site " + x.target);
         effects(x.effects, "job " + id);
     }
+    effects(c.station.cleared, "station");
+    for (const auto& [id, t] : c.trades) need(c.items.contains(id), "trade " + id, "item " + id);
+    for (const auto& [id, x] : c.contracts) {
+        need(c.factions.contains(x.faction), "contract " + id, "faction " + x.faction);
+        need(x.goal != Contract::Goal::Deliver || c.items.contains(x.target), "contract " + id, "item " + x.target);
+        bool kind = false;
+        for (const auto& [sid, s] : c.scannables) kind = kind || s.kind == x.target;
+        need(x.goal != Contract::Goal::Scan || kind, "contract " + id, "kind " + x.target);
+        effects(x.effects, "contract " + id);
+    }
     for (const auto& [id, x] : c.services) {
         need(c.factions.contains(x.faction), "service " + id, "faction " + x.faction);
         effects(x.cost, "service " + id);
@@ -380,6 +390,36 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.heat = s.integer("heat", 0);
             x.effects = s.effects("effects");
             c.jobs[id] = std::move(x);
+        } else if (type == "station") {
+            if (!c.station.name.empty()) s.fail("there is only one station");
+            Station& x = c.station;
+            x.name = s.required("name");
+            x.opens = s.text("opens");
+            x.marketSeconds = s.number("market_seconds", x.marketSeconds);
+            x.boardSize = s.integer("board_size", x.boardSize);
+            x.sizes = s.integer("sizes", x.sizes);
+            x.payment = s.integer("payment", x.payment);
+            x.cleared = s.effects("cleared");
+            if (!(x.marketSeconds >= 1.0) || x.boardSize < 1 || x.sizes < 1 || x.payment < 1)
+                s.fail("market_seconds, board_size, sizes and payment must be at least 1");
+        } else if (type == "trade") {
+            const Trade x{s.integer("price", 0), s.integer("swing", 0), s.integer("lot", 1)};
+            if (x.price < 1 || x.swing < 0 || x.swing > 90 || x.lot < 1) s.fail("bad price, swing or lot");
+            c.trades[id] = x;
+        } else if (type == "contract") {
+            Contract x;
+            x.faction = s.required("faction");
+            x.label = s.required("label");
+            const auto words = split(s.required("goal"), ' ');
+            if (words.size() == 3 && (words[0] == "deliver" || words[0] == "scan") && toInt(words[2], x.count) &&
+                x.count >= 1) {
+                x.goal = words[0] == "deliver" ? Contract::Goal::Deliver : Contract::Goal::Scan;
+                x.target = words[1];
+            } else {
+                s.fail("goal is 'deliver <item> <count>' or 'scan <kind> <count>'");
+            }
+            x.effects = s.effects("effects");
+            c.contracts[id] = std::move(x);
         } else if (type == "choice") {
             c.choices[id].prompt = s.required("prompt");
         } else if (type == "radio") {
