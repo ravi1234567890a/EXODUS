@@ -400,10 +400,15 @@ private:
     void walkRound(const gameplay::ShipRecord& ship, const dvec3& goal) {
         const dvec3 local = glm::inverse(ship.orientation) * (m_planet->position() - ship.position);
         if (local.x < -1.5) return walkTowards(goal);
-        // Out past the wing, up past the nose, then across.
-        const dvec3 corner = local.z < -10.0 ? dvec3(-6.0, -1.0, -12.0)
-                             : local.x < 7.0 ? dvec3(9.0, -1.0, local.z)
-                                             : dvec3(9.0, -1.0, -12.0);
+        // Out past the wing, then round one end and across. If the nose end gets nowhere, try the tail.
+        const bool tail = (m_inStep / 700) % 2 == 1;
+        const f64 end = tail ? 14.0 : -12.0;
+        const bool past = tail ? local.z > 12.0 : local.z < -10.0;
+        // Once out past the wing, stay out until well inside it again, so that the goal does not flicker.
+        m_clear = local.x > 8.0 || (m_clear && local.x > 5.0);
+        const dvec3 corner = past      ? dvec3(-6.0, -1.0, end)
+                             : m_clear ? dvec3(10.0, -1.0, end)
+                                       : dvec3(10.0, -1.0, local.z);
         walkTowards(ship.position + ship.orientation * corner);
     }
     void tapNow(u32 key) {
@@ -544,6 +549,7 @@ private:
     u32 m_inStep = 0, m_onGoal = 0, m_failures = 0;
     u64 m_goal = 0;
     u32 m_stuck = 0, m_onGround = 0, m_low = 0;
+    bool m_clear = false; // walking round the ship: out past the wing
     std::string m_at; // the interactable being walked to
     std::vector<dvec3> m_trail;
     f64 m_best = 0.0;
