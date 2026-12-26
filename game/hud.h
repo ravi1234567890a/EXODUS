@@ -42,6 +42,8 @@ public:
     // Does nothing without a window. A font that is missing leaves the built-in one.
     void loadFonts(const std::string& directory);
     void toggleHelp() { m_helpPinned = !m_helpPinned; }
+    // All that is shown on the way between bodies.
+    void drawTravel(const std::string& destination, f64 metres);
     void draw(const HudData& data, const render::Camera& camera, f64 delta);
 
 private:

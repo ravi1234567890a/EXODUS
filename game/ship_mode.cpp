@@ -188,7 +188,7 @@ void ShipMode::setBikeOwned(bool owned) {
         m_riding = m_bikePlaced = false;
         return;
     }
-    if (m_bikePlaced) return;
+    if (m_bikePlaced || !m_ship.landed()) return; // it needs ground to be set down on
     // To the left of the ship, clear of its wing.
     const KinematicState ship = m_ship.surfaceState();
     const dvec3 ahead = ship.orientation * dvec3(0.0, 0.0, -1.0);
@@ -241,6 +241,28 @@ void ShipMode::replaceWreck() {
     restore({}, where, m_onFoot);
     m_riding = riding && m_onFoot;
     m_wrecked = 0.0;
+}
+
+bool ShipMode::canTravel() const {
+    const PlanetDesc& planet = m_surface->desc();
+    return flying() && m_ship.upgrades.engineCore && !m_ship.destroyed() &&
+           m_ship.telemetry().altitude > std::max(planet.atmosphereHeight, planet.maxElevation);
+}
+
+void ShipMode::arrive(f64 clearance, f64 hull) {
+    m_ship.placeAbove(glm::normalize(m_view.position()), clearance);
+    flight::ShipState state = m_ship.state();
+    state.hull = hull;
+    state.gearDown = false;
+    m_ship.restore(state);
+    (void)m_ship.takeEvents(); // being set down here is not something the player did
+    m_ship.setPilot(true);
+    m_input.reset();
+    m_camera.reset();
+    m_drawn = m_ship.interpolated(1.0);
+    m_onFoot = false;
+    m_riding = false;
+    m_bikePlaced = false; // it comes along, and is set beside the ship once there is somewhere to stand
 }
 
 bool ShipMode::canBoard() const {

@@ -52,6 +52,10 @@ public:
     Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
 
     void newGame();
+    // Carries the game on from another body's session, when the world has been rebuilt around the player.
+    void adopt(GameState state);
+    // The body named in the save file, to build its world before loading; nothing if there is no readable save.
+    [[nodiscard]] std::optional<std::string> savedBody() const;
     // For a body with no minerals to find: the ones known so far are the home planet's.
     void setBarren() { m_barren = true; }
     // `creature` is the animal nearest the middle of the view, if the world has one there.
