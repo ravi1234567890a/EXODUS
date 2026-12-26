@@ -119,7 +119,9 @@ All are Poly Haven scans or models under CC0, downloaded as glTF with 2K texture
 ## External sounds
 
 Real recordings, all CC0, listed in `assets/external/sounds.json` and hashed in `sounds.lock.json`. The files
-are downloaded and converted by `tools/assets/sounds.py`; no audio is committed.
+are downloaded and converted by `tools/assets/sounds.py`; no audio is committed. Those downloaded from Hugging Face
+are clips of [FSD50K](https://zenodo.org/records/4060432) (Fonseca et al.), whose own metadata gives each clip's
+licence and uploader; only clips marked CC0 are used.
 
 <!-- BEGIN GENERATED SOUND TABLE -->
 | Sound | Recording | Author | License | Use | Checked |
@@ -132,4 +134,11 @@ are downloaded and converted by `tools/assets/sounds.py`; no audio is committed.
 | footstep_3 | [Footsteps_Gravel_Single_03](https://freesound.org/s/488071/) | BenDrain | CC0-1.0 | Footstep | 2026-12-23 |
 | scan | [Retail Scanner (1), one beep](https://freesound.org/s/529825/) | Beetlemuse | CC0-1.0 | Scanner | 2026-12-23 |
 | collect | [smallgrab2](https://freesound.org/s/702317/) | MMMaellon | CC0-1.0 | Picking something up | 2026-12-23 |
+| touchdown | [big thud.wav](https://freesound.org/s/332661/) | Reitanna | CC0-1.0 | Ship touching down | 2026-12-26 |
+| crash | [Metal Boom](https://freesound.org/s/209772/) | Johnnyfarmer | CC0-1.0 | Hard impact on the ship | 2026-12-26 |
+| gear | [JCB_Hydraulic_Power_Steering.wav](https://freesound.org/s/340686/) | mickyman5000 | CC0-1.0 | Landing gear | 2026-12-26 |
+| bike_motor | [Rotor done](https://freesound.org/s/332438/) | cabled_mess | CC0-1.0 | Hover bike motor | 2026-12-26 |
+| birds | [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb | CC0-1.0 | Birds by day | 2026-12-26 |
+| insects | [crickets](https://freesound.org/s/129678/) | FreethinkerAnon | CC0-1.0 | Crickets by night | 2026-12-26 |
+| desert_wind | [Wind_Arctic_Storm_Breeze-001.wav](https://freesound.org/s/407013/) | erothebest | CC0-1.0 | Wind of the desert planet | 2026-12-26 |
 <!-- END GENERATED SOUND TABLE -->
