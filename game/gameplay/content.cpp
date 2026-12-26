@@ -69,14 +69,22 @@ public:
     }
     std::vector<std::string> list(const char* key) { return split(text(key), ','); }
 
-    std::vector<u8> biomes(const char* key) {
+    // The biomes listed, as indices into the names of `world`: "", "moon" or "desert".
+    std::vector<u8> biomes(const char* key, const std::string& world = {}) {
+        std::vector<std::string_view> names(std::begin(kBiomeNames), std::end(kBiomeNames));
+        if (world == "moon")
+            names.assign(std::begin(kMoonBiomeNames), std::end(kMoonBiomeNames));
+        else if (world == "desert")
+            names.assign(std::begin(kDesertBiomeNames), std::end(kDesertBiomeNames));
+        else if (!world.empty())
+            fail("unknown world '" + world + "'");
         std::vector<u8> out;
         for (const auto& biome : list(key)) {
-            const auto found = std::find(std::begin(kBiomeNames), std::end(kBiomeNames), biome);
-            if (found == std::end(kBiomeNames))
+            const auto found = std::find(names.begin(), names.end(), biome);
+            if (found == names.end())
                 fail("unknown biome '" + biome + "'");
             else
-                out.push_back(static_cast<u8>(found - std::begin(kBiomeNames)));
+                out.push_back(static_cast<u8>(found - names.begin()));
         }
         return out;
     }
@@ -242,6 +250,16 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
 
 } // namespace
 
+bool Content::offWorld(const std::string& item) const {
+    bool found = false;
+    for (const auto& [id, s] : scannables) {
+        if (s.item != item) continue;
+        if (s.world.empty()) return false;
+        found = true;
+    }
+    return found;
+}
+
 Result<Content> Content::parse(const std::vector<std::string_view>& files) {
     // section ("type.id") -> field -> value
     std::map<std::string, std::map<std::string, std::string>> sections;
@@ -318,7 +336,8 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.item = s.text("item");
             x.yield = s.integer("yield", x.item.empty() ? 0 : 1);
             x.density = s.number("density", 0.0);
-            x.biomes = s.biomes("biomes");
+            x.world = s.text("world");
+            x.biomes = s.biomes("biomes", x.world);
             if (!(x.range > 0.0) || !(x.seconds > 0.0)) s.fail("range and seconds must be positive");
             c.scannables[id] = std::move(x);
         } else if (type == "faction") {

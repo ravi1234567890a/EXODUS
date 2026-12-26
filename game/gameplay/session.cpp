@@ -145,7 +145,6 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
 
 void Session::refreshNearby(const dvec3& position) {
     const PlanetDesc& planet = m_surface.desc();
-    if (m_barren) return;
     const f64 radius = glm::length(position);
     if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
     const dvec3 direction = position / radius;
@@ -153,7 +152,7 @@ void Session::refreshNearby(const dvec3& position) {
     if (m_scannedAround != dvec3(0.0) && glm::length(direction - m_scannedAround) * planet.radius < kRefreshAfter)
         return;
     m_scannedAround = direction;
-    m_nearby = depositsNear(m_surface, m_content, direction, kSeeDistance);
+    m_nearby = depositsNear(m_surface, m_content, direction, kSeeDistance, m_world);
     std::erase_if(m_nearby, [&](const Deposit& d) { return m_state.collected.contains(d.id); });
     m_points.clear();
     for (const Deposit& d : m_nearby)
