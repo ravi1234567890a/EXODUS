@@ -55,7 +55,7 @@ Result<std::vector<BiomeMaterialNames>> parseBiomeMaterials(const Config& config
 
 Result<std::vector<MaterialHandle>> loadBiomeMaterials(Renderer& renderer, const std::string& assetDirectory,
                                                        const std::string& file,
-                          std::span<const std::string> biomeNames) {
+                                                       std::span<const std::string> biomeNames) {
     auto config = Config::load(assetDirectory + "/" + file);
     if (!config) return Error{config.error()};
     auto names = parseBiomeMaterials(*config, biomeNames);

@@ -136,6 +136,38 @@ struct Job {
     std::vector<Effect> effects;
 };
 
+// Something the relay station buys. The price moves from one market period to the next, and falls as more is sold.
+struct Trade {
+    i64 price = 0; // credits a unit, on average
+    i64 swing = 0; // percent either way, a new draw each market period
+    i64 lot = 1;   // units sold at a time
+};
+
+// Work from the station's board. Accepted one at a time and paid at the station.
+struct Contract {
+    enum class Goal {
+        Deliver, // hand over `count` units of item `target`
+        Scan     // scan `count` things of kind `target` not scanned before
+    };
+    std::string faction; // who asks; they must be willing to deal with the player
+    std::string label;   // "%n" is replaced by the number asked for
+    Goal goal = Goal::Deliver;
+    std::string target;
+    i64 count = 1;
+    std::vector<Effect> effects; // credits, debt and item counts grow with the size of the contract
+};
+
+// A relay station reached by radio from orbit: market, contract board and the collector of the debt.
+struct Station {
+    std::string name;            // empty when the data has no station
+    std::string opens;           // story flag needed before it answers
+    f64 marketSeconds = 600.0;   // of play: how often prices and the board change
+    i64 boardSize = 3;           // contracts offered at once
+    i64 sizes = 3;               // a contract asks for 1 to this many times its base amount
+    i64 payment = 1000;          // credits, the smaller of the two ways to pay the debt
+    std::vector<Effect> cleared; // applied once, when the debt is gone
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -185,6 +217,9 @@ struct Content {
     std::map<std::string, Choice> choices;
     std::map<std::string, Service> services;
     std::map<std::string, Job> jobs;
+    Station station;
+    std::map<std::string, Trade> trades; // by item id
+    std::map<std::string, Contract> contracts;
     std::map<std::string, RadioLine> radio;
     std::vector<HeatLevel> heat;                 // [0] is level 1
     std::map<std::string, std::string> upgrades; // id -> name
