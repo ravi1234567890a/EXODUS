@@ -52,7 +52,7 @@ public:
     void debugUi() const;
     [[nodiscard]] ShipReadout readout() const;
     // What can be heard of the player and the ship. Leaves `scanning` to the caller.
-    [[nodiscard]] Heard heard() const;
+    [[nodiscard]] Heard heard(const dvec3& sun) const; // `sun`: its direction, surface frame
 
     // The travel drive runs from above the air, or above the mountains where there is none, with the engine core.
     [[nodiscard]] bool canTravel() const;
@@ -77,6 +77,12 @@ public:
     // The wrecks, for the walker. What they point at must live as long as this is updated.
     void setHulls(std::vector<flight::Hull> hulls) { m_hulls = std::move(hulls); }
     [[nodiscard]] bool freeCamera() const { return m_free; }
+    // Whether the mouse steers or looks. The pause menu lets go of it and takes it back.
+    [[nodiscard]] bool mouseCaptured() const { return m_captured; }
+    void setMouseCaptured(Window* window, bool captured) {
+        m_captured = captured;
+        if (window) window->setMouseCaptured(captured);
+    }
     // The missions fit the engine core. `game.engine_core = 1` fits it from the start.
     void setEngineCore(bool fitted) { m_ship.upgrades.engineCore = fitted || m_coreFromStart; }
     // For missions and saves. restore() parks a new ship near `player` if the record holds none, and puts the player

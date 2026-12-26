@@ -69,6 +69,11 @@ def open_url(url, attempts=4):
             if error.code != 429 and error.code < 500:
                 raise FetchError(f"{url}: HTTP {error.code}") from error
             failure = error
+            # A server that says how long to wait is taken at its word.
+            later = error.headers.get("Retry-After", "") if error.headers else ""
+            if attempt + 1 < attempts and later.isdigit():
+                time.sleep(min(int(later), 900))
+                continue
         except OSError as error:
             failure = error
         if attempt + 1 < attempts:

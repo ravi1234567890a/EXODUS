@@ -173,7 +173,7 @@ void ShipMode::setStation(const std::optional<flight::StationSite>& station, boo
     m_station = station;
     m_stationOpen = open;
     if (!station) m_docking.reset();
-    m_ship.setApproach(station && open ? std::optional<dvec3>(station->berth) : std::nullopt);
+    m_ship.setStation(station, open);
 }
 
 void ShipMode::gatherObstacles(const dvec3& near, f64 radius) {
@@ -521,16 +521,24 @@ ShipReadout ShipMode::readout() const {
     return r;
 }
 
-Heard ShipMode::heard() const {
+Heard ShipMode::heard(const dvec3& sun) const {
     Heard h;
     const PlanetDesc& planet = m_surface->desc();
     const dvec3 ears = m_view.position();
     const f64 height = glm::length(ears) - planet.radius;
     h.air = planet.atmosphereHeight > 0.0 ? glm::clamp(1.0 - height / planet.atmosphereHeight, 0.0, 1.0) : 0.0;
-    if (m_free) return h; // only the wind: the ship and walker are frozen
+    const dvec3 up = glm::normalize(ears);
+    h.sun = glm::dot(sun, up);
+    if (planet.atmosphereHeight > 0.0) {
+        // Full near the ground or sea, gone 120 m above it.
+        const f64 ground = std::max(m_surface->elevation(up, 8.0), planet.hasOcean ? planet.seaLevel : -1e9);
+        const f64 near = glm::clamp((120.0 - (height - ground)) / 100.0, 0.0, 1.0);
+        (planet.hasOcean ? h.life : h.barren) = near; // worlds with seas are the living ones
+    }
+    if (m_free) return h; // only the wind and the place: the ship and walker are frozen
     h.onFoot = m_onFoot && !m_riding;
-    if (m_riding) { // the bike sounds like a small engine
-        h.engineOn = true;
+    if (m_riding) {
+        h.riding = true;
         h.throttle = m_ride.throttle;
         h.speed = m_bike.speed();
         return h;
@@ -542,6 +550,12 @@ Heard ShipMode::heard() const {
         return h;
     }
     h.engineOn = !m_ship.destroyed();
+    h.piloting = true;
+    h.landed = m_ship.landed();
+    h.gearDown = m_ship.gearDown();
+    h.hull = m_ship.hull();
+    h.climb = m_ship.telemetry().verticalSpeed;
+    h.ship = m_ship.surfaceState().position;
     h.throttle = m_input.controls().throttle;
     h.boost = m_input.controls().boost;
     h.speed = m_ship.telemetry().speed;

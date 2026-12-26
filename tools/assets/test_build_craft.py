@@ -110,6 +110,16 @@ class CraftTest(unittest.TestCase):
         near = corners[((corners.max(1) >= low) & (corners.min(1) <= high)).all(1)]
         points = np.einsum("sk,tkx->tsx", weights, near).reshape(-1, 3)
         self.assertFalse(((points > low) & (points < high)).all(1).any())
+        # From any side at the berth's height the way in is open: all of the station is above the ship.
+        self.assertGreater(float(lod["vertices"]["position"][:, 1].min()), bc.BERTH[1] + 3.0)
+
+    def test_the_station_is_solid_but_its_ring_is_open(self):
+        def hit(point):
+            return any(inside(box, np.array([point], float))[0] for box in self.boxes["station"])
+        self.assertTrue(hit((0, 0, 0)))  # the hub
+        self.assertTrue(hit((54, 0, 0)))  # the ring
+        self.assertFalse(hit((30, 0, 0)))  # between hub and ring, off the spokes
+        self.assertFalse(hit(bc.BERTH))
 
     def test_anchors_name_the_things_to_use(self):
         for name in ("bow_manifest", "habitat_recorder", "core_engine"):

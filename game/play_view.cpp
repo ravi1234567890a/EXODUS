@@ -49,7 +49,7 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
         if (!station) return Error{station.error()};
         view->m_station = std::move(*station);
     }
-    if (!planet.living()) view->m_session->setBarren(); // a moon or a desert world
+    view->m_session->setWorld(planet.world());
     view->m_session->setLandmarks(view->m_wrecks->landmarks());
     view->m_session->setWardens(view->m_wrecks->guardPosts(), view->m_wrecks->occluders());
     // Stand-in shapes until the Wardens have a model: a dark ball with one lamp for an eye.
@@ -235,8 +235,10 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
         data.markers.push_back(
             {"Hover bike", data.ship.bikePosition, glm::distance(eye, data.ship.bikePosition), true});
     if (data.options.empty() && !data.ship.freeCamera)
-        for (const gameplay::Offer& o : m_session->services())
-            data.services.emplace_back(o.text, o.refusal);
+        for (const gameplay::Offer& o : m_session->services()) {
+            data.services.push_back({o.id, o.text, o.refusal});
+            if (o.id.starts_with("station:")) data.station = m_content.station.name;
+        }
     // What the prompt offers is only done on foot: in the pilot's seat or the saddle those keys do nothing.
     if ((data.ship.onFoot && !data.ship.riding) || data.ship.freeCamera) data.prompt = m_session->prompt();
     if (m_station) {

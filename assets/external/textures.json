@@ -635,6 +635,46 @@
       "inspected": "2026-12-22"
     },
     {
+      "id": "rusty_metal_sheet",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rusty_metal_sheet",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "spacecraft",
+      "use": "Weathered grey replacement panels",
+      "tile_m": 2.0,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "rusty_metal_03",
+      "source": "polyhaven",
+      "page": "https://polyhaven.com/a/rusty_metal_03",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0-1.0",
+      "biome": "spacecraft",
+      "use": "Chipped yellow paint, hull trim",
+      "tile_m": 1.35,
+      "resolution": "2k",
+      "maps": [
+        "color",
+        "normal",
+        "arm",
+        "displacement"
+      ],
+      "inspected": "2026-12-26"
+    },
+    {
       "id": "Ground037",
       "source": "ambientcg",
       "page": "https://ambientcg.com/view?id=Ground037",

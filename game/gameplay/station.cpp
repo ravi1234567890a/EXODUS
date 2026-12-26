@@ -69,10 +69,18 @@ i64 Rules::contractSize(const std::string& id) const {
 // The contracts on offer this period: a draw from those whose factions will deal with the player.
 std::vector<std::string> Rules::board() const {
     std::vector<std::pair<u64, std::string>> drawn;
-    for (const auto& [id, c] : m_content.contracts)
-        if (standing(c.faction) >= Standing::Neutral)
+    std::vector<std::string> away; // deliveries of what only another world has
+    for (const auto& [id, c] : m_content.contracts) {
+        if (standing(c.faction) < Standing::Neutral) continue;
+        if (c.goal == Contract::Goal::Deliver && m_content.offWorld(c.target))
+            away.push_back(id);
+        else
             drawn.emplace_back(mix64(hashText(m_state.planetSeed, id) + static_cast<u64>(m_state.marketPeriod)), id);
+    }
     std::sort(drawn.begin(), drawn.end());
+    // One of those is always listed first, taking turns, so that there is always a reason to travel.
+    if (!away.empty())
+        drawn.insert(drawn.begin(), {0, away[static_cast<size_t>(m_state.marketPeriod) % away.size()]});
     drawn.resize(std::min({drawn.size(), static_cast<size_t>(m_content.station.boardSize), kMaxOffers}));
     std::vector<std::string> out;
     for (auto& [order, id] : drawn)
@@ -102,10 +110,14 @@ std::vector<Offer> Rules::stationOffers() {
     std::vector<Offer> out;
     if (!stationOpen()) return out;
     updateMarket();
+    // What came from another world is listed only while there is a lot to sell, and last: there are nine number keys.
+    std::vector<Offer> away;
     for (const auto& [item, t] : m_content.trades) {
+        const bool offWorld = m_content.offWorld(item);
+        if (offWorld && count(item) < t.lot) continue;
         const std::string& name = m_content.items.at(item).name;
         const std::string lot = std::to_string(t.lot);
-        out.push_back({"station:sell:" + item,
+        (offWorld ? away : out).push_back({"station:sell:" + item,
                        "Sell " + lot + " " + name + " (+" +
                            std::to_string(price(item) * t.lot) + " cr)",
                        count(item) >= t.lot ? std::string() : "needs " + lot + " " + name});
@@ -122,6 +134,7 @@ std::vector<Offer> Rules::stationOffers() {
         const bool ready = (c->goal == Contract::Goal::Scan ? m_state.contractProgress : count(c->target)) >= wanted;
         out.push_back({"station:turnin", "Hand in: " + filled(c->label, wanted), ready ? "" : "not finished"});
         out.push_back({"station:drop", "Drop the contract", {}});
+        out.insert(out.end(), away.begin(), away.end());
         return out;
     }
     for (const std::string& id : board()) {
@@ -134,6 +147,7 @@ std::vector<Offer> Rules::stationOffers() {
         }
         out.push_back({"station:take:" + id, std::move(text), {}});
     }
+    out.insert(out.end(), away.begin(), away.end());
     return out;
 }
 

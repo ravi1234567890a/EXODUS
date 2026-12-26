@@ -30,6 +30,7 @@ void Shoot::makeShots() {
             const dvec3 eye = m_planet->position(); const gameplay::Deposit* best = nullptr; dvec3 mark{0};
             for (const auto& d : m_play->session().nearby()) {
                 const dvec3 at = d.direction * (radius() + m_planet->surface().elevation(d.direction, 1.0) + 0.4);
+                if (glm::distance(at, m_ship->record().position) < 14.0) continue; // the view would be inside the ship
                 if (!best || glm::distance(at, eye) < glm::distance(mark, eye)) best = &d, mark = at;
             }
             if (!best) { std::printf("no deposit\n"); return; }
@@ -141,4 +142,45 @@ void Shoot::makeShots() {
     m_shots.push_back({.name = "25-evening", .setup = [this] {
         const dvec3 d = find([](const dvec3&, const SurfaceSample& s) { return s.elevation; }, 0.2, 0.3);
         look(above(d, 2500.0), sunBearing(d) + 1.1, -0.12); }, .settle = 40});
+
+    // The hover bike, owned, beside the parked ship.
+    m_shots.push_back({.name = "26-hover-bike", .hud = true, .setup = [this, home] {
+        gameplay::GameState state = m_play->session().rules().state();
+        state.upgrades.insert("hover_bike");
+        m_play->session().adopt(std::move(state));
+        park(home); },
+        .after = [this] {
+            const gameplay::BikeRecord bike = m_ship->bikeRecord();
+            if (!bike.placed) { std::printf("no bike\n"); return; }
+            const dvec3 stand = step(bike.position, sunBearing(bike.position) + 2.4, 5.0);
+            const auto [y, p] = aim(above(stand, 1.7), bike.position);
+            walker(stand, y, p); }});
+
+    // The relay station, once the story planet has been left: flying up to it, and docked with its market open.
+    auto station = [this, home](f64 back, f64 drop) {
+        gameplay::GameState state = m_play->session().rules().state();
+        state.flags.insert("next_destination");
+        state.cargo["ferrite"] = 30;
+        state.debt = 40000;
+        m_play->session().adopt(std::move(state));
+        freeCam(false);
+        const flight::StationSite site = flight::stationAbove(m_planet->surface().desc(), home);
+        gameplay::ShipRecord r = m_ship->record();
+        r.placed = true; r.landed = false; r.gearDown = false; r.assist = true; r.hull = 1.0; r.throttle = 0.0;
+        r.velocity = dvec3(0); r.angularVelocity = dvec3(0); r.orientation = site.orientation;
+        r.position = site.berth + site.orientation * dvec3(0.0, -drop, back);
+        m_ship->restore(r, r.position, false); };
+    m_shots.push_back({.name = "27-station", .hud = true, .setup = [station] { station(260.0, -25.0); }});
+    m_shots.push_back({.name = "31-docked", .hud = true, .setup = [station] { station(30.0, 0.0); },
+        .act = [this](u32 i) {
+            options.fixedDelta = i < 4 ? 1e-4 : 0.1;
+            if (i == 4) hold(SDL_SCANCODE_V);
+            return i >= 45; }});
+
+    // Half a day later: night at the landing site. It moves the sun, so it stays last.
+    m_shots.push_back({.name = "28-night", .setup = [this, home, camAt] {
+        m_sky->setTime(m_sky->time() + 0.5 * m_planet->surface().desc().rotationPeriod);
+        park(home);
+        const dvec3 ship = m_ship->record().position;
+        camAt(above(step(ship, sunBearing(ship) + 0.7, 16.0), 2.5), ship + glm::normalize(ship) * 2.5); }});
 }

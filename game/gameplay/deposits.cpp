@@ -11,7 +11,7 @@ constexpr f64 kSampleWavelength = 4.0; // metres; fixed, never taken from a grap
 } // namespace
 
 std::vector<Deposit> depositsNear(const PlanetSurface& surface, const Content& content, const dvec3& centre,
-                                  f64 radius) {
+                                  f64 radius, const std::string& world) {
     const PlanetDesc& planet = surface.desc();
     const f64 cell = content.tuning.depositCell;
     u8 level = 0;
@@ -42,7 +42,7 @@ std::vector<Deposit> depositsNear(const PlanetSurface& surface, const Content& c
     for (const u64 key : cells) {
         const PatchId id = PatchId::fromKey(key);
         for (const auto& [name, s] : content.scannables) {
-            if (s.density <= 0.0) continue;
+            if (s.density <= 0.0 || s.world != world) continue;
             // One stream per cell and mineral, so that adding a mineral never moves another.
             const Seed here = seed.child(name.c_str(), key);
             Random random(here);
