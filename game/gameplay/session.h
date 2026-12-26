@@ -62,7 +62,7 @@ public:
     // The animal the scanner points at. While there is one, no mineral is targeted.
     [[nodiscard]] const std::optional<ScanTarget>& creature() const { return m_creature; }
     // Where the game starts now, metres from the planet's centre. A save from before the landing area moved (world
-    // generator 3) is brought here with its ship.
+    // generator 4) is brought here with its ship.
     void setHome(const dvec3& position) { m_home = position; }
     // Where the story's things are in this world. Not saved: they follow from the planet's seed.
     void setLandmarks(std::vector<Landmark> landmarks) { m_landmarks = std::move(landmarks); }

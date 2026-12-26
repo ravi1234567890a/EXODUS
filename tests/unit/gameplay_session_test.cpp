@@ -124,7 +124,7 @@ TEST_CASE("session: a save from before the landing area moved is brought there w
     const std::string path = (dir / "slot.sav").string();
     PlayerView there;
     there.position = dvec3(field.desc().radius + 12.0, 0.0, 0.0);
-    Session before(*content, field, 2, path);
+    Session before(*content, field, 3, path);
     ShipRecord ship;
     ship.position = there.position;
     ship.placed = true;
@@ -133,7 +133,7 @@ TEST_CASE("session: a save from before the landing area moved is brought there w
     REQUIRE(before.save().ok());
 
     const dvec3 home(0.0, 0.0, field.desc().radius + 40.0);
-    Session now(*content, field, 3, path);
+    Session now(*content, field, 4, path);
     now.setHome(home);
     auto loaded = now.load();
     REQUIRE(loaded.ok());
