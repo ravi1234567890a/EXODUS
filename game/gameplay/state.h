@@ -76,6 +76,7 @@ struct GameState {
     ShipRecord ship;
     PlayerRecord player;
     BikeRecord bike;
+    f64 skyTime = -1.0; // the star system's clock, seconds; negative if the save holds none
 };
 
 } // namespace exo::gameplay

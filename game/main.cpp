@@ -1,10 +1,8 @@
 // EXODUS. A planet to fly over, from orbit to the ground. "--scene materials" shows the renderer's test scene instead.
 #include "app/application.h"
 #include "audio/output.h"
+#include "body_world.h"
 #include "core/file.h"
-#include "play_view.h"
-#include "planet_view.h"
-#include "ship_mode.h"
 #include "sky_view.h"
 #include "story_sites.h"
 
@@ -44,35 +42,27 @@ private:
             // The mission files say what the planet has to make room for.
             auto content = gameplay::Content::load(dataDirectory());
             if (!content) return Error{content.error()};
-            const game::PlanetViewSettings view{
+            m_content = std::move(*content);
+            m_view = {
                 .seed = static_cast<u64>(settings.getInt("game.seed", 7)),
                 .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
                 .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5),
                 .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000)),
                 .sceneryTriangles = static_cast<u64>(settings.getInt("graphics.scenery_triangles", 6000000)),
-                .sites = game::siteRequests(*content)};
+                .sites = game::siteRequests(m_content)};
+            m_hud.loadFonts(assetDirectory() + "/fonts");
             // The planet's inertial frame and the surface that turns with it. The scene is built in the latter.
             const FrameId inertial = frames.create({});
-            const flight::PlanetFrames planetFrames{inertial, frames.create(inertial)};
-            auto planet = game::PlanetView::create(*renderer, *jobs, planetFrames.surface, assetDirectory(), view);
-            if (!planet) return Error{planet.error()};
-            m_planet = std::move(*planet);
-            auto sky = game::SkyView::create(*renderer, m_planet->surface().desc(), view.seed,
-                                             glm::normalize(m_planet->position()), settings);
+            m_planetFrames = {inertial, frames.create(inertial)};
+            if (const Status world = buildWorld(); !world) return Error{world.error()};
+            auto sky = game::SkyView::create(*renderer, m_world->planet().surface().desc(), m_view.seed,
+                                             glm::normalize(m_world->planet().position()), settings);
             if (!sky) return Error{sky.error()};
             m_sky = std::move(*sky);
-            m_planet->setSun(m_sky->sunDirection());
-            auto ship = game::ShipMode::create(*renderer, frames, planetFrames, *m_planet, input, settings,
-                                              assetDirectory());
-            if (!ship) return Error{ship.error()};
-            m_ship = std::move(*ship);
-            if (const Status bike = m_ship->loadBike(*renderer, assetDirectory()); !bike) return Error{bike.error()};
-            auto play = game::PlayView::create(input, settings, *m_planet, *renderer, std::move(*content),
-                                               assetDirectory(), userDataDirectory() + "/saves/slot1.sav");
-            if (!play) return Error{play.error()};
-            m_play = std::move(*play);
-            m_play->session().useShip();
-            m_ship->setHulls(m_play->hulls());
+            // For looking at the moon until the travel drive takes the player there.
+            if (settings.getBool("debug.start_on_moon", false))
+                if (const Status moved = goToMoon(); !moved) return Error{moved.error()};
+            m_world->planet().setSun(m_sky->sunDirection());
             if (!options.headless) startSound();
             return Ok{};
         }
@@ -100,6 +90,38 @@ private:
         return Ok{};
     }
 
+    Status buildWorld() {
+        auto world = game::BodyWorld::create({.renderer = *renderer,
+                                              .jobs = *jobs,
+                                              .frames = frames,
+                                              .planetFrames = m_planetFrames,
+                                              .input = input,
+                                              .settings = settings,
+                                              .hud = m_hud,
+                                              .assetDirectory = assetDirectory(),
+                                              .savePath = userDataDirectory() + "/saves/slot1.sav"},
+                                             m_view, m_content);
+        if (!world) return Error{world.error()};
+        m_world = std::move(*world);
+        return Ok{};
+    }
+
+    Status goToMoon() {
+        const universe::StarSystem& system = m_sky->system();
+        for (u32 i = 0; i < system.bodies.size(); ++i) {
+            if (system.bodies[i].parent != static_cast<i32>(system.home)) continue;
+            m_world.reset(); // two worlds do not fit in the renderer
+            m_view.airless = system.bodies[i].desc;
+            m_view.sites.clear();
+            m_sky->setBody(i);
+            // Down on the day side, with the sun well up and to one side, so that craters cast shadows.
+            const dvec3 sun = m_sky->sunDirection();
+            m_view.startUp = glm::normalize(sun + 1.2 * tangentFrame(sun).east);
+            return buildWorld();
+        }
+        return Error{"the home planet has no moon"};
+    }
+
     // The game is playable without sound, so a machine without a sound device only warns.
     void startSound() {
         m_sound.load(assetDirectory());
@@ -111,8 +133,8 @@ private:
     }
 
     void updateSound(f64 delta) {
-        gameplay::Session& session = m_play->session();
-        game::Heard heard = m_ship->heard();
+        gameplay::Session& session = m_world->play().session();
+        game::Heard heard = m_world->ship().heard();
         heard.scanning = session.scanProgress() > 0.0;
         m_sound.update(heard, delta);
         for (const gameplay::Notice::Type type : session.takeHeard()) {
@@ -124,15 +146,13 @@ private:
     void onStop() override {
         m_audio.reset();
         // tests/CMakeLists.txt fails planet_smoke on this message: a run that never draws the planet proves nothing.
-        if (m_planet && m_planet->patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
-        m_play.reset(); // it and the ship read the planet
-        m_ship.reset();
+        if (m_world && m_world->planet().patchesDrawn() == 0) LOG_ERROR("app", "the planet drew no patches");
         m_sky.reset();
-        m_planet.reset();
+        m_world.reset();
     }
 
     void onFixedUpdate(f64 step) override {
-        if (m_ship) m_ship->fixedUpdate(step);
+        if (m_world) m_world->ship().fixedUpdate(step);
     }
 
     // Mission files beside the program, where players can change them, else the source tree's.
@@ -148,36 +168,42 @@ private:
     }
 
     void onDebugUi() override {
-        if (!m_planet) return;
-        m_play->drawUi();
+        if (!m_world) return;
+        game::PlanetView& planet = m_world->planet();
+        m_world->play().drawUi();
         if (ImGui::Begin("Planet")) {
-            const auto s = m_planet->stats();
-            ImGui::Text("altitude %.0f m", m_planet->altitude());
-            ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", m_planet->patchesDrawn(), s.resident,
+            const auto s = planet.stats();
+            ImGui::Text("altitude %.0f m", planet.altitude());
+            ImGui::Text("patches: %u drawn, %u resident (%zu MB), %u refused", planet.patchesDrawn(), s.resident,
                         s.residentBytes >> 20, s.refused);
-            ImGui::Text("scenery: %zu objects", m_planet->objectsDrawn());
-            if (m_ship->freeCamera())
+            ImGui::Text("scenery: %zu objects", planet.objectsDrawn());
+            if (m_world->ship().freeCamera())
                 ImGui::TextUnformatted("W A S D: move, Q E: down and up, Shift: faster, right mouse: look");
         }
         ImGui::End();
-        m_ship->debugUi();
+        m_world->ship().debugUi();
     }
 
     void onHud() override {
-        if (m_play) m_play->drawHud(*m_ship, m_delta);
+        if (m_world) m_world->play().drawHud(m_world->ship(), m_delta);
     }
 
     void onUpdate(f64 delta, f64 alpha) override {
         m_delta = delta;
         const bool look = input.down("look.enable");
-        if (m_planet) {
+        if (m_world) {
+            game::PlanetView& planet = m_world->planet();
+            game::ShipMode& ship = m_world->ship();
             // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
-            const bool looking = look && m_ship->freeCamera();
+            const bool looking = look && ship.freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
-            m_sky->update(delta, glm::normalize(m_planet->position()));
-            m_planet->setSun(m_sky->sunDirection());
-            m_ship->update(input, window.get(), delta, alpha);
-            m_play->update(input, delta, *m_ship);
+            m_sky->update(delta, glm::normalize(planet.position()));
+            planet.setSun(m_sky->sunDirection());
+            ship.update(input, window.get(), delta, alpha);
+            game::PlayView& play = m_world->play();
+            play.setSkyTime(m_sky->time());
+            play.update(input, delta, ship);
+            if (const auto time = play.takeLoadedSkyTime()) m_sky->setTime(*time);
             return updateSound(delta);
         }
         if (window && look != m_looking) window->setMouseCaptured(m_looking = look);
@@ -192,11 +218,11 @@ private:
     }
 
     void onRender(render::RenderScene& scene) override {
-        if (m_planet) {
-            m_planet->render(scene, viewportSize().y, m_delta);
+        if (m_world) {
+            m_world->planet().render(scene, viewportSize().y, m_delta);
             m_sky->render(scene, viewportSize().y);
-            m_ship->render(scene);
-            return m_play->render(scene, viewportSize().y);
+            m_world->ship().render(scene);
+            return m_world->play().render(scene, viewportSize().y);
         }
         if (options.scene.empty()) return; // the planet failed to start, and the program is about to exit
         scene.camera.frame = m_frame;
@@ -224,10 +250,13 @@ private:
         return glm::angleAxis(m_yaw, dvec3(0, 1, 0)) * glm::angleAxis(m_pitch, dvec3(1, 0, 0));
     }
 
-    std::unique_ptr<game::PlanetView> m_planet;
-    std::unique_ptr<game::ShipMode> m_ship;
+    // What the world is built from. The content and settings are kept: travel builds it again.
+    gameplay::Content m_content;
+    game::PlanetViewSettings m_view;
+    flight::PlanetFrames m_planetFrames;
+    game::Hud m_hud;
+    std::unique_ptr<game::BodyWorld> m_world;
     std::unique_ptr<game::SkyView> m_sky;
-    std::unique_ptr<game::PlayView> m_play;
     game::Soundscape m_sound;
     std::unique_ptr<audio::AudioOutput> m_audio; // reads m_sound's mixer, so it goes first
     f64 m_delta = 0.0;

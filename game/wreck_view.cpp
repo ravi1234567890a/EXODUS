@@ -18,7 +18,7 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
                                                      std::span<const planet::PlacedSite> sites, f64 planetRadius) {
     auto anchors = Config::load(assetDirectory + "/models_anchors.ini");
     if (!anchors) return Error{anchors.error()};
-    std::unique_ptr<WreckView> view(new WreckView);
+    std::unique_ptr<WreckView> view(new WreckView(renderer));
     std::map<std::string, render::MaterialHandle> materials;
 
     for (const gameplay::Site& site : content.sites) {
@@ -83,7 +83,7 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
         std::vector<render::MaterialHandle> handles;
         for (const std::string& name : model->materials) {
             if (!materials.contains(name)) {
-                auto handle = loadModelMaterial(renderer, assetDirectory, name);
+                auto handle = view->m_assets.modelMaterial(assetDirectory, name);
                 if (!handle) return Error{handle.error()};
                 materials.emplace(name, *handle);
             }
@@ -99,7 +99,7 @@ Result<std::unique_ptr<WreckView>> WreckView::create(render::Renderer& renderer,
         for (const ModelLod& lod : model->variants.at(0).lods) {
             Level level{lod.error, {}};
             for (const ModelSubmesh& submesh : lod.submeshes) {
-                auto mesh = renderer.meshes().add(submeshData(lod, submesh));
+                auto mesh = view->m_assets.mesh(submeshData(lod, submesh));
                 if (!mesh) return Error{mesh.error()};
                 level.parts.push_back({*mesh, handles.at(submesh.material)});
             }

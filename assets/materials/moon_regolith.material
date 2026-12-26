@@ -1,0 +1,11 @@
+# The moon: the dust plains. A sourced texture of the gravel_stones set, tinted grey; source and license: ASSET_LICENSES.md
+[material]
+base_color = 1.6 1.6 1.65
+metallic = 0
+tile_metres = 2
+height_metres = 0.03786   # estimated from the normal map
+[textures]
+base_color = textures/gravel_stones/albedo.ktx2
+normal = textures/gravel_stones/normal.ktx2
+orm = textures/gravel_stones/orm.ktx2
+height = textures/gravel_stones/height.ktx2
