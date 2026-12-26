@@ -1,6 +1,7 @@
 #include "../unit/terrain_test_surface.h"
 #include "render_fixture.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -363,8 +364,21 @@ TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air f
     // Night.
     f.scene.sunDirection = glm::normalize(vec3(1, -1, 0));
     f.scene.exposureEv100 = 15.0f;
-    const vec3 night = pixel(f.render(kSize), middleX, middleY);
-    CHECK(std::max({night.x, night.y, night.z}) < 0.02f);
+    const Picture dark = f.render(kSize);
+    // Most of the night sky is nearly black, and some of it is stars.
+    const auto blocksOf = [&](const Picture& p, u32 left, u32 top, u32 side) {
+        std::vector<f32> brightest;
+        for (u32 y = top; y < top + side; ++y)
+            for (u32 x = left; x < left + side; ++x) {
+                const vec3 c = pixel(p, x, y);
+                brightest.push_back(std::max({c.x, c.y, c.z}));
+            }
+        std::sort(brightest.begin(), brightest.end());
+        return brightest;
+    };
+    const std::vector<f32> sky = blocksOf(dark, middleX - 30, middleY - 30, 60);
+    CHECK(sky[sky.size() / 2] < 0.06f);
+    CHECK(sky.back() > sky[sky.size() / 2] + 0.1f);
 
     // From space, sun behind the camera: air shows just outside the planet's edge, and not far from it.
     f.scene.sunDirection = {0.0f, 0.0f, 1.0f};
@@ -377,8 +391,9 @@ TEST_CASE("atmosphere: blue by day, red at sunset, dark at night, a rim of air f
     const vec3 rim = pixel(space, middleX, middleY - static_cast<u32>(rows + 0.5));
     CHECK(rim.z > 0.05f);
     CHECK(rim.z > rim.x);
-    const vec3 corner = pixel(space, 2, 2);
-    CHECK(std::max({corner.x, corner.y, corner.z}) < 0.01f);
+    // Black but for stars.
+    const std::vector<f32> corner = blocksOf(space, 1, 1, 7);
+    CHECK(corner[corner.size() / 2] < 0.01f);
     // Over the middle of the planet's disc there is haze, though nothing was drawn under it.
     CHECK(pixel(space, middleX, middleY).z > 0.02f);
 }

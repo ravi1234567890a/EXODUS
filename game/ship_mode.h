@@ -74,8 +74,9 @@ public:
 
 private:
     ShipMode(render::Renderer& renderer, FrameTree& frames, flight::PlanetFrames planetFrames, PlanetView& view)
-        : m_assets(renderer), m_frames(frames), m_planetFrames(planetFrames), m_view(view), m_surface(view.sharedSurface()),
-          m_ship(*m_surface, frames, planetFrames), m_walker(*m_surface), m_bike(*m_surface) {}
+        : m_assets(renderer), m_frames(frames), m_planetFrames(planetFrames), m_view(view),
+          m_surface(view.sharedSurface()), m_ship(*m_surface, frames, planetFrames), m_walker(*m_surface),
+          m_bike(*m_surface) {}
 
     static constexpr f64 kBoardReach = 4.0;   // metres from the hatch
     static constexpr f64 kWreckSeconds = 4.0; // a wreck is left to be seen before it is replaced

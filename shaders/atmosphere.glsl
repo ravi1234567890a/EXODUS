@@ -125,4 +125,11 @@ bool atmosphereSegment(Atmosphere a, vec3 origin, vec3 direction, out float tMin
     return tMax > tMin;
 }
 
+// Starlight and moonlight, as the uniform luminance of the night sky. Far brighter than the real thing, which at the
+// game's daylight exposure would be black; eyes adjust to the night and a screen cannot make them.
+const vec3 kNightSky = vec3(4500.0, 5800.0, 8500.0);
+
+// 0 in daylight to 1 in the night, by the sine of the sun's height.
+float nightShare(float sunHeight) { return 1.0 - smoothstep(-0.2, 0.08, sunHeight); }
+
 #endif

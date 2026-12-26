@@ -90,7 +90,7 @@ float density(Clouds c, vec3 p, float detail, float footprint) {
     float rise = clamp((fractal(q / kTowerSize, 2, kTowerSize / (16.0 * footprint)) - 0.5) * 4.5 + 0.55, 0.0, 1.0);
     float top = mix(0.45, 1.0, rise);
     float profile = smoothstep(0.0, 0.08, height) * smoothstep(top, 0.45 * top, height);
-    if (profile <= 1.0 - coverage) return 0.0; // no shape reaches the threshold here
+    if (profile <= 0.9 - coverage) return 0.0; // no shape reaches the threshold here, lumps and all
     // Only two octaves decide where a cloud is, so that none breaks up into scraps; rounded lumps are then raised on
     // it, as large as a third of the cloud.
     float shape = clamp((fractal(q / kShapeSize, 2, kShapeSize / (8.0 * footprint)) - 0.5) * 1.8 + 0.55, 0.0, 1.0);
@@ -213,6 +213,7 @@ void main() {
             vec3 sky = readTable(frame.skyLightLut, sunAltitudeParameters(a, r, mu), kSkyLightSize) *
                        frame.sunIlluminance * mix(0.55, 1.25, sqrt(height));
             sky += sunlight * max(mu, 0.0) * 0.02 * (1.0 - height);
+            sky += kNightSky * 0.35 * nightShare(mu);
             float absorbed = 1.0 - exp(-extinction * dt);
             float weight = through * absorbed;
             light += weight * (sunlight * scattered + sky);

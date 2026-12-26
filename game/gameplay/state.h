@@ -72,6 +72,13 @@ struct GameState {
     std::vector<std::string> radio;                      // lines heard, oldest first
     std::string job;     // the job taken, or empty
     i64 jobProgress = 0; // towards what it asks
+    // The relay station. What was sold and which contracts are used up are forgotten when the market moves on.
+    i64 marketPeriod = 0;
+    std::map<std::string, i64> sold;     // item -> units sold this period
+    std::set<std::string> contractsDone; // taken this period
+    std::string contract;                // the contract taken, or empty
+    i64 contractSize = 1;                // times its base amount
+    i64 contractProgress = 0;            // scans made
     HeatState heat;
     ShipRecord ship;
     PlayerRecord player;
