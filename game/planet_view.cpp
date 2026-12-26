@@ -2,6 +2,7 @@
 
 #include "planet/crater_surface.h"
 #include "planet/desert_surface.h"
+#include "planet/ice_surface.h"
 
 #include "core/profiler.h"
 #include "core/random.h"
@@ -48,9 +49,14 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
                                                        const PlanetViewSettings& settings) {
     std::unique_ptr<PlanetView> view(new PlanetView(renderer, frame));
     std::vector<std::string> biomes;
-    view->m_living = !settings.airless && !settings.desert;
+    view->m_living = !settings.airless && !settings.desert && !settings.ice;
     view->m_dusty = settings.desert.has_value();
-    if (settings.desert) {
+    view->m_icy = settings.ice.has_value();
+    view->m_iceExposure = static_cast<f32>(13.9 + std::log2(std::max(settings.sunlight, 0.01)));
+    if (settings.ice) {
+        view->m_surface = std::make_shared<planet::IceSurface>(*settings.ice);
+        for (const char* name : planet::kIceBiomeNames) biomes.emplace_back(name);
+    } else if (settings.desert) {
         view->m_surface = std::make_shared<planet::DesertSurface>(*settings.desert);
         for (const char* name : planet::kDesertBiomeNames) biomes.emplace_back(name);
     } else if (settings.airless) {
@@ -71,7 +77,8 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
 
     renderer.terrain().setTopology(view->m_cells);
     renderer.terrain().setBudget(kPatchStore);
-    const char* table = settings.desert    ? "terrain/desert.biomes"
+    const char* table = settings.ice       ? "terrain/ice.biomes"
+                        : settings.desert  ? "terrain/desert.biomes"
                         : settings.airless ? "terrain/moon.biomes"
                                            : "terrain/earthlike.biomes";
     auto materials = render::loadBiomeMaterials(renderer, assetDirectory, table, biomes);
@@ -93,10 +100,12 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
                                          .sink = view.get()});
 
     if (!settings.airless) {
-        auto scenery = settings.desert
-                           ? Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory,
-                                             "desert.scatter", planet::kDesertBiomeNames)
-                           : Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory);
+        auto scenery =
+            settings.ice      ? Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory,
+                                                "ice.scatter", planet::kIceBiomeNames)
+            : settings.desert ? Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory,
+                                                "desert.scatter", planet::kDesertBiomeNames)
+                              : Scenery::create(renderer, *view->m_scheduler, *view->m_surface, assetDirectory);
         if (!scenery) return Error{scenery.error()};
         view->m_scenery = std::move(*scenery);
         view->m_scenery->view.maxParts = settings.sceneryInstances;
@@ -244,10 +253,22 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
         scene.atmosphere.miePhaseG = 0.7f;
         scene.atmosphere.ozoneAbsorption = vec3(0.0f);
     }
+    if (m_icy) {
+        // Little air and little in it: a deep blue overhead that pales at the horizon.
+        scene.atmosphere.height = static_cast<f32>(m_surface->desc().atmosphereHeight);
+        scene.atmosphere.rayleighScattering = vec3(2.0e-6f, 5.0e-6f, 12.0e-6f);
+        scene.atmosphere.rayleighScaleHeight = 6000.0f;
+        scene.atmosphere.mieScattering = 3.0e-6f;
+        scene.atmosphere.mieAbsorption = 0.3e-6f;
+        scene.atmosphere.mieScaleHeight = 1500.0f;
+        scene.atmosphere.miePhaseG = 0.75f;
+        scene.atmosphere.ozoneAbsorption = vec3(0.0f);
+    }
     scene.clouds.enabled = m_living;
     scene.ambientLuminance = air ? vec3(0.0f) : vec3(600.0f);
     scene.exposureEv100 = 14.0f; // a stop brighter than the renderer's sunny-day 15, so that daytime reads as day
     if (m_dusty) scene.exposureEv100 = 12.8f; // further from the sun, over dark ground: open up to match
+    if (m_icy) scene.exposureEv100 = m_iceExposure;
 
     m_uploadsLeft = kUploadsPerFrame;
     const terrain::LodView view{m_position,

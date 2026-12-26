@@ -1,0 +1,11 @@
+# The ice moon: steep ice and frosted crag, tinted cold. A sourced texture of the marble_cliff_05 set; source and license: ASSET_LICENSES.md
+[material]
+base_color = 0.90 1.15 1.45
+metallic = 0
+tile_metres = 8
+height_metres = 0.19
+[textures]
+base_color = textures/marble_cliff_05/albedo.ktx2
+normal = textures/marble_cliff_05/normal.ktx2
+orm = textures/marble_cliff_05/orm.ktx2
+height = textures/marble_cliff_05/height.ktx2

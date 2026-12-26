@@ -123,3 +123,17 @@ materials tint a photographed set so that they sit together, all at about 2 m a 
 The hull is `blue_metal_plate`, replacement panels `rusty_metal_sheet` and trim `rusty_metal_03` (2026-12-26). They replaced flat
 tints over `Metal063`, which looked like plain plastic in the game. `green_metal_rust` was tried beside the blue plate and read
 flatter. ambientCG's painted metals were not used: they are fully procedural.
+
+## The ice moon's ground
+
+All CC0 (Poly Haven and ambientCG); authors and links are in `ASSET_LICENSES.md`. Nothing is generated: the `ice_*`
+materials tint a photographed set. Neither source has a photographed ice surface (ambientCG's ice is made in software),
+so the frozen sea is a finely veined pale stone tinted blue-white.
+
+| Ground (`terrain/ice.biomes`) | Texture set | Tint |
+|---|---|---|
+| Snowfields | `Snow006` | none |
+| Frozen sea | `marble_cliff_05` | blue-white (`ice_sheet`) |
+| Moraine and rock flats | `snow_03` | none |
+| Steep ice | `marble_cliff_05` | cold grey (`ice_cliff`) |
+| Bare rock of the ranges | `dark_rock_02` | cold (`ice_rock`) |

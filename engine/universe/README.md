@@ -11,6 +11,7 @@ exactly as given; everything else follows from the seed.
 | Next out | A barren planet with thin air and at most 6 m/s^2 of gravity: the desert world the game lands on |
 | Next planet out | Always solid and landable, so there is somewhere near to fly on to |
 | Further out | A gas giant (not landable), then up to two more planets, each ice or gas, with moons |
+| Ice moon | The first gas giant's innermost moon has thin air: the frozen world the game lands on |
 
 `StarSystem` answers where a body is (`state`), how its frame moves for `FrameTree` (`frameMotion`), where the sun is in
 a surface's sky (`sunDirection`) and how bright it is (`sunlight`).

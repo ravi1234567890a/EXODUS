@@ -6,6 +6,7 @@
 #include "world/frames.h"
 #include "world/planet.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,13 @@ struct StarSystem {
     Star star;
     std::vector<Body> bodies; // planets from the star outwards, each followed by its moons
     u32 home = 0;             // index of the home planet
+    // The frozen world the game lands on: the innermost moon of the first gas giant. It has thin air.
+    std::optional<u32> iceMoon;
+
+    // The planet a moon circles; a planet itself.
+    [[nodiscard]] u32 planetOf(u32 body) const {
+        return bodies[body].parent >= 0 ? static_cast<u32>(bodies[body].parent) : body;
+    }
 
     // Place and velocity relative to the star, in system axes.
     [[nodiscard]] OrbitState state(u32 body, f64 seconds) const;
