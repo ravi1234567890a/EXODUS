@@ -52,6 +52,8 @@ public:
     Session(const Content& content, const PlanetSurface& surface, u32 generatorVersion, std::string savePath);
 
     void newGame();
+    // For a body with no minerals to find: the ones known so far are the home planet's.
+    void setBarren() { m_barren = true; }
     // `creature` is the animal nearest the middle of the view, if the world has one there.
     void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,
                 const std::optional<ScanTarget>& creature = std::nullopt);
@@ -140,6 +142,7 @@ private:
     bool m_crate = false;
     bool m_hasShip = false;
     bool m_inOrbit = false;
+    bool m_barren = false;
 };
 
 } // namespace exo::gameplay

@@ -120,7 +120,7 @@ void Session::update(const PlayerView& view, const PlayerButtons& buttons, f64 s
 
 void Session::refreshNearby(const dvec3& position) {
     const PlanetDesc& planet = m_surface.desc();
-    if (planet.atmosphereHeight <= 0.0) return; // the minerals known so far are the home planet's
+    if (m_barren) return;
     const f64 radius = glm::length(position);
     if (radius - planet.radius > planet.maxElevation + kRefreshHeight) return;
     const dvec3 direction = position / radius;
