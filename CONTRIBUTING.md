@@ -17,6 +17,12 @@ ctest --test-dir build/linux-release --output-on-failure
 CPU-only work needs neither a GPU nor a shader compiler run: `cmake --build build/linux-release --target exodus_tests`.
 Before merging, tests must also pass with `linux-asan`, and with `linux-tsan` for anything that uses threads.
 
+## Keep the README current
+
+Every finished piece of work updates [README.md](README.md) before it counts as done, however small the change: what
+works, what does not, the controls, and the pictures if the game looks different. Pictures come only from real runs of
+the game, with their commands in [docs/images/README.md](docs/images/README.md).
+
 ## Conventions
 
 - C++20, namespace `exo`. A team module uses a nested namespace: `exo::terrain`, `exo::streaming`.
