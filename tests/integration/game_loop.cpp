@@ -301,15 +301,30 @@ private:
                 next(Step::BackToShip);
                 break;
             }
-            m_at = mark->interactable;
+            if (m_at != mark->interactable) m_at = mark->interactable, m_inLine = false;
             if (m_trail.empty() || glm::distance(m_planet->position(), m_trail.back()) > 2.0)
                 m_trail.push_back(m_planet->position()); // the way back out
-            // The way in is on one side. If walking straight at it gets nowhere, go round and try from another.
-            const u32 turn = m_inStep / 500, part = m_inStep % 500;
+            // The way in is at one end, in line with the thing to use: get in line outside it, then walk straight in.
+            f64 heading = 0.0;
+            for (const planet::PlacedSite& site : m_planet->sites())
+                if (site.id == mark->site) heading = site.heading;
             const TangentFrame there = tangentFrame(glm::normalize(mark->usePoint));
-            const f64 side = 0.7853981633974483 * static_cast<f64>(turn * 3);
-            const dvec3 ring = mark->usePoint + (there.north * std::cos(side) + there.east * std::sin(side)) * 28.0;
-            if (turn > 0 && part < 250 && glm::distance(m_planet->position(), ring) > 4.0) walkTowards(ring);
+            const dvec3 out = -(there.north * std::cos(heading) + there.east * std::sin(heading));
+            const dvec3 across = glm::cross(out, glm::normalize(mark->usePoint));
+            const dvec3 from = m_planet->position() - mark->usePoint;
+            const f64 along = glm::dot(from, out), aside = glm::dot(from, across);
+            const dvec3 door = mark->usePoint + out * 40.0;
+            m_inLine = m_inLine || glm::distance(m_planet->position(), door) < 3.0;
+            // The ship may be parked between its hatch and there: then round the nose first.
+            const gameplay::ShipRecord parked = m_ship->record();
+            const dvec3 me = glm::inverse(parked.orientation) * (m_planet->position() - parked.position);
+            const dvec3 goal = glm::inverse(parked.orientation) * (door - parked.position);
+            if (!m_inLine && goal.x > 8.0 && me.x < -1.5 && std::abs(me.z) < 14.0)
+                walkTowards(parked.position +
+                            parked.orientation * dvec3(me.z > -10.0 ? -7.0 : 10.0, -1.0, -12.0));
+            else if (!m_inLine && along < 30.0) // still beside the wreck: keep clear of its side
+                walkTowards(door + across * (aside < 0.0 ? -18.0 : 18.0));
+            else if (!m_inLine) walkTowards(door);
             else if (glm::distance(m_planet->position(), mark->usePoint) > 4.0) walkTowards(mark->usePoint);
             else {
                 lookAt(mark->usePoint);
@@ -556,6 +571,7 @@ private:
     u32 m_sinceTrail = 0;
     bool m_clear = false; // walking round the ship: out past the wing
     std::string m_at; // the interactable being walked to
+    bool m_inLine = false; // outside the wreck's way in, or already past there
     std::vector<dvec3> m_trail;
     f64 m_best = 0.0;
     f64 m_delta = 0.0;

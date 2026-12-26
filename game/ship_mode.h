@@ -86,7 +86,7 @@ private:
     void stepWalker(f64 step);
     void stepBike(f64 step);
     void stepOff(); // puts the walker down beside the bike
-    void gatherObstacles(const dvec3& near, f64 radius); // rocks, plants and the ship
+    void gatherObstacles(const dvec3& near, f64 radius); // rocks, plants, wrecks and the ship
     void rideCamera(f64 alpha);
     void replaceWreck();
 
@@ -122,6 +122,8 @@ private:
     std::vector<scatter::Solid> m_solids;    // reused every step
     std::vector<flight::Obstacle> m_obstacles;
     std::vector<flight::Hull> m_hulls;
+    std::vector<flight::Hull> m_solidHulls;     // the wrecks and the ship, as of this step
+    physics::Collider m_shipHull, m_shipGear;   // empty without the ship's collision file
     std::vector<gameplay::ShipEvent> m_boarding; // events the flight model does not know of
     f64 m_time = 0.0;
     bool m_coreFromStart = false;

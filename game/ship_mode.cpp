@@ -23,7 +23,7 @@ render::MeshData meshOf(const flight::Shape& shape) {
     return mesh;
 }
 
-// The ship's body as far as a walker is concerned: the fuselage, from nose to tail. One can walk under the wings.
+// Without the ship's collision boxes, its body is a row of posts from nose to tail.
 constexpr f64 kHull[] = {-5.0, -3.0, -1.0, 1.0, 3.0, 5.0}; // metres along the body
 
 gameplay::ShipEvent toGameplay(flight::ShipEventType type) {
@@ -109,6 +109,12 @@ Status ShipMode::loadBike(render::Renderer& renderer, const std::string& assetDi
 Status ShipMode::loadShipModel(render::Renderer& renderer, const std::string& assetDirectory) {
     auto model = loadModel(assetDirectory + "/models/ship.emodel");
     if (!model) return Error{model.error()};
+    if (auto solid = physics::loadColliders(assetDirectory + "/collision/ship.ini"); !solid)
+        LOG_WARN("ship", "solid only roughly: {}", solid.error());
+    else {
+        m_shipHull = std::move((*solid)["hull"]);
+        m_shipGear = std::move((*solid)["gear"]);
+    }
     std::vector<render::MaterialHandle> materials;
     for (const std::string& name : model->materials) {
         auto material = loadModelMaterial(renderer, assetDirectory, name);
@@ -150,7 +156,14 @@ void ShipMode::gatherObstacles(const dvec3& near, f64 radius) {
     m_view.solidsNear(near, radius, m_solids);
     m_obstacles.clear();
     for (const scatter::Solid& s : m_solids) m_obstacles.push_back({s.base, s.radius, s.height});
+    m_solidHulls = m_hulls;
     const KinematicState ship = m_ship.surfaceState();
+    if (!m_shipHull.boxes.empty()) {
+        m_solidHulls.push_back({&m_shipHull, ship.position, ship.orientation});
+        if (m_ship.gearDown() && !m_shipGear.boxes.empty())
+            m_solidHulls.push_back({&m_shipGear, ship.position, ship.orientation});
+        return;
+    }
     for (const f64 along : kHull) {
         const dvec3 middle = ship.position + ship.orientation * dvec3(0.0, 0.0, along);
         const dvec3 up = glm::normalize(middle);
@@ -164,13 +177,13 @@ void ShipMode::stepWalker(f64 step) {
         const dvec3 up = glm::normalize(m_bike.position());
         m_obstacles.push_back({m_bike.position() - up * flight::Bike::kRideHeight, 0.7, 1.4});
     }
-    m_walker.step(m_walk, m_obstacles, step, m_hulls);
+    m_walker.step(m_walk, m_obstacles, step, m_solidHulls);
     m_walk.jump = false;
 }
 
 void ShipMode::stepBike(f64 step) {
     gatherObstacles(m_bike.position(), 8.0);
-    m_bike.step(m_ride, m_obstacles, step, m_hulls);
+    m_bike.step(m_ride, m_obstacles, step, m_solidHulls);
     m_ride.hop = false;
     // The walker is carried along, so that everything that asks where the player is gets the answer.
     m_walker.place(m_bike.position(), m_bike.facing(), 0.0);

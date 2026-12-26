@@ -46,7 +46,7 @@ Rebind any `ship.*` action under `[bindings]` in `settings.ini`.
 
 - Lakes and rivers: contact uses the sea level until `SurfaceSample::waterElevation` lands.
 - Water is a solid surface you cannot step out onto.
-- The hull is a stand-in shape until `ship.emodel` is on main. Tuning numbers have not been play-tested.
+- Tuning numbers have not been play-tested.
 - Terrain avoidance looks along the current velocity, so a cliff face met at full speed can still be hit.
 - Rocks and plants have no collision.
 
@@ -57,6 +57,8 @@ stopped by upright cylinders (the fuselage, and scatter kinds marked `solid` in 
 B (gamepad Start) gets out of a landed ship and back in beside the hatch. The `foot.*` actions of gameplay work
 whenever the player is not at the ship's controls, and saves record whether the player was on foot.
 A wrecked ship is replaced, parked near the wreck, after a few seconds.
+On foot and on the bike the parked ship is solid with the boxes of its model (`assets/collision/ship.ini`, the gear
+too when it is down). Without that file it is a row of posts along the fuselage.
 The wrecks are solid to the walker (`Hull`, from the boxes in `assets/collision`): walls stop them, decks carry them.
 The ship does not collide with wrecks yet.
 
