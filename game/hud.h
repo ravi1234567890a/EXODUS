@@ -56,6 +56,7 @@ private:
     bool m_wasOnFoot = false;
     bool m_wasRiding = false;
     bool m_helpPinned = false;
+    float m_leftBottom = 0, m_rightBottom = 0; // how far down the top readouts reached last frame, pixels
 };
 
 } // namespace exo::game

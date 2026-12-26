@@ -221,7 +221,8 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     if (data.options.empty() && !data.ship.freeCamera)
         for (const gameplay::Offer& o : m_session->services())
             data.services.emplace_back(o.text, o.refusal);
-    if (!data.ship.riding) data.prompt = m_session->prompt();
+    // What the prompt offers is only done on foot: in the pilot's seat or the saddle those keys do nothing.
+    if ((data.ship.onFoot && !data.ship.riding) || data.ship.freeCamera) data.prompt = m_session->prompt();
     data.scanProgress = m_session->scanProgress();
     data.messages.assign(m_session->messages().begin(), m_session->messages().end());
     data.messageCount = m_session->messageCount();
