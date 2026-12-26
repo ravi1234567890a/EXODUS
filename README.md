@@ -92,8 +92,9 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 
 - **Performance on a graphics card is unknown.** The goal is 60 frames a second at 2560x1600 on an RTX 5060 laptop.
   [PERFORMANCE.md](PERFORMANCE.md) explains how to measure it.
-- Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
-  camera.
+- Nobody has played it on a graphics card. It was played with keyboard and mouse input on a software renderer: the
+  home planet story to orbit, and trips to the moon and the desert planet (not yet the ice moon or the shipyard). Automated scripts also play the story, partly
+  moving between places with a debug camera.
 - The sound has not been listened to and gamepads have not been tested.
 - The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
@@ -150,7 +151,7 @@ The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted pla
 
 - **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.
 - **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
-- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
+- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises. After a guard catches you, you have 15 seconds to get clear before anything looks again.
 - **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
 - **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone, the ice moon methane clathrate and cryolite. The station buys all six, and always lists one contract for one of them.
 

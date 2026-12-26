@@ -330,3 +330,16 @@ TEST_CASE("session: the station's market is on the number keys only while the sh
     game.update(view, {}, 0.1);
     CHECK_FALSE(hasStation());
 }
+
+TEST_CASE("session: arriving on another world does not replay the start of the game") {
+    auto content = Content::load(EXO_GAME_DATA_DIR);
+    REQUIRE(content.ok());
+    const Field field;
+    const auto dir = std::filesystem::temp_directory_path() / "exodus_test_adopt";
+    Session there(*content, field, 2, (dir / "slot.sav").string());
+    REQUIRE(!there.messages().empty()); // a new game's radio call and first objective
+    there.adopt(there.rules().state());
+    CHECK(there.messages().empty());
+    there.post("Arrived");
+    CHECK(there.messages().size() == 1);
+}
