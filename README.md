@@ -137,6 +137,8 @@ The second line downloads about 1.5 GB of textures and models, which are not sto
 them the planet is drawn in plain colours. Linux builds are used for development and tests; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+The in-game display has a compass strip with a tick for each marked place, speed and height scales either side of the ship, your objective, money and cargo, and the radio offers on the right. The main controls show in the bottom right corner for a while (H shows them all), and Esc opens a pause menu with the full list, save, load and quit.
+
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 
 ## Missions and jobs
