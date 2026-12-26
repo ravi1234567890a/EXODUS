@@ -3,6 +3,7 @@
 //
 // Gameplay contract: call setPilot() when the player boards or leaves, canDisembark() / exitPoint() / hatchPosition()
 // for the hand-over, events() for missions and Heat, state() / restore() for saves, and set `upgrades`.
+#include "flight/station.h"
 #include "physics/contact.h"
 #include "world/frames.h"
 #include "world/planet.h"
@@ -87,8 +88,12 @@ public:
     [[nodiscard]] bool hasPilot() const { return m_pilot; }
     void toggleGear();
     void setAssist(bool on) { m_assist = on; }
-    // A place assisted flight slows down for, such as a berth, in the surface frame; nothing to fly freely.
-    void setApproach(const std::optional<dvec3>& target) { m_approach = target; }
+    // The station overhead: the ship cannot pass through it, and with `slowForBerth` assisted flight slows down on
+    // the way to its berth.
+    void setStation(const std::optional<StationSite>& station, bool slowForBerth) {
+        m_station = station;
+        m_slowForBerth = slowForBerth;
+    }
     [[nodiscard]] bool assist() const { return m_assist; }
 
     // Places the ship, at rest relative to the ground, `clearance` metres above it, level and facing `heading`
@@ -156,7 +161,8 @@ private:
     bool m_grounded = false; // has landed and not yet left the ground: one Landed and one TookOff per visit
     f64 m_touchSpeed = 0;    // m/s, the hardest contact of the landing in progress
     bool m_assist = true;
-    std::optional<dvec3> m_approach; // surface frame
+    std::optional<StationSite> m_station;
+    bool m_slowForBerth = false;
     bool m_pilot = true;
     bool m_inAir = false;
 };

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace exo::flight {
 
@@ -21,7 +22,64 @@ f64 approachSpeed(f64 distance) {
 }
 
 bool canDock(const StationSite& station, const dvec3& position, f64 speed) {
-    return glm::distance(station.berth, position) <= kDockRange && speed <= kDockSpeed;
+    // Not from above, where the clamps would draw the ship through the station.
+    const f64 height = (glm::conjugate(station.orientation) * (position - station.position)).y;
+    return height <= kStationBerth.y + 3.0 && glm::distance(station.berth, position) <= kDockRange &&
+           speed <= kDockSpeed;
+}
+
+f64 collide(const StationSite& station, const dvec3& from, KinematicState& ship) {
+    if (!station.solid) return 0.0;
+    // The ship as balls, body axes: nose, cabin, middle, tail, the two engines and the wing tips.
+    struct Ball {
+        dvec3 at;
+        f64 radius;
+    };
+    static constexpr Ball kShip[] = {{{0.0, -0.4, -6.0}, 1.0}, {{0.0, 0.0, -3.5}, 1.5},  {{0.0, 0.2, 0.0}, 1.8},
+                                     {{0.0, 0.2, 4.2}, 1.8},   {{-3.0, -0.2, 1.2}, 0.9}, {{3.0, -0.2, 1.2}, 0.9},
+                                     {{-3.0, -0.2, 4.4}, 0.9}, {{3.0, -0.2, 4.4}, 0.9},  {{-5.2, -0.45, 3.0}, 0.4},
+                                     {{5.2, -0.45, 3.0}, 0.4}};
+    const dquat toModel = glm::conjugate(station.orientation);
+    f64 hardest = 0.0;
+    const auto stop = [&](const dvec3& normal) {
+        const f64 into = -glm::dot(ship.velocity, normal);
+        if (into <= 0.0) return;
+        ship.velocity += normal * into;
+        hardest = std::max(hardest, into);
+    };
+    // Swept first, so that nothing is jumped over at speed.
+    const dvec3 travel = ship.position - from;
+    if (const f64 length = glm::length(travel); length > 0.5) {
+        const dvec3 way = toModel * (travel / length);
+        f64 first = length;
+        std::optional<dvec3> normal;
+        for (const Ball& b : kShip) {
+            const dvec3 start = toModel * (from + ship.orientation * b.at - station.position);
+            if (const auto hit = physics::raycast(*station.solid, start, way, first + b.radius);
+                hit && hit->distance - b.radius < first) {
+                first = std::max(0.0, hit->distance - b.radius);
+                normal = station.orientation * hit->normal;
+            }
+        }
+        if (normal) {
+            ship.position = from + travel * (first / length);
+            stop(*normal);
+        }
+    }
+    for (int round = 0; round < 4; ++round) {
+        bool free = true;
+        for (const Ball& b : kShip) {
+            const dvec3 centre = toModel * (ship.position + ship.orientation * b.at - station.position);
+            const auto push = physics::pushSphere(*station.solid, centre, b.radius);
+            if (!push) continue;
+            const dvec3 normal = station.orientation * push->normal;
+            ship.position += normal * push->depth;
+            stop(normal);
+            free = false;
+        }
+        if (free) break;
+    }
+    return hardest;
 }
 
 KinematicState dockingPose(const StationSite& station, const KinematicState& from, f64 seconds) {

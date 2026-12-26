@@ -81,7 +81,7 @@ TEST_CASE("station: a ship left alone beside it stays beside it") {
 
 TEST_CASE("station: full throttle at the berth slows the ship enough to dock") {
     Approach a(8000.0);
-    a.ship.setApproach(a.station.berth);
+    a.ship.setStation(a.station, true);
     for (int i = 0; i < 1200 && !canDock(a.station, a.ship.surfaceState().position, a.speed()); ++i) a.run(0.1, 1.0);
     CHECK(canDock(a.station, a.ship.surfaceState().position, a.speed()));
     CHECK(a.time < 90.0);
@@ -93,7 +93,7 @@ TEST_CASE("station: full throttle at the berth slows the ship enough to dock") {
 
 TEST_CASE("station: flying away from the berth is not held back") {
     Approach a(100.0);
-    a.ship.setApproach(a.station.berth);
+    a.ship.setStation(a.station, true);
     a.run(10.0, -0.25);
     CHECK(a.speed() > 60.0);
 }
@@ -108,4 +108,45 @@ TEST_CASE("station: the clamps ease the ship into the berth") {
     const KinematicState end = dockingPose(s, from, kDockSeconds);
     CHECK(glm::distance(end.position, s.berth) < 1e-6);
     CHECK(glm::length(end.velocity) == 0.0);
+}
+
+TEST_CASE("station: the ship cannot fly through it, however fast") {
+    Approach a(100.0);
+    // A plate 4 m thick across the middle of the station, well above the berth.
+    const physics::Collider plate = physics::Collider::fromBoxes({{dvec3(0.0), dvec3(30.0, 2.0, 30.0), {1, 0, 0, 0}}});
+    StationSite site = a.station;
+    site.solid = &plate;
+    const dvec3 up = glm::normalize(site.position);
+    KinematicState ship;
+    ship.orientation = a.ship.surfaceState().orientation;
+    ship.velocity = up * 2000.0;
+    ship.position = site.position + up * 60.0; // a step that would carry it clean past
+    const f64 into = collide(site, site.position - up * 60.0, ship);
+    CHECK(into == doctest::Approx(2000.0));
+    CHECK(glm::dot(ship.position - site.position, up) < -2.0);
+    CHECK(glm::dot(ship.velocity, up) == doctest::Approx(0.0).epsilon(1e-6));
+
+    KinematicState clear = ship;
+    clear.position = site.berth;
+    clear.velocity = up * 5.0;
+    CHECK(collide(site, site.berth, clear) == 0.0);
+    CHECK(glm::distance(clear.position, site.berth) < 1e-9);
+}
+
+TEST_CASE("station: flying into it stops the ship and damages it") {
+    Approach a(300.0);
+    const physics::Collider plate = physics::Collider::fromBoxes({{dvec3(0.0), dvec3(60.0, 5.0, 60.0), {1, 0, 0, 0}}});
+    StationSite site = a.station;
+    site.solid = &plate;
+    a.ship.setStation(site, false);
+    a.run(15.0, 1.0);
+    const dvec3 up = glm::normalize(site.position);
+    CHECK(glm::dot(a.ship.surfaceState().position - site.position, up) < 0.0);
+    CHECK(a.ship.hull() < 1.0);
+}
+
+TEST_CASE("station: the clamps do not reach a ship above it") {
+    const Smooth surface;
+    const StationSite s = stationAbove(surface.desc(), dvec3(1, 0, 0));
+    CHECK_FALSE(canDock(s, s.berth + glm::normalize(s.berth) * 60.0, 0.0));
 }

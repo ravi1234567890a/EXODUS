@@ -1,7 +1,6 @@
 #include "flight/ship.h"
 
 #include "core/assert.h"
-#include "flight/station.h"
 #include "physics/environment.h"
 
 #include <algorithm>
@@ -34,6 +33,7 @@ constexpr f64 kHeatLimit = 1400.0;       // kelvin the hull takes without harm
 
 constexpr f64 kSoftLanding = 4.0;        // m/s: no damage
 constexpr f64 kFatalImpact = 30.0;       // m/s
+constexpr f64 kBump = 10.0;              // m/s into the station without damage
 constexpr f64 kMaxSpaceSpeed = 4500.0;   // m/s
 
 // Feet first, then the parts that should never touch.
@@ -330,6 +330,15 @@ void Ship::step(const ShipControls& input, f64 dt) {
     const bool nearGround = m_telemetry.groundClearance < 30.0 + m_telemetry.speed * 0.5;
     const int substeps = nearGround ? 8 : 1;
     for (int i = 0; i < substeps; ++i) substep(c, dt / substeps);
+    if (m_station) {
+        KinematicState ship = surfaceState();
+        if (glm::distance(ship.position, m_station->position) < 1000.0) {
+            const dvec3 before = ship.position;
+            const f64 into = collide(*m_station, m_previous.position, ship);
+            if (ship.position != before || into > 0.0) m_body = m_frames.convert(ship, m_body.frame);
+            impact(into, kBump);
+        }
+    }
 
     measure();
     const PlanetDesc& planet = m_surface.desc();
@@ -462,10 +471,10 @@ void Ship::substep(const ShipControls& c, f64 dt) {
             if (rise > 0.0) wanted -= up * rise;
         }
         // Coming in on a place above the air, no faster than one can stop there. Flying away is left alone.
-        if (m_approach && radius - planet.radius > planet.atmosphereHeight) {
+        if (m_station && m_slowForBerth && radius - planet.radius > planet.atmosphereHeight) {
             KinematicState there;
             there.frame = m_planetFrames.surface;
-            there.position = *m_approach;
+            there.position = m_station->berth;
             const dvec3 to = m_frames.convert(there, m_body.frame).position - m_body.position;
             const f64 distance = glm::length(to), asked = glm::length(wanted), most = approachSpeed(distance);
             if (distance < kApproachRange && asked > most && glm::dot(wanted, to) > 0.5 * asked * distance)

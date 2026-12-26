@@ -173,7 +173,7 @@ void ShipMode::setStation(const std::optional<flight::StationSite>& station, boo
     m_station = station;
     m_stationOpen = open;
     if (!station) m_docking.reset();
-    m_ship.setApproach(station && open ? std::optional<dvec3>(station->berth) : std::nullopt);
+    m_ship.setStation(station, open);
 }
 
 void ShipMode::gatherObstacles(const dvec3& near, f64 radius) {
