@@ -19,6 +19,7 @@ struct PlayerView {
     bool onFoot = true;         // only stored in the save
     bool exposed = false;       // standing in the world, where Wardens can see and catch: not flying, not a free camera
     bool flying = false;  // at the ship's controls
+    bool docked = false;  // the ship is in the station's berth
 };
 
 struct PlayerButtons {
@@ -146,7 +147,7 @@ private:
     bool m_crate = false;
     bool m_hasShip = false;
     bool m_inOrbit = false;
-    bool m_atRelay = false; // flying above the atmosphere, where the station answers
+    bool m_docked = false; // in the station's berth, where its market and board are
     bool m_barren = false;
 };
 

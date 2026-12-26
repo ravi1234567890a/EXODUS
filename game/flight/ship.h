@@ -7,6 +7,7 @@
 #include "world/frames.h"
 #include "world/planet.h"
 
+#include <optional>
 #include <vector>
 
 namespace exo::flight {
@@ -86,6 +87,8 @@ public:
     [[nodiscard]] bool hasPilot() const { return m_pilot; }
     void toggleGear();
     void setAssist(bool on) { m_assist = on; }
+    // A place assisted flight slows down for, such as a berth, in the surface frame; nothing to fly freely.
+    void setApproach(const std::optional<dvec3>& target) { m_approach = target; }
     [[nodiscard]] bool assist() const { return m_assist; }
 
     // Places the ship, at rest relative to the ground, `clearance` metres above it, level and facing `heading`
@@ -153,6 +156,7 @@ private:
     bool m_grounded = false; // has landed and not yet left the ground: one Landed and one TookOff per visit
     f64 m_touchSpeed = 0;    // m/s, the hardest contact of the landing in progress
     bool m_assist = true;
+    std::optional<dvec3> m_approach; // surface frame
     bool m_pilot = true;
     bool m_inAir = false;
 };

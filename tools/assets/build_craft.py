@@ -528,8 +528,10 @@ def station():
             for z in (-13.0, 13.0):
                 parts.append(sh.box(DARK, (side * x, 0, z), (16.0, 0.3, 23.0)))
                 for dz in (-11.6, 11.6):
-                    parts.append(sh.box(BARE, (side * x, 0, z + dz), (16.4, 0.5, 0.4), detail=1))
+                    parts.append(sh.box(BARE, (side * x, 0, z + dz), (16.4, 0.8, 1.0)))
                 parts.append(sh.box(BARE, (side * x, 0.25, z), (0.3, 0.2, 23.0), detail=1))
+        for z in (-24.5, 0.0, 24.5):  # lamps at the wing tips, so that the wings show at night
+            parts.append(sh.box(GLOW, (side * 117.5, 0, z), (1.5, 1.0, 1.5), 0.2))
     # Mast and dish.
     parts += sh.tube(BARE, [(0, 26, 0), (0, 48, 0)], 0.6, 8)
     parts.append(sh.revolve(HULL, [(0.0, 0.5), (2.0, 7.0), (2.4, 6.8), (0.6, 0.5)], (0, 34, 0), (0.4, 0.8, 0.4), 24))
