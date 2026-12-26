@@ -209,6 +209,34 @@
       "loop": true,
       "level": 0.08,
       "checked": "2026-12-26"
+    },
+    {
+      "id": "warden_alert",
+      "url": "https://cdn.freesound.org/previews/882/882941_19512113-hq.ogg",
+      "page": "https://freesound.org/s/882941/",
+      "title": "Warning Beep",
+      "author": "Qvantor",
+      "license": "CC0-1.0",
+      "use": "A Warden has seen you",
+      "start": 0,
+      "duration": 0,
+      "loop": false,
+      "level": 0.5,
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "radio",
+      "url": "https://cdn.freesound.org/previews/321/321906_1755779-hq.ogg",
+      "page": "https://freesound.org/s/321906/",
+      "title": "Walkie Talkie - Roger Beep",
+      "author": "bruce965",
+      "license": "CC0-1.0",
+      "use": "A radio call comes in",
+      "start": 0,
+      "duration": 0,
+      "loop": false,
+      "level": 0.35,
+      "checked": "2026-12-26"
     }
   ]
 }

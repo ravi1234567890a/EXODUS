@@ -1,0 +1,11 @@
+# Deposit material (tools/assets/build_craft.py). Black-green glass shards.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.12 0.3 0.2
+metallic = 0
+roughness = 0.15
+emissive = 0 25 12
+[textures]
+base_color = textures/marble_cliff_05/albedo.ktx2
+normal = textures/marble_cliff_05/normal.ktx2
+orm = textures/marble_cliff_05/orm.ktx2
