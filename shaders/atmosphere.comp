@@ -59,6 +59,26 @@ vec4 cloudsAt(FrameData frame, ivec2 pixel, float surface) {
     return sum / total;
 }
 
+// One star in some cells of a grid over the directions, a pixel or so wide. Computed where the sky is looked at; no
+// picture of stars is stored.
+vec3 stars(vec3 direction, float pixel) {
+    const float kCells = 220.0; // across one unit of direction
+    vec3 p = direction * kCells;
+    ivec3 cell = ivec3(floor(p));
+    uvec3 v = uvec3(cell) * uvec3(0x9E3779B1u, 0x85EBCA77u, 0xC2B2AE3Du);
+    uint h = (v.x ^ (v.y >> 13) ^ v.y ^ (v.z << 7) ^ v.z) * 0x27D4EB2Fu;
+    h ^= h >> 15;
+    vec4 r = vec4(uvec4(h, h * 0x2C1B3C6Du, h * 0x297A2D39u, h * 0x7FEB352Du) >> 8) / 16777216.0;
+    if (r.w > 0.07) return vec3(0.0);
+    // Kept away from the cell's sides, so that the star is not cut off by them.
+    vec3 at = normalize((vec3(cell) + 0.3 + 0.4 * r.xyz) / kCells);
+    float away = length(direction - at) / pixel;
+    float bright = fract(r.x * 61.7 + r.y * 13.3);
+    bright *= bright * bright; // a few bright ones among many faint
+    vec3 tint = mix(vec3(1.0, 0.82, 0.65), vec3(0.75, 0.85, 1.0), fract(r.z * 37.1));
+    return tint * (1500.0 + 40000.0 * bright * bright) * exp(-away * away);
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     FrameData frame = pc.frame.v;
@@ -100,6 +120,16 @@ void main() {
     vec3 light = color * air.transmittance + air.light * frame.sunIlluminance;
 
     if (hasAir && depth == 0.0 && !ground) {
+        // The night sky's own faint glow, and the stars, which turn about the planet's axis as the sun does. Both are
+        // lost in any brighter sky.
+        float high = length(origin) < a.topRadius ? 1.0 : 0.0;
+        light += high * kNightSky * 0.05 * nightShare(dot(normalize(origin), frame.sunDirection));
+        vec2 turn = normalize(frame.sunDirection.xz + vec2(1e-6, 0.0));
+        vec3 fixedSky = vec3(dot(direction.xz, turn), direction.y, dot(direction.xz, vec2(-turn.y, turn.x)));
+        vec4 beside = frame.inverseViewProjection * vec4(ndc + vec2(2.0 / frame.renderSize.x, 0.0), 1.0, 1.0);
+        float pixel = max(length(normalize(beside.xyz / beside.w) - direction), 1e-4);
+        float lost = dot(air.light * frame.sunIlluminance, vec3(0.2126, 0.7152, 0.0722));
+        light += stars(fixedSky, pixel) * air.transmittance * exp(-lost / 300.0);
         float cosine = dot(direction, frame.sunDirection);
         // The sun's disc, with the limb darker than the middle. 1 - cos keeps no precision here, so compare angles.
         float angle = length(cross(direction, frame.sunDirection));
