@@ -9,7 +9,7 @@
 
 namespace exo::gameplay {
 
-inline constexpr u32 kSaveVersion = 1;
+inline constexpr u32 kSaveVersion = 2; // 2 added world.body: an older game would put a moon save on the home planet
 
 [[nodiscard]] std::string writeSave(const GameState& state);
 // Rejects a damaged or newer file. Values that make no sense (negative counts, NaN) are corrected.

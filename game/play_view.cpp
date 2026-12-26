@@ -122,7 +122,13 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             if (input.pressed("ui.choice" + std::to_string(i + 1))) m_session->buy(i);
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
-    if (input.pressed("foot.load") || std::exchange(m_load, false))
+    bool load = input.pressed("foot.load") || std::exchange(m_load, false);
+    if (load)
+        if (const auto body = m_session->savedBody(); body && *body != m_session->rules().state().body) {
+            m_elsewhere = *body;
+            load = false;
+        }
+    if (load)
         if (auto loaded = m_session->load()) {
             m_planet.setPose(loaded->position, loaded->yaw, loaded->pitch);
             ship.restore(m_session->rules().state().ship, m_planet.position(), loaded->onFoot);

@@ -92,9 +92,9 @@ if(EXODUS_SANITIZER)
     set_tests_properties(game_loop PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
-# The world around the ship, destroyed and built again as travel between bodies does it. It runs under the
+# Travel between bodies: the world around the ship destroyed and built again. It runs under the
 # sanitizers too: that is where something still used after its world is gone would show.
-add_executable(exodus_world_rebuild world_rebuild.cpp ${game}/body_world.cpp ${game}/planet_view.cpp
+add_executable(exodus_world_rebuild world_rebuild.cpp ${game}/voyage.cpp ${game}/sky_view.cpp ${game}/body_world.cpp ${game}/planet_view.cpp
     ${game}/creature_view.cpp ${game}/scenery.cpp ${game}/ship_mode.cpp ${game}/play_view.cpp ${game}/hud.cpp
     ${game}/model_mesh.cpp ${game}/wreck_view.cpp)
 target_include_directories(exodus_world_rebuild PRIVATE ${game})
@@ -107,7 +107,8 @@ set_target_properties(exodus_world_rebuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY $
 add_test(NAME world_rebuild COMMAND exodus_world_rebuild ${CMAKE_BINARY_DIR}/captures)
 set_tests_properties(world_rebuild PROPERTIES TIMEOUT 900)
 if(EXODUS_SANITIZER)
-    set_tests_properties(world_rebuild PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    # Six worlds built under instrumentation.
+    set_tests_properties(world_rebuild PROPERTIES TIMEOUT 1800 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # The game's planet, flown from orbit to the ground and back under validation. Not in instrumented builds: terrain

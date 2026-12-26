@@ -100,8 +100,11 @@ Result<std::unique_ptr<SkyView>> SkyView::create(render::Renderer& renderer, con
             material.baseColor = vec3(0.30f, 0.29f, 0.27f);
             sky->m_near.push_back({i, *mesh, renderer.addMaterial(material)});
         } else if (i == system.home) { // seen from its moons
+            // Round enough to be looked at from close by, on the way past.
+            auto globe = renderer.meshes().add(render::makeSphere(1.0f, 128, 256));
+            if (!globe) return Error{globe.error()};
             material.baseColor = vec3(0.06f, 0.12f, 0.25f);
-            sky->m_near.push_back({i, *ball, renderer.addMaterial(material)});
+            sky->m_near.push_back({i, *globe, renderer.addMaterial(material)});
         } else if (b.parent < 0) {
             material.baseColor = vec3(0.0f); // drawn by its own light, worked out in render()
             sky->m_planets.push_back({i, *ball, renderer.addMaterial(material)});
@@ -114,6 +117,12 @@ void SkyView::update(f64 delta, const dvec3& up) {
     // Past civil twilight there is little to see, so the dead of night goes by faster.
     const bool night = glm::dot(sunDirection(), up) < -0.1;
     m_time += delta * m_rate * (night ? m_nightSpeed : 1.0);
+}
+
+void SkyView::renderFromSpace(render::RenderScene& scene, u32 viewportHeight) {
+    m_underfoot = false;
+    render(scene, viewportHeight);
+    m_underfoot = true;
 }
 
 void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
@@ -129,7 +138,7 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
 
     // What is near is where it is, at its true size, lit like anything else.
     for (const Shown& moon : m_near) {
-        if (moon.body == m_body) continue; // underfoot
+        if (moon.body == m_body && m_underfoot) continue;
         render::MeshInstance i;
         i.mesh = moon.mesh;
         i.material = moon.material;
@@ -162,7 +171,7 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
         render::MeshInstance i;
         i.mesh = planet.mesh;
         i.material = planet.material;
-        i.position = offset / away * kPlanetDistance;
+        i.position = offset / away * kPlanetDistance + (m_underfoot ? dvec3(0.0) : scene.camera.position);
         i.scale = vec3(static_cast<f32>(shown * kPlanetDistance));
         scene.instances.push_back(i);
     }

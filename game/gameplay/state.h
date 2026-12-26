@@ -51,7 +51,8 @@ struct HeatState {
 };
 
 struct GameState {
-    u64 planetSeed = 0;
+    u64 planetSeed = 0;  // the home planet's, on whichever body the game is saved
+    std::string body;    // the name of the body the player is at; empty is the home planet
     u32 generatorVersion = 0; // of the planet generator that made this world
     f64 playTime = 0.0;       // seconds
     i64 credits = 0;
