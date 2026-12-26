@@ -34,6 +34,7 @@ public:
     // The body the player is at, or has set off from.
     [[nodiscard]] u32 body() const { return m_body; }
     [[nodiscard]] const universe::StarSystem& system() const { return m_sky->system(); }
+    [[nodiscard]] dvec3 sunDirection() const { return m_sky->sunDirection(); }
     // Where the drive would go from here: the home planet's first moon, or home.
     [[nodiscard]] std::optional<u32> destination() const;
     // Sets off at once, from a world. The key does this only from above the air.

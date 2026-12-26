@@ -92,6 +92,42 @@ TEST_CASE("the engine is heard only at the controls, and there is no wind withou
     CHECK(loudest(mixed(sound.mixer(), 48000)) > 0.05f);
 }
 
+TEST_CASE("the ship is heard touching down, but not when it is moved there") {
+    game::Soundscape sound;
+    sound.set("touchdown", std::vector<f32>(100, 0.5f));
+    game::Heard heard;
+    heard.piloting = true;
+    heard.climb = -3.0;
+    sound.update(heard, 0.02);
+    heard.landed = true;
+    sound.update(heard, 0.02);
+    CHECK(loudest(mixed(sound.mixer(), 200)) > 0.3f);
+    heard.landed = false;
+    sound.update(heard, 0.02);
+    heard.landed = true;
+    heard.ship.x = 5000.0; // a loaded game
+    sound.update(heard, 0.02);
+    CHECK(loudest(mixed(sound.mixer(), 200)) == 0.0f);
+}
+
+TEST_CASE("birds by day, insects by night, and neither without air") {
+    const auto heardWith = [](const char* name, f64 sun, f64 air) {
+        game::Soundscape sound;
+        sound.set(name, std::vector<f32>(1000, 0.2f));
+        game::Heard heard;
+        heard.life = 1.0;
+        heard.sun = sun;
+        heard.air = air;
+        sound.update(heard, 0.02);
+        return loudest(mixed(sound.mixer(), 48000)) > 0.05f;
+    };
+    CHECK(heardWith("birds", 0.8, 1.0));
+    CHECK_FALSE(heardWith("insects", 0.8, 1.0));
+    CHECK(heardWith("insects", -0.5, 1.0));
+    CHECK_FALSE(heardWith("birds", -0.5, 1.0));
+    CHECK_FALSE(heardWith("birds", 0.8, 0.0));
+}
+
 TEST_CASE("a WAV file is read as mono at the mixer's rate") {
     const auto path = std::filesystem::temp_directory_path() / "exodus_sound_test.wav";
     {
