@@ -18,28 +18,25 @@ Updated 2026-12-23. The lead (Agent 1) maintains this file.
 
 Checkpoints are defined in the [port plan](architecture/EXODUS_PORT_PLAN.md).
 
-## Next tasks
+## Now (2026-12-26)
 
-In order. The lead gives each team its next one when it finishes. A pull request merges once another agent has
-reviewed it, it is up to date with `main`, and Linux and Windows pass.
+A pull request merges once another agent has reviewed it, it is up to date with `main`, and Linux and Windows pass.
+The thread "Merge everything into main" does the merging; the foundation thread keeps the architecture and shared code.
 
-| Team | Now | Then |
-|---|---|---|
-| Lead | Merging and integration | Frame pacing and memory budgets with the whole planet running |
-| 2 Planet | Faster terrain patch building in the MSVC build (#44) | Shader versions of ridges and warps |
-| 3 Terrain | Idle; reviews | Smaller resident set at eye height |
-| 4 Streaming and scatter | Idle; reviews | Saving what was collected |
-| 5 Rendering | Ambient occlusion, cloud shapes from orbit, saved graphics switches | Measured GPU cost, once the laptop can run it |
-| 6 Assets | First sound: `engine/audio` with CC0 recordings | Wildlife sounds |
-| 7 Testing | A playable Windows build in the shared project files, with control notes | Whole story on foot in the playthrough test; benchmarks per merge |
-| Spaceflight | Walker collision with wreck hulls | Landing gear and damage rules |
-| Gameplay | First factions and wanted level in play | Scanning creatures; creature damage |
-| Ecosystems | Idle | Creature damage and sound events |
-| Universe | Sun, moon and planets in the game's sky | Travel to other bodies |
+| Thread | Working on |
+|---|---|
+| Merge everything into main | Merging |
+| Foundation (lead) | Architecture, shared code, this tracker |
+| Make EXODUS feel like a real game | Game feel |
+| Research how to fix the game's graphics | Graphics research |
+| Playtest the whole game and log bugs | Finding and logging bugs |
+| Build a station to fly to | The station |
+| Add a third landable planet | A third planet to land on |
+| Overhaul the README with screenshots | README |
 
-The first milestone's loop is in the game on `main`: land, walk, scan, collect, repair, the wrecks and the ending, take
-off, save and load. A script plays it on a software Vulkan driver, with the free camera for the trips between wrecks.
-Nobody has played it by hand, and it has not run on a real GPU.
+On `main`: the first milestone's loop on the home planet, travel to the moon and the desert planet (rebuilding the
+world in `game/body_world.*`, checked by `world_rebuild`), a station, sound, factions and the hover bike. It has been
+tested with scripts on a software Vulkan driver, not played on a real GPU.
 
 ## Blockers
 

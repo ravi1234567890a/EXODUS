@@ -27,9 +27,10 @@ J (gamepad D-pad up) engages the travel drive. It is set for the moon from home,
 there is none). The flight takes under a minute, and lets go 10 km over the other body with the ship level and at rest.
 A save says which body it was made on.
 
-There are two worlds to go to. The moon is airless and cratered. The next planet out is a rust-red desert with thin
-air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. Neither has water, plants,
-animals or any of the story yet.
+There are three worlds to go to. The moon is airless and cratered. The next planet out is a rust-red desert with thin
+air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. The innermost moon of the gas giant further out is a frozen world with thin air
+(engine/planet/ice_surface.h): snowfields, frozen seas broken by cracks, and bare mountain ranges, with the giant in
+its sky. All three have minerals to collect. None has open water, plants, animals or any of the story yet.
 
 ## The station
 

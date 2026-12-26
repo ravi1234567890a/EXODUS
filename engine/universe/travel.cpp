@@ -27,19 +27,42 @@ f64 TravelDrive::remaining(f64 seconds) const {
     return std::max(0.0, glm::length(toTarget(seconds)) - arrivalRadius());
 }
 
-// Straight for the target, unless the body being left is in the way: then up and around it.
+// Straight for the target, unless a body is in the way. A planet that either end circles is passed at a tangent, and
+// the body being left is climbed away from and around, which counts for more.
 dvec3 TravelDrive::direction(f64 seconds) const {
-    const dvec3 ahead = glm::normalize(toTarget(seconds));
-    if (m_state.reference == m_state.to) return ahead;
-    const f64 height = glm::length(m_state.offset);
-    const dvec3 up = m_state.offset / height;
-    const f64 keepOut = m_system.bodies[m_state.from].desc.radius * (1.0 + kClearance);
-    // Does the line to the target pass within `keepOut` of the middle?
-    const f64 rise = glm::dot(ahead, up);
-    if (rise >= 0.0 || (height * height * (1.0 - rise * rise) > keepOut * keepOut)) return ahead;
-    dvec3 level = ahead - up * rise;
-    if (glm::length(level) < 1e-6) level = glm::cross(up, std::abs(up.y) < 0.9 ? dvec3(0, 1, 0) : dvec3(1, 0, 0));
-    return glm::normalize(glm::normalize(level) + up);
+    const dvec3 target = toTarget(seconds);
+    const dvec3 ship = m_system.state(m_state.reference, seconds).position + m_state.offset;
+    dvec3 ahead = glm::normalize(target);
+    // Whether flying `ahead` passes within `keepOut` of the body's middle, short of the target.
+    const auto blocks = [&](u32 body, dvec3& up, f64& height, f64& rise, f64& keepOut) {
+        const dvec3 out = ship - m_system.state(body, seconds).position;
+        height = glm::length(out);
+        up = out / height;
+        keepOut = m_system.bodies[body].desc.radius * (1.0 + kClearance);
+        rise = glm::dot(ahead, up);
+        return rise < 0.0 && height * height * (1.0 - rise * rise) <= keepOut * keepOut &&
+               -rise * height <= glm::length(target);
+    };
+    const auto across = [](const dvec3& up) {
+        return glm::cross(up, std::abs(up.y) < 0.9 ? dvec3(0, 1, 0) : dvec3(1, 0, 0));
+    };
+    dvec3 up;
+    f64 height = 0.0, rise = 0.0, keepOut = 0.0;
+    for (const u32 end : {m_state.from, m_state.to}) {
+        const u32 planet = m_system.planetOf(end);
+        if (planet == m_state.from || planet == m_state.to || !blocks(planet, up, height, rise, keepOut)) continue;
+        // Aim beside it, on the side the straight line already leans to.
+        dvec3 aside = up - ahead * rise;
+        if (glm::length(aside) < 1e-6) aside = across(ahead);
+        const dvec3 past = m_system.state(planet, seconds).position + glm::normalize(aside) * (1.1 * keepOut);
+        ahead = glm::normalize(past - ship);
+    }
+    if (m_state.reference != m_state.to && blocks(m_state.from, up, height, rise, keepOut)) {
+        dvec3 level = ahead - up * rise;
+        if (glm::length(level) < 1e-6) level = across(up);
+        return glm::normalize(glm::normalize(level) + up);
+    }
+    return ahead;
 }
 
 void TravelDrive::step(f64 dt, f64 seconds) {
