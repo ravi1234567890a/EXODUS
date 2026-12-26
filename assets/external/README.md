@@ -106,3 +106,16 @@ ships). `python tools/assets/build_craft.py` therefore builds the player ship, t
 bike from shapes, surfaced with the scanned metal and fabric sets through `assets/materials/craft_*.material`.
 Doors and things to use are listed in `assets/models_anchors.ini`. The ship's `hull` and `gear` variants share
 its origin, so hide `gear` when it is up. There is no collision mesh yet. Creatures are not made.
+
+## The desert planet's ground
+
+All from Poly Haven, CC0; authors and links are in `ASSET_LICENSES.md`. Nothing is generated: the `dune_red_*`
+materials tint a photographed set so that they sit together, all at about 2 m a repeat like the home planet's ground.
+
+| Ground (`terrain/desert.biomes`) | Texture set | Tint |
+|---|---|---|
+| Dunes | `dense_sand` | rust (`dune_red_sand`) |
+| Stony plain | `red_laterite_soil_stones` | a little lighter (`dune_red_stony`) |
+| Scree | `rocks_ground_01` | rust, as it is grey (`dune_red_scree`) |
+| Dry lake beds | `cracked_red_ground` | pale (`dune_red_clay`) |
+| Steep ground | `cliff_side` | none |
