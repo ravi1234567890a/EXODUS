@@ -6,6 +6,7 @@
 #include "hud.h"
 #include "planet_view.h"
 #include "platform/input.h"
+#include "render_assets.h"
 #include "ship_mode.h"
 #include "wreck_view.h"
 
@@ -18,7 +19,7 @@ public:
     // Reads the mission files and binds the foot.* actions; the player's own bindings in `settings` win.
     // `content` is what the planet's sites were placed from. Between Device::beginFrame and endFrame.
     static Result<std::unique_ptr<PlayView>> create(Input& input, const Config& settings, PlanetView& planet,
-                                                    render::Renderer& renderer, gameplay::Content content,
+                                                    render::Renderer& renderer, Hud& hud, gameplay::Content content,
                                                     const std::string& assetDirectory, const std::string& savePath);
 
     // After the ship's update. Passes its events and state on; the foot.* buttons act only out of the pilot's seat,
@@ -32,15 +33,17 @@ public:
     [[nodiscard]] gameplay::Session& session() { return *m_session; }
 
 private:
-    PlayView(PlanetView& planet, gameplay::Content content) : m_planet(planet), m_content(std::move(content)) {}
+    PlayView(PlanetView& planet, render::Renderer& renderer, Hud& hud, gameplay::Content content)
+        : m_assets(renderer), m_planet(planet), m_content(std::move(content)), m_hud(hud) {}
 
+    RenderAssets m_assets;
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
     render::MeshHandle m_wardenBody, m_wardenEye;
     render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
-    Hud m_hud;
+    Hud& m_hud;
     render::Camera m_camera; // as the last frame was drawn, for placing markers on screen
     bool m_save = false, m_load = false; // asked for by a panel button
 };

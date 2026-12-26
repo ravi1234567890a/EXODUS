@@ -57,8 +57,9 @@ Result<std::unique_ptr<PlanetView>> PlanetView::create(render::Renderer& rendere
     std::vector<std::string> biomes;
     for (int i = 0; i < planet::kBiomeCount; ++i)
         biomes.emplace_back(planet::biomeName(static_cast<planet::Biome>(i)));
-    if (Status s = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes); !s)
-        return Error{s.error()};
+    auto materials = render::loadBiomeMaterials(renderer, assetDirectory, "terrain/earthlike.biomes", biomes);
+    if (!materials) return Error{materials.error()};
+    for (const render::MaterialHandle h : *materials) view->m_assets.adopt(h);
 
     auto creatures = CreatureView::create(renderer, *view->m_surface, assetDirectory);
     if (!creatures) return Error{creatures.error()};

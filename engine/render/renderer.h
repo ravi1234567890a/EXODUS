@@ -142,6 +142,7 @@ public:
     MaterialHandle addStreamedMaterial(const MaterialDef& def, const std::optional<vec3>& fallbackColor = {});
     void updateMaterial(MaterialHandle h, const MaterialDef& def, const MaterialTextures& textures = {});
     void removeMaterial(MaterialHandle h);
+    [[nodiscard]] size_t materialCount() const { return m_materials.size(); }
 
     using SceneHook = std::function<void(RenderGraph&, const SceneTargets&)>;
     void addSceneHook(SceneHook hook) { m_hooks.push_back(std::move(hook)); }

@@ -100,6 +100,8 @@ TerrainRenderer::~TerrainRenderer() {
 }
 
 void TerrainRenderer::setTopology(u32 cells) {
+    // Asked again for what is there, as when the world is rebuilt while removed patches are still being retired.
+    if (cells == m_cells && m_indices) return;
     EXO_ASSERT(m_patches.size() == 0 && m_retired.empty(), "topology changed while patches exist");
     const std::vector<u32> indices = terrain::patchIndices(cells);
     m_cells = cells;

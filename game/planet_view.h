@@ -7,6 +7,7 @@
 #include "planet/sites.h"
 #include "platform/input.h"
 #include "render/renderer.h"
+#include "render_assets.h"
 #include "scenery.h"
 #include "world/frames.h"
 
@@ -66,11 +67,12 @@ public:
     [[nodiscard]] size_t bytesPerPatch() const override;
 
 private:
-    PlanetView(render::Renderer& renderer, FrameId frame) : m_renderer(renderer), m_frame(frame) {}
+    PlanetView(render::Renderer& renderer, FrameId frame) : m_renderer(renderer), m_assets(renderer), m_frame(frame) {}
     [[nodiscard]] dquat orientation() const;
     [[nodiscard]] dvec3 aboveDrawnGround(const dvec3& position) const;
 
     render::Renderer& m_renderer;
+    RenderAssets m_assets; // the terrain's materials
     FrameId m_frame;
     u32 m_cells = 64;
     u32 m_uploadsLeft = 0; // this frame

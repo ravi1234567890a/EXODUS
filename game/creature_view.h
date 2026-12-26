@@ -2,6 +2,7 @@
 // The animals in the game: keeps the ecosystem around the camera alive and adds its bodies and tracks to the scene.
 #include "ecosystem/body.h"
 #include "render/renderer.h"
+#include "render_assets.h"
 
 #include <array>
 #include <memory>
@@ -27,8 +28,9 @@ private:
         render::MeshHandle mesh;
         render::MaterialHandle material;
     };
-    CreatureView() = default;
+    explicit CreatureView(render::Renderer& renderer) : m_assets(renderer) {}
 
+    RenderAssets m_assets;
     std::unique_ptr<ecosystem::Ecosystem> m_ecosystem;
     std::array<std::vector<Part>, 3> m_bodies; // by BodyPlan
     Part m_print;
