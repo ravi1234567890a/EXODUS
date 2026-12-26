@@ -4,26 +4,26 @@
 flat = dune_red_sand
 steep = cliff_side
 slope = 0.18 0.32
-color = 0.42 0.17 0.06
+color = 0.31 0.15 0.063
 steep_color = 0.26 0.11 0.05
 
 [plain]
-flat = red_laterite_soil_stones
+flat = dune_red_stony
 steep = cliff_side
 slope = 0.12 0.28
-color = 0.24 0.095 0.045
+color = 0.17 0.073 0.040
 steep_color = 0.22 0.10 0.05
 
 [rock]
-flat = rocks_ground_01
+flat = dune_red_scree
 steep = cliff_side
 slope = 0.08 0.22
-color = 0.15 0.07 0.042
+color = 0.20 0.10 0.053
 steep_color = 0.28 0.13 0.065
 
 [salt]
-flat = cracked_red_ground
+flat = dune_red_clay
 steep = cliff_side
 slope = 0.14 0.28
-color = 0.52 0.36 0.25
+color = 0.26 0.12 0.055
 steep_color = 0.30 0.20 0.13

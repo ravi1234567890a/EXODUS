@@ -1,0 +1,11 @@
+# The desert planet: stony plain. A sourced texture of the red_laterite_soil_stones set, tinted a little lighter; source and license: ASSET_LICENSES.md
+[material]
+base_color = 1.30 1.50 1.45
+metallic = 0
+tile_metres = 2
+height_metres = 0.02652   # estimated from the normal map
+[textures]
+base_color = textures/red_laterite_soil_stones/albedo.ktx2
+normal = textures/red_laterite_soil_stones/normal.ktx2
+orm = textures/red_laterite_soil_stones/orm.ktx2
+height = textures/red_laterite_soil_stones/height.ktx2
