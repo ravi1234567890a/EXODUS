@@ -18,6 +18,8 @@ build\windows\bin\Release\Exodus.exe
 
 Fly with W A S D and Q E, hold the right mouse button to look, and hold Left Shift to go faster. F1 toggles the debug overlay; F5 reloads changed shaders. `Exodus.exe --help` lists the options for captures and benchmarks.
 
+To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
+
 ### Sound
 
 The ship, hover bike, footsteps, scanner and wind are heard, as are the landing gear, touchdown and hard impacts. The home planet has birds by day and crickets by night, the desert planet its own wind, and space is silent. All are real recordings, credited in [ASSET_LICENSES.md](ASSET_LICENSES.md); `python tools/assets/game_assets.py` fetches them. Set `audio.volume` (0 to 1) to change the loudness.

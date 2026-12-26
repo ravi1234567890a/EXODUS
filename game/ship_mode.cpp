@@ -142,7 +142,10 @@ void ShipMode::fixedUpdate(f64 step) {
     if (m_free) return;
     m_time += step;
     m_planetFrames.setTime(m_frames, m_surface->desc(), m_time);
-    m_ship.step(m_onFoot ? flight::ShipControls{} : m_input.controls(), step);
+    if (m_docking)
+        stepDocked(step);
+    else
+        m_ship.step(m_onFoot ? flight::ShipControls{} : m_input.controls(), step);
     if (m_riding) {
         stepBike(step);
     } else {
@@ -151,6 +154,26 @@ void ShipMode::fixedUpdate(f64 step) {
     }
     m_wrecked = m_ship.destroyed() ? m_wrecked + step : 0.0;
     if (m_wrecked > kWreckSeconds) replaceWreck();
+}
+
+// Held by the station's clamps: nothing flies it.
+void ShipMode::stepDocked(f64 step) {
+    m_docking->seconds += step;
+    const KinematicState pose = flight::dockingPose(*m_station, m_docking->from, m_docking->seconds);
+    flight::ShipState state = m_ship.state();
+    state.position = pose.position;
+    state.orientation = pose.orientation;
+    state.velocity = state.angularVelocity = dvec3(0.0);
+    state.throttle = 0.0;
+    state.gearDown = state.landed = false;
+    m_ship.restore(state);
+}
+
+void ShipMode::setStation(const std::optional<flight::StationSite>& station, bool open) {
+    m_station = station;
+    m_stationOpen = open;
+    if (!station) m_docking.reset();
+    m_ship.setApproach(station && open ? std::optional<dvec3>(station->berth) : std::nullopt);
 }
 
 void ShipMode::gatherObstacles(const dvec3& near, f64 radius) {
@@ -279,6 +302,7 @@ bool ShipMode::canTravel() const {
 }
 
 void ShipMode::arrive(f64 clearance, f64 hull) {
+    m_docking.reset();
     m_ship.placeAbove(glm::normalize(m_view.position()), clearance);
     flight::ShipState state = m_ship.state();
     state.hull = hull;
@@ -364,7 +388,19 @@ void ShipMode::update(const Input& input, Window* window, f64 delta, f64 alpha) 
         m_view.updateCreatures(delta, m_walker.feet(), m_walk.run ? 2.0 : 1.0, true);
         return;
     }
+    if (input.pressed("foot.use") && m_station) {
+        const KinematicState ship = m_ship.surfaceState();
+        if (m_docking) {
+            m_docking.reset(); // cast off; the ship holds where it is until flown away
+            m_input.reset();
+        } else if (m_stationOpen && !m_ship.destroyed() &&
+                   flight::canDock(*m_station, ship.position, glm::length(ship.velocity))) {
+            m_docking = Docking{ship};
+            m_input.reset();
+        }
+    }
     const flight::FlightButtons buttons = m_input.update(input, delta, m_captured);
+    if (m_docking) m_input.reset(); // the throttle does not wind up against the clamps
     if (buttons.gear) m_ship.toggleGear();
     if (buttons.assist) m_ship.setAssist(!m_ship.assist());
     if (buttons.camera) m_camera.toggleView();
@@ -407,6 +443,7 @@ void ShipMode::restore(const gameplay::ShipRecord& r, const dvec3& player, bool 
         flight::parkNear(m_ship, *m_surface, player);
     }
     m_riding = false;
+    m_docking.reset();
     m_input.setThrottle(m_ship.state().throttle);
     m_drawn = m_ship.interpolated(1.0);
     m_camera.reset();
@@ -462,6 +499,12 @@ ShipReadout ShipMode::readout() const {
     r.tooSteep = !m_onFoot && t.tooSteep && m_ship.assist() && !m_ship.landed();
     r.canGetOut = !m_onFoot && m_ship.canDisembark();
     r.canGetIn = m_onFoot && canBoard();
+    r.docked = docked();
+    if (m_station && flying() && !m_docking && !m_ship.destroyed() &&
+        flight::canDock(*m_station, m_ship.surfaceState().position, t.speed)) {
+        r.canDock = m_stationOpen;
+        r.berthClosed = !m_stationOpen;
+    }
     r.speed = t.speed;
     r.climb = t.verticalSpeed;
     r.clearance = t.groundClearance;

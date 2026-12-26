@@ -5,6 +5,7 @@
 #include "flight/bike.h"
 #include "flight/camera.h"
 #include "flight/controls.h"
+#include "flight/station.h"
 #include "flight/walker.h"
 #include "gameplay/rules.h"
 #include "gameplay/state.h"
@@ -28,6 +29,8 @@ struct ShipReadout {
     dvec3 position{0.0}; // the ship, planet surface frame
     bool riding = false, canRide = false, hasBike = false;
     bool canGetOffBike = false; // riding slowly enough to step off
+    bool docked = false, canDock = false;
+    bool berthClosed = false; // at the station's berth, and it will not take the ship
     f64 bikeSpeed = 0;
     dvec3 bikePosition{0.0};
 };
@@ -68,6 +71,9 @@ public:
     // Where the rider's head is, and which way the bike points. Only meaningful while riding.
     [[nodiscard]] dvec3 riderEye() const;
     [[nodiscard]] dvec3 bikeFacing() const { return m_bike.facing(); }
+    // The station overhead, or none. `open`: whether it will take the ship in. "foot.use" docks and casts off.
+    void setStation(const std::optional<flight::StationSite>& station, bool open);
+    [[nodiscard]] bool docked() const { return m_docking.has_value(); }
     // The wrecks, for the walker. What they point at must live as long as this is updated.
     void setHulls(std::vector<flight::Hull> hulls) { m_hulls = std::move(hulls); }
     [[nodiscard]] bool freeCamera() const { return m_free; }
@@ -93,6 +99,7 @@ private:
     [[nodiscard]] bool canBoard() const;
     [[nodiscard]] bool canRide() const;
     void stepWalker(f64 step);
+    void stepDocked(f64 step);
     void stepBike(f64 step);
     void stepOff(); // puts the walker down beside the bike
     void gatherObstacles(const dvec3& near, f64 radius); // rocks and plants
@@ -142,6 +149,13 @@ private:
     bool m_coreFromStart = false;
     f64 m_wrecked = 0.0; // seconds
     f64 m_alpha = 1.0;
+    struct Docking {
+        KinematicState from;
+        f64 seconds = 0.0;
+    };
+    std::optional<flight::StationSite> m_station;
+    std::optional<Docking> m_docking;
+    bool m_stationOpen = false;
     bool m_onFoot = false;
     bool m_riding = false;
     bool m_bikePlaced = false;

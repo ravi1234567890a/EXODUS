@@ -31,6 +31,18 @@ There are two worlds to go to. The moon is airless and cratered. The next planet
 air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. Neither has water, plants,
 animals or any of the story yet.
 
+## The station
+
+Kestrel Relay hangs 80 km above the landing area, still over the ground. Its market, job board and debt payments are
+only open in its berth, under the docking arm, and only once the story planet is done; a wanted ship is turned away.
+Within 150 m of the berth and below 40 m/s, `V` (gamepad left stick click) docks; `V` again casts off. Assisted flight
+slows down on the way in when heading for the berth (`station.h`). `tests/integration/station_visit.cpp` docks, sells,
+takes a contract and leaves.
+
+Choices: it does not orbit, so that finding it is easy; docking is a key press and not a manoeuvre; the radio no longer
+reaches the market from orbit, so that the flight there matters. The ship passes through the station's structure:
+it is not solid yet.
+
 ## Controls
 
 | | Keyboard and mouse | Gamepad |
