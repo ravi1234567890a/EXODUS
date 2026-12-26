@@ -86,7 +86,9 @@ private:
     void stepWalker(f64 step);
     void stepBike(f64 step);
     void stepOff(); // puts the walker down beside the bike
-    void gatherObstacles(const dvec3& near, f64 radius); // rocks, plants and the ship
+    void gatherObstacles(const dvec3& near, f64 radius); // rocks and plants
+    void addShipObstacles();                              // the ship as upright cylinders
+    void addShipHulls();                                  // the ship as its model's boxes, into m_walkerHulls
     void rideCamera(f64 alpha);
     void replaceWreck();
 
@@ -110,6 +112,8 @@ private:
     [[nodiscard]] Status loadShipModel(render::Renderer& renderer, const std::string& assetDirectory);
     std::vector<Level> m_hull, m_gear; // finest first; gear is drawn only when it is down
     bool m_standIn = false;            // the plain shape, whose mesh with gear includes the hull
+    // Solid boxes of the model, from assets/collision/ship.ini. Empty without the model or the file.
+    physics::Collider m_hullSolid, m_gearSolid;
     flight::Walker m_walker;
     flight::WalkInput m_walk;
     flight::Bike m_bike;
@@ -121,7 +125,8 @@ private:
     std::vector<BikePart> m_bikeParts;
     std::vector<scatter::Solid> m_solids;    // reused every step
     std::vector<flight::Obstacle> m_obstacles;
-    std::vector<flight::Hull> m_hulls;
+    std::vector<flight::Hull> m_hulls;       // the wrecks
+    std::vector<flight::Hull> m_walkerHulls; // the wrecks and the ship; reused every step
     std::vector<gameplay::ShipEvent> m_boarding; // events the flight model does not know of
     f64 m_time = 0.0;
     bool m_coreFromStart = false;
