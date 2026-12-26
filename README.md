@@ -95,8 +95,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   camera.
 - The sound has not been listened to and gamepads have not been tested.
 - The ship passes through the station: it is not solid yet.
-- The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
-  there in the running game yet. The ice moon has nothing to collect yet.
+- The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
+  there in the running game yet, or on the ice moon.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
@@ -152,7 +152,7 @@ The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted pla
 - **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
 - **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
 - **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
-- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone. The station buys all four, and always lists one contract for one of them.
+- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone, the ice moon methane clathrate and cryolite. The station buys all six, and always lists one contract for one of them.
 
 Missions, items and prices are plain text in `game/data/*.ini`.
 

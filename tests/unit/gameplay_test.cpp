@@ -6,6 +6,7 @@
 #include "planet/biome.h"
 #include "planet/crater_surface.h"
 #include "planet/desert_surface.h"
+#include "planet/ice_surface.h"
 
 #include <doctest.h>
 
@@ -574,6 +575,10 @@ TEST_CASE("the moon and the desert have their own minerals, and the board asks f
         }
         return kinds;
     };
+    const planet::IceSurface ice(ball);
+    for (const std::string& kind : found(ice, "ice")) CHECK(data().scannables.at(kind).world == "ice");
+    CHECK(found(ice, "ice").contains("clathrate"));
+    CHECK(data().offWorld("clathrate"));
     for (const std::string& kind : found(moon, "moon")) CHECK(data().scannables.at(kind).world == "moon");
     for (const std::string& kind : found(desert, "desert")) CHECK(data().scannables.at(kind).world == "desert");
     CHECK(found(moon, "moon").contains("ilmenite"));
@@ -585,10 +590,11 @@ TEST_CASE("the moon and the desert have their own minerals, and the board asks f
     Rules rules(data(), state);
     rules.newGame(7, 1);
     state.flags.insert("next_destination");
-    for (i64 period = 0; period < 4; ++period) {
+    for (i64 period = 0; period < 6; ++period) {
         state.playTime = static_cast<f64>(period) * data().station.marketSeconds;
         const auto offers = rules.stationOffers();
-        const std::string expected = period % 2 == 0 ? "station:take:moon_ore" : "station:take:sun_stones";
+        static constexpr const char* kTurns[] = {"moon_ore", "sun_stones", "white_fire"};
+        const std::string expected = std::string("station:take:") + kTurns[period % 3];
         CHECK(std::any_of(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == expected; }));
         CHECK(std::none_of(offers.begin(), offers.end(), [](const Offer& o) { return o.id == "station:sell:ilmenite"; }));
         CHECK(offers.size() <= 9);
