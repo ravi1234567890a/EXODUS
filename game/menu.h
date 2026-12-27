@@ -39,8 +39,11 @@ struct Options {
     f64 mouseSpeed = 1.0;  // times the usual
     f64 fieldOfView = 60.0; // degrees, up and down
     bool invertLook = false;
+    f64 cameraMotion = 1.0; // 0..1: dips, shakes and moves of the view; 0 keeps it still
 
-    static constexpr size_t kCount = 4;
+    f64 music = 0.6;        // 0..1, of the volume
+
+    static constexpr size_t kCount = 6;
 
     // One step up or down of the option in row `row` of the settings page.
     void change(size_t row, int steps) {
@@ -51,18 +54,24 @@ struct Options {
         if (row == 1) mouseSpeed = nudge(mouseSpeed, 0.25, 0.25, 3.0);
         if (row == 2) fieldOfView = nudge(fieldOfView, 5.0, 45.0, 80.0);
         if (row == 3 && steps != 0) invertLook = !invertLook;
+        if (row == 4) cameraMotion = nudge(cameraMotion, 0.25, 0.0, 1.0);
+        if (row == 5) music = nudge(music, 0.1, 0.0, 1.0);
     }
     void read(const Config& c) {
         volume = std::clamp(c.getFloat("audio.volume", volume), 0.0, 1.0);
+        music = std::clamp(c.getFloat("audio.music", music), 0.0, 1.0);
         mouseSpeed = std::clamp(c.getFloat("input.mouse_speed", mouseSpeed), 0.25, 3.0);
         fieldOfView = std::clamp(c.getFloat("graphics.field_of_view", fieldOfView), 45.0, 80.0);
         invertLook = c.getBool("input.invert_look", invertLook);
+        cameraMotion = std::clamp(c.getFloat("graphics.camera_motion", cameraMotion), 0.0, 1.0);
     }
     void write(Config& c) const {
         c.set("audio.volume", std::to_string(volume));
+        c.set("audio.music", std::to_string(music));
         c.set("input.mouse_speed", std::to_string(mouseSpeed));
         c.set("graphics.field_of_view", std::to_string(fieldOfView));
         c.set("input.invert_look", invertLook ? "true" : "false");
+        c.set("graphics.camera_motion", std::to_string(cameraMotion));
     }
 };
 

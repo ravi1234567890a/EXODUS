@@ -681,7 +681,9 @@ void Hud::drawMenu(const PauseMenu& menu, const std::vector<std::pair<std::strin
             {"Volume", std::format("{:.0f}%", 100 * o.volume)},
             {"Mouse speed", std::format("{:.2f}", o.mouseSpeed)},
             {"Field of view", std::format("{:.0f}", o.fieldOfView)},
-            {"Invert look", o.invertLook ? "On" : "Off"}};
+            {"Invert look", o.invertLook ? "On" : "Off"},
+            {"Camera motion", std::format("{:.0f}%", 100 * o.cameraMotion)},
+            {"Music", std::format("{:.0f}%", 100 * o.music)}};
         for (size_t i = 0; i < std::size(rows); ++i, y += kRow * s) {
             const bool chosen = i == menu.selected();
             if (chosen) marker(y);

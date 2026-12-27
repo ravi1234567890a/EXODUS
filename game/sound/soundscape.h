@@ -35,12 +35,19 @@ struct Heard {
     f64 barren = 0.0;      // 0..1: near the ground of a dry world with air
     f64 sun = 1.0;         // sine of the sun's height: 1 overhead, negative at night
     bool scanning = false;
+    // Animals close by: 0 none, towards 1 the nearer.
+    f64 herd = 0.0, hunter = 0.0;
+    // What the music follows.
+    bool title = false, wanted = false;
 };
 
 class Soundscape {
 public:
     static constexpr f64 kWalkStride = 1.6, kRunStride = 2.4; // metres between footsteps
     static constexpr f64 kScanInterval = 0.45;                // seconds between scanner beeps
+    // Seconds of quiet: before the first piece of music of a game, and between pieces.
+    static constexpr f64 kFirstQuiet = 20.0, kQuiet = 120.0;
+    static constexpr f64 kHerdCalls = 9.0, kHunterCalls = 7.0; // seconds between calls, give or take
 
     // Reads <assetDirectory>/sounds/<name>.wav. A missing file only leaves that sound out, with a warning.
     void load(const std::string& assetDirectory);
@@ -52,6 +59,8 @@ public:
     void collected(); // something was picked up
     void alarm();     // a Warden has seen the player
     void radio();     // someone calls on the radio
+    void menuMoved();
+    void menuChosen();
     // Recordings of people speaking: assets/voice/<id>.wav for each radio line that has one. Before playing anything.
     void loadVoices(const std::string& assetDirectory, const std::vector<std::string>& ids);
     void speak(const std::string& id); // nothing without a recording
@@ -62,7 +71,8 @@ public:
 private:
     enum Name {
         Wind, EngineHum, EngineWhine, Step1, Step2, Step3, Scan, Collect,
-        Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, WardenAlert, Radio, Count
+        Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, WardenAlert, Radio,
+        MusicSpace, MusicCalm, MusicTension, MenuMove, MenuSelect, Elk1, Elk2, Growl, Count
     };
     static const char* fileName(int name);
     void play(Name name, f32 gain = 1.0f, f32 pitch = 1.0f);
@@ -72,6 +82,10 @@ private:
     std::map<std::string, audio::SoundId> m_voices;
     std::array<std::optional<audio::SoundId>, Count> m_sounds{};
     void shipNoises(const Heard& heard);
+    void creatureCalls(const Heard& heard, f64 delta);
+    void score(const Heard& heard, f64 delta); // the music
+    f64 m_untilMusic = kFirstQuiet, m_untilHerd = 2.0, m_untilHunter = 0.0;
+    u32 m_calls = 0;
 
     Heard m_last; // the frame before, to hear what changed
     dvec3 m_feet{0.0};

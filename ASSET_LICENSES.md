@@ -145,6 +145,14 @@ licence and uploader; only clips marked CC0 are used.
 | desert_wind | [Wind_Arctic_Storm_Breeze-001.wav](https://freesound.org/s/407013/) | erothebest | CC0-1.0 | Wind of the desert planet | 2026-12-26 |
 | warden_alert | [Warning Beep](https://freesound.org/s/882941/) | Qvantor | CC0-1.0 | A Warden has seen you | 2026-12-26 |
 | radio | [Walkie Talkie - Roger Beep](https://freesound.org/s/321906/) | bruce965 | CC0-1.0 | A radio call comes in | 2026-12-26 |
+| music_space | [Claimed by the Void](https://opengameart.org/content/claimed-by-the-void) | LonesomeDucky | CC0-1.0 | Music: title screen and space | 2026-12-27 |
+| music_calm | [Spacelife #14](https://opengameart.org/content/spacelife-14) | Delirius | CC0-1.0 | Music: on a world | 2026-12-27 |
+| music_tension | [Space Graveyard - Ambient Track](https://opengameart.org/content/space-graveyard-ambient-track) | MegaJackie | CC0-1.0 | Music: while the Wardens are after the player | 2026-12-27 |
+| menu_move | [Click_02_single_2015-06-21.wav](https://freesound.org/s/330075/) | PaulMorek | CC0-1.0 | Moving through a menu | 2026-12-27 |
+| menu_select | [Flat Button Clicks](https://freesound.org/s/202909/) | Phil25 | CC0-1.0 | Choosing in a menu | 2026-12-27 |
+| elk_1 | [elk.3.wav](https://freesound.org/s/263487/) | lwdickens | CC0-1.0 | A grazing herd calling | 2026-12-27 |
+| elk_2 | [elk.2.wav](https://freesound.org/s/263488/) | lwdickens | CC0-1.0 | A grazing herd calling | 2026-12-27 |
+| growl | [Beast Roar from raw to finish.wav](https://freesound.org/s/326743/) | cylon8472 | CC0-1.0 | A night hunter closing in | 2026-12-27 |
 <!-- END GENERATED SOUND TABLE -->
 
 ## Animals

@@ -560,6 +560,16 @@ Heard ShipMode::heard(const dvec3& sun) const {
         const f64 near = glm::clamp((120.0 - (height - ground)) / 100.0, 0.0, 1.0);
         (planet.hasOcean ? h.life : h.barren) = near; // worlds with seas are the living ones
     }
+    if (h.life > 0.0) {
+        for (const ecosystem::Animal& a : m_view.creatures().ecosystem().animals()) {
+            if (a.state == ecosystem::State::Hidden || a.state == ecosystem::State::Sleep) continue;
+            const f64 away = glm::distance(a.position, ears);
+            if (a.state == ecosystem::State::Stalk || a.state == ecosystem::State::Charge)
+                h.hunter = std::max(h.hunter, glm::clamp(1.0 - away / 60.0, 0.0, 1.0));
+            else if (m_view.creatures().ecosystem().bestiary().species[a.species].body == ecosystem::BodyPlan::Grazer)
+                h.herd = std::max(h.herd, glm::clamp(1.0 - away / 150.0, 0.0, 1.0));
+        }
+    }
     if (m_free) return h; // only the wind and the place: the ship and walker are frozen
     h.onFoot = m_onFoot && !m_riding;
     if (m_riding) {

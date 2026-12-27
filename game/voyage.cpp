@@ -227,8 +227,14 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
     m_world->planet().render(scene, viewportHeight, delta);
     scene.camera.verticalFov = glm::radians(static_cast<f32>(m_fieldOfView));
     m_sky->render(scene, viewportHeight);
+    // The models are placed for the camera where the game put it; the little the feel adds does not move them.
     m_world->ship().render(scene);
     m_world->play().render(scene, viewportHeight);
+    m_feel.apply(scene.camera, m_world->ship().heard(sunDirection()), glm::normalize(m_world->planet().position()),
+                 delta, m_cameraMotion);
+    const ShipReadout seat = m_world->ship().readout();
+    if (seat.onFoot && !seat.riding && !seat.freeCamera && !m_handsHidden)
+        m_world->play().renderHands(scene, viewportHeight, delta);
     return Ok{};
 }
 

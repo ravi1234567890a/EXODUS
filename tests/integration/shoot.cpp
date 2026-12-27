@@ -118,6 +118,8 @@ private:
         m_sky->render(scene, viewportSize().y);
         m_ship->render(scene);
         m_play->render(scene, viewportSize().y);
+        if (const game::ShipReadout seat = m_ship->readout(); seat.onFoot && !seat.riding)
+            m_play->renderHands(scene, viewportSize().y, m_delta);
         if (m_fullAt == ~0u) return scene.clear();
         if (m_take) {
             renderer->requestScreenshot(m_out + "/" + m_shots[m_at].name + ".png");

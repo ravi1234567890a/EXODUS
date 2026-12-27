@@ -10,6 +10,7 @@
 #include <imgui.h>
 #include <map>
 #include <optional>
+#include <tuple>
 
 using namespace exo;
 
@@ -117,7 +118,9 @@ private:
     // The game is playable without sound, so a machine without a sound device only warns.
     void startSound() {
         m_sound.load(assetDirectory());
+        m_sound.mixer().setMusicVolume(static_cast<f32>(m_menu.options.music));
         m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+        m_sound.mixer().setMusicVolume(static_cast<f32>(m_menu.options.music));
         std::vector<std::string> lines;
         for (const auto& [id, line] : m_radioLines) lines.push_back(id);
         m_sound.loadVoices(assetDirectory(), lines);
@@ -137,7 +140,11 @@ private:
             heard.engineOn = heard.boost = true;
             heard.throttle = 1.0;
         }
-        if (world) heard.scanning = world->play().session().scanProgress() > 0.0;
+        if (world) {
+            heard.scanning = world->play().session().scanProgress() > 0.0;
+            heard.wanted = !m_menu.title() && world->play().session().rules().state().heat.level > 0;
+        }
+        heard.title = m_menu.title();
         m_sound.update(heard, delta);
         if (!world) return;
         if (world->play().takeAlarm()) m_sound.alarm();
@@ -161,7 +168,10 @@ private:
         look.set("bindings.look.y", "mouse_y*" + std::string(o.invertLook ? "-" : "") + speed);
         input.loadBindings(look);
         input.loadBindings(settings); // the player's own bindings still win
-        if (m_voyage) m_voyage->setFieldOfView(o.fieldOfView);
+        if (m_voyage) {
+            m_voyage->setFieldOfView(o.fieldOfView);
+            m_voyage->setCameraMotion(o.cameraMotion);
+        }
     }
 
     // Writes the save there and then, if there is a game worth writing: not from the title screen, not on the way
@@ -237,6 +247,7 @@ private:
         game::BodyWorld* world = m_voyage->world();
         const bool wasOpen = m_menu.open();
         game::MenuAction action = game::MenuAction::None;
+        const auto before = std::tuple(m_menu.open(), m_menu.page(), m_menu.selected());
         if (input.pressed("ui.menu")) {
             m_menu.back();
         } else if (wasOpen) {
@@ -262,6 +273,14 @@ private:
                 m_optionsChanged = true;
             }
         }
+        // A click for turning a page or choosing, a softer one for moving down it.
+        const auto [wasUp, wasPage, wasSelected] = before;
+        if (m_menu.open() != wasUp || m_menu.page() != wasPage)
+            m_sound.menuChosen();
+        else if (m_menu.selected() != wasSelected)
+            m_sound.menuMoved();
+        m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+        m_sound.mixer().setMusicVolume(static_cast<f32>(m_menu.options.music));
         if (m_optionsChanged && m_menu.page() != game::PauseMenu::Page::Settings) {
             Config chosen;
             m_menu.options.write(chosen);
@@ -275,12 +294,11 @@ private:
                 if (world) world->ship().setMouseCaptured(window.get(), false);
                 if (window) window->setMouseCaptured(m_looking = false);
             }
-            // Quiet while paused, but the title screen and the volume setting are heard.
-            const bool heard = m_menu.title() || m_menu.page() == game::PauseMenu::Page::Settings;
-            m_sound.mixer().setVolume(heard ? static_cast<f32>(m_menu.options.volume) : 0.0f);
+            // Quiet while paused, all but the menu's own sounds. The title screen and the settings page are heard.
+            m_sound.mixer().setPaused(!m_menu.title() && m_menu.page() != game::PauseMenu::Page::Settings);
         } else if (wasOpen || m_wasMenu) {
             if (world && m_resumeCapture) world->ship().setMouseCaptured(window.get(), true);
-            m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+            m_sound.mixer().setPaused(false);
             if (action == game::MenuAction::Continue && world) world->play().requestLoad();
             if (action == game::MenuAction::Save && world) world->play().requestSave();
             if (action == game::MenuAction::Load && world) world->play().requestLoad();
@@ -320,6 +338,7 @@ private:
 
     void onRender(render::RenderScene& scene) override {
         if (m_voyage) {
+            m_voyage->setHandsHidden(m_menu.title());
             if (const Status drawn = m_voyage->render(scene, viewportSize().y, m_menu.open() ? 0.0 : m_delta);
                 !drawn) {
                 LOG_ERROR("app", "{}", drawn.error());

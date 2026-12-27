@@ -735,6 +735,36 @@ def mast():
     return {"lit": build(RED), "dark": build(DARK)}
 
 
+# --- What the player holds on foot ---------------------------------------------------------------------------------
+def scanner():
+    """A hand scanner held in a gloved hand, seen from behind by the one holding it. Origin at the grip; -Z is away from
+    the player, and the screen faces back at them. `scanning` lights the lens and the screen."""
+    def build(screen, lens):
+        lean = (-18, 0, 0)
+        parts = [sh.box(WORN, (0, 0.075, -0.02), (0.115, 0.085, 0.06), 0.012, lean),
+                 sh.box(DARK, (0, 0.078, 0.013), (0.092, 0.062, 0.008), 0.003, lean),
+                 sh.box(screen, (0, 0.079, 0.0185), (0.076, 0.046, 0.004), 0.001, lean),
+                 sh.box(ACCENT, (0, 0.122, -0.034), (0.1, 0.012, 0.045), 0.004, lean),
+                 sh.cylinder(DARK, (0.022, 0.085, -0.045), (0.022, 0.092, -0.11), 0.022, 10),
+                 sh.cylinder(lens, (0.022, 0.092, -0.11), (0.022, 0.0926, -0.116), 0.015, 10),
+                 sh.cylinder(BARE, (-0.045, 0.11, -0.04), (-0.05, 0.17, -0.06), 0.004, 6),
+                 sh.cylinder(DARK, (0, -0.045, 0.006), (0, 0.04, -0.008), 0.02, 10)]
+        # The glove: the palm behind the grip, fingers wrapped round its front, the thumb up one side.
+        parts.append(sh.box(SEAT, (0.012, -0.012, 0.035), (0.075, 0.085, 0.04), 0.018, (0, 12, 0)))
+        for k in range(4):
+            y = 0.022 - 0.021 * k
+            parts += sh.tube(SEAT, [(0.042, y, 0.03), (0.03, y - 0.002, -0.022), (-0.022, y - 0.004, -0.024)],
+                             0.0105, 8, detail=0)
+        parts += sh.tube(SEAT, [(-0.02, -0.012, 0.045), (-0.042, 0.03, 0.02), (-0.038, 0.055, 0.004)], 0.012, 8, detail=0)
+        # The sleeve, running back and down out of the picture, with a cuff.
+        wrist, elbow = np.array((0.035, -0.055, 0.06)), np.array((0.19, -0.27, 0.27))
+        parts.append(sh.cylinder(DARK, wrist, mix(wrist, elbow, 0.12), 0.043, 12))
+        parts.append(sh.cylinder(ACCENT, mix(wrist, elbow, 0.12), mix(wrist, elbow, 0.2), 0.047, 12))
+        parts.append(sh.cylinder(SEAT, mix(wrist, elbow, 0.2), elbow, 0.046, 12, 0.062))
+        return parts
+    return {"idle": build(GLOW, GLASS), "scanning": build(EYE, EYE)}
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
 def anchors_text(wrecks):
     """Where the game finds doors and things to use, in each model's own metres."""
@@ -762,7 +792,8 @@ def solids(parts):
 
 def build(assets_dir):
     models = {"ship": ship(), "ship_mule": ship_mule(), "ship_dart": ship_dart(), "hover_bike": bike(),
-              "station": station(), "deposits": deposits(), "warden": warden(), "crate": crate(), "mast": mast()}
+              "station": station(), "deposits": deposits(), "warden": warden(), "crate": crate(), "mast": mast(),
+              "scanner": scanner()}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
@@ -772,7 +803,7 @@ def build(assets_dir):
     target.mkdir(parents=True, exist_ok=True)
     for name, variants in models.items():
         (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
-        if name not in ("deposits", "warden", "crate", "mast"):
+        if name not in ("deposits", "warden", "crate", "mast", "scanner"):
             collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
     (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
     return models

@@ -149,3 +149,45 @@ TEST_CASE("a WAV file is read as mono at the mixer's rate") {
     CHECK(samples->at(samples->size() / 2) == doctest::Approx(0.5f).epsilon(0.02));
     CHECK_FALSE(audio::loadWav("no/such/file.wav").ok());
 }
+
+TEST_CASE("music follows where the player is, with quiet between pieces") {
+    game::Soundscape sound;
+    for (const char* name : {"music_space", "music_calm", "music_tension"})
+        sound.set(name, std::vector<f32>(48'000, 0.5f));
+    game::Heard heard;
+    heard.onFoot = true;
+    sound.update(heard, 1.0);
+    CHECK_FALSE(sound.mixer().musicPlaying());
+    sound.update(heard, game::Soundscape::kFirstQuiet);
+    CHECK(sound.mixer().musicPlaying());
+    const audio::SoundId calm = sound.mixer().music();
+
+    heard.wanted = true;
+    sound.update(heard, 0.1);
+    CHECK(sound.mixer().music() != calm);
+
+    // Over: it fades away, and there is quiet before anything else.
+    heard.wanted = false;
+    sound.update(heard, 0.1);
+    std::vector<f32> out(96'000);
+    sound.mixer().mix(out);
+    CHECK_FALSE(sound.mixer().musicPlaying());
+    sound.update(heard, 1.0);
+    CHECK_FALSE(sound.mixer().musicPlaying());
+}
+
+TEST_CASE("a paused mixer still plays the menu's sounds and nothing else") {
+    audio::Mixer mixer;
+    const audio::SoundId world = mixer.add(std::vector<f32>(100, 0.25f)), click = mixer.add(std::vector<f32>(100, 0.5f));
+    mixer.play(world);
+    mixer.setPaused(true);
+    mixer.playInterface(click);
+    std::vector<f32> out(10);
+    mixer.mix(out);
+    CHECK(out[0] == doctest::Approx(0.5f));
+    std::vector<f32> rest(200); // the click runs out
+    mixer.mix(rest);
+    mixer.setPaused(false);
+    mixer.mix(out);
+    CHECK(out[0] == doctest::Approx(0.25f));
+}
