@@ -62,8 +62,10 @@ void Shoot::makeShots() {
 
     m_shots.push_back({.name = "08-herd", .setup = [this, home] { look(above(home, 4.0), 1.2, -0.05); }, .after = [this, camAt] {
         const dvec3 eye = m_planet->position(); const ecosystem::Animal* best = nullptr;
+        const auto& species = m_planet->creatures().ecosystem().bestiary().species;
         for (const auto& a : m_planet->creatures().ecosystem().animals())
-            if (!best || glm::distance(a.position, eye) < glm::distance(best->position, eye)) best = &a;
+            if (species[a.species].body != ecosystem::BodyPlan::Grazer) continue;
+            else if (!best || glm::distance(a.position, eye) < glm::distance(best->position, eye)) best = &a;
         if (!best) { std::printf("no animals\n"); return; }
         camAt(above(step(best->position, sunBearing(best->position) + 0.9, 11.0), 2.2), best->position + glm::normalize(best->position) * 0.8); }});
 

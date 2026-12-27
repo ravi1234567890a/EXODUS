@@ -146,3 +146,14 @@ licence and uploader; only clips marked CC0 are used.
 | warden_alert | [Warning Beep](https://freesound.org/s/882941/) | Qvantor | CC0-1.0 | A Warden has seen you | 2026-12-26 |
 | radio | [Walkie Talkie - Roger Beep](https://freesound.org/s/321906/) | bruce965 | CC0-1.0 | A radio call comes in | 2026-12-26 |
 <!-- END GENERATED SOUND TABLE -->
+
+## Animals
+
+The grazing herds are drawn with two rigged models from OpenGameArt, both released as CC0-1.0, with their own textures.
+`tools/assets/convert_creatures.py` turned the `.blend` files into the posed meshes and PNGs in `assets/creatures/`
+(looked at 2026-12-26).
+
+| Asset | Source | License | Files used |
+| --- | --- | --- | --- |
+| doe | [Deer Female](https://opengameart.org/content/deer-female) | CC0-1.0 | `doe.blend` |
+| stag | [Old Deer Male](https://opengameart.org/content/old-deer-male) | CC0-1.0 | `deer1.blend` |

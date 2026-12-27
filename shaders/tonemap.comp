@@ -32,7 +32,14 @@ void main() {
     if (any(greaterThanEqual(pixel, ivec2(pc.frame.v.renderSize)))) return;
     vec3 c = texelFetch(sampler2D(gTextures[pc.hdr], gSamplers[SAMPLER_NEAREST_CLAMP]), pixel, 0).rgb;
     c *= pc.frame.v.exposure;
-    c = pc.frame.v.debugView == 0u ? acesFitted(c) : clamp(c, 0.0, 1.0);
+    if (pc.frame.v.debugView == 0u) {
+        c = acesFitted(c * pc.tint);
+        float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = max(mix(vec3(luma), c, pc.saturation), 0.0);
+        // Opens up the dark end, so that shaded sides keep their detail; white stays white.
+        c += pc.shadowLift * (1.0 - c) * (1.0 - c);
+    }
+    c = clamp(c, 0.0, 1.0);
     c = encodeSrgb(c) + (ditherNoise(vec2(pixel), pc.frame.v.frameIndex) - 0.5) / 255.0;
     imageStore(gImages[pc.result], pixel, vec4(c, 1.0));
 }

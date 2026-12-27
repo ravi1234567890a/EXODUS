@@ -22,7 +22,7 @@ priority = 1
 [kind.grass_tuft]
 range = near
 gameplay = false
-density = 1000000  # per square kilometre where fully suitable
+density = 2200000  # per square kilometre where fully suitable
 biomes = grassland:1, temperate forest:0.4, rainforest:0.5, boreal forest:0.2, tundra:0.15
 max_slope = 0.7
 min_height = 1

@@ -264,11 +264,27 @@ void PlanetView::render(render::RenderScene& scene, u32 viewportHeight, f64 delt
         scene.atmosphere.miePhaseG = 0.75f;
         scene.atmosphere.ozoneAbsorption = vec3(0.0f);
     }
+    if (air && !m_dusty && !m_icy) {
+        // Thicker haze near the ground than clean air has, so that hills a few kilometres off stand back.
+        scene.atmosphere.mieScattering = 18.0e-6f;
+        scene.atmosphere.miePhaseG = 0.76f;
+    }
     scene.clouds.enabled = m_living;
+    if (m_dusty)
+        scene.grade = {.tint = {1.03f, 0.99f, 0.94f}, .saturation = 1.05f, .shadowLift = 0.025f};
+    else if (air && !m_icy)
+        scene.grade = {.tint = {1.02f, 1.0f, 0.97f}, .saturation = 1.06f, .shadowLift = 0.02f};
     scene.ambientLuminance = air ? vec3(0.0f) : vec3(600.0f);
-    scene.exposureEv100 = 14.0f; // a stop brighter than the renderer's sunny-day 15, so that daytime reads as day
+    scene.exposureEv100 = 13.6f; // brighter than the renderer's sunny-day 15, so that daytime and shade read well
     if (m_dusty) scene.exposureEv100 = 12.8f; // further from the sun, over dark ground: open up to match
     if (m_icy) scene.exposureEv100 = m_iceExposure;
+
+    // Eyes open up as the sun gets low, up to a stop and a half. Once it has set, night is left as dark as it is.
+    if (air && !m_icy) { // the ice moon has its own exposure
+        const f64 high = glm::dot(m_sun, glm::normalize(m_position)); // sine of the sun's height
+        const f64 stops = std::clamp(std::log2((std::max(high, 0.0) + 0.15) / 0.75), -1.5, 0.2);
+        scene.exposureEv100 += static_cast<f32>(stops * glm::smoothstep(-0.05, 0.1, high));
+    }
 
     m_uploadsLeft = kUploadsPerFrame;
     const terrain::LodView view{m_position,

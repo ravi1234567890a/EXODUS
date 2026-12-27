@@ -182,6 +182,9 @@ struct TonemapPush {
     EXO_ADDRESS(FrameData) frame;
     uint hdr;    // sampled
     uint result; // storage
+    vec3 tint;   // the grade, see render::ColorGrade
+    float saturation;
+    float shadowLift;
 };
 
 struct AtmosphereLutPush {

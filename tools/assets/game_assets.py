@@ -38,13 +38,14 @@ def model_ids(assets_dir=ASSETS):
 def build():
     # Imported here, because these need numpy and more, which --copy-to does not.
     import build_craft
+    import build_creatures
     import build_models
     import build_textures
     import fetch_models
     import sounds
 
     for step, args in ((ft, texture_ids()), (build_textures, texture_ids()), (fetch_models, model_ids()),
-                       (build_models, model_ids()), (build_craft, []), (sounds, [])):
+                       (build_models, model_ids()), (build_craft, []), (build_creatures, []), (sounds, [])):
         status = step.main(args)
         if status:
             return status

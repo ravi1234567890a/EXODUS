@@ -48,7 +48,45 @@ i64 Rules::holdOf(const ShipType& ship) const { return ship.cargo > 0 ? ship.car
 
 i64 Rules::cargoCapacity() const {
     const ShipType* ship = shipType();
-    return ship ? holdOf(*ship) : m_content.tuning.cargoCapacity;
+    return (ship ? holdOf(*ship) : m_content.tuning.cargoCapacity) + crewCargo();
+}
+
+i64 Rules::crewCargo() const {
+    i64 extra = 0;
+    for (const std::string& id : m_state.crew)
+        if (const auto who = m_content.crew.find(id); who != m_content.crew.end()) extra += who->second.cargo;
+    return extra;
+}
+
+f64 Rules::crewSpeed() const {
+    f64 speed = 1.0;
+    for (const std::string& id : m_state.crew)
+        if (const auto who = m_content.crew.find(id); who != m_content.crew.end()) speed *= who->second.speed;
+    return speed;
+}
+
+i64 Rules::progress(const CrewMember& who) const {
+    if (who.goal == CrewMember::Goal::Pay) return std::min(m_state.credits, who.count);
+    if (who.goal == CrewMember::Goal::Deliver) return std::min(count(who.target), who.count);
+    i64 scanned = 0;
+    for (const auto& [id, d] : m_state.discoveries)
+        if (const auto s = m_content.scannables.find(id); s != m_content.scannables.end() && s->second.kind == who.target)
+            scanned += d.count;
+    return std::min(scanned, who.count);
+}
+
+void Rules::talk(const std::string& id) {
+    const CrewMember& who = m_content.crew.at(id);
+    if (progress(who) < who.count) {
+        m_state.radio.push_back(id + "_asks");
+        notify(Notice::Type::Radio, id + "_asks");
+        return;
+    }
+    if (who.goal == CrewMember::Goal::Pay) m_state.credits -= who.count;
+    if (who.goal == CrewMember::Goal::Deliver) take(who.target, who.count);
+    m_state.crew.insert(id);
+    m_state.radio.push_back(id + "_joins");
+    notify(Notice::Type::Radio, id + "_joins");
 }
 
 // Every ship but the one being flown: owned ones to change to, the rest for sale.
@@ -58,15 +96,29 @@ std::vector<Offer> Rules::shipyardOffers() const {
         if (&ship == shipType()) continue;
         const bool owned = ship.starter || m_state.ownedShips.contains(id);
         std::string refusal;
+        const i64 hold = holdOf(ship) + crewCargo();
         if (!owned && !ship.faction.empty() && standing(ship.faction) < Standing::Neutral)
             refusal = m_content.factions.at(ship.faction).name + " will not sell to you";
         else if (!owned && m_state.credits < ship.price)
             refusal = "not enough credits";
-        else if (cargoUsed() > holdOf(ship))
-            refusal = "your cargo will not fit its hold of " + std::to_string(holdOf(ship));
+        else if (cargoUsed() > hold)
+            refusal = "your cargo will not fit its hold of " + std::to_string(hold);
         const std::string what = owned ? "Fly the " + ship.name
                                        : "Buy the " + ship.name + ", " + std::to_string(ship.price) + " cr";
         out.push_back({"station:ship:" + id, what + ": " + ship.about, std::move(refusal)});
+    }
+    for (const auto& [id, who] : m_content.crew) {
+        if (m_state.crew.contains(id)) continue;
+        std::string refusal;
+        std::string text = who.name + ", " + who.role + ": " + who.perk;
+        if (m_state.debt > 0)
+            refusal = who.name + " will not sign on while you owe the Cutters";
+        else if (standing(who.faction) < Standing::Neutral)
+            refusal = who.name + " will not be seen with you while the " + m_content.factions.at(who.faction).name +
+                      " distrust you";
+        else if (progress(who) < who.count)
+            text += " (" + std::to_string(progress(who)) + " of " + std::to_string(who.count) + ")";
+        out.push_back({"station:crew:" + id, std::move(text), std::move(refusal)});
     }
     out.push_back({"station:yard", "Back to the market", {}});
     return out;
@@ -166,7 +218,7 @@ std::vector<Offer> Rules::stationOffers() {
         out.push_back({"station:payall", "Pay all you can towards the debt",
                        m_state.credits > 0 ? std::string() : "not enough credits"});
     }
-    if (m_content.ships.size() > 1) out.push_back({"station:yard", "Visit the shipyard", {}});
+    if (m_content.ships.size() > 1 || !m_content.crew.empty()) out.push_back({"station:yard", "Walk the station: ships and crew", {}});
     if (const Contract* c = contract()) {
         const i64 wanted = c->count * m_state.contractSize;
         const bool ready = (c->goal == Contract::Goal::Scan ? m_state.contractProgress : count(c->target)) >= wanted;
@@ -195,6 +247,8 @@ bool Rules::stationBuy(const std::string& id) {
     if (offer == offers.end() || !offer->refusal.empty()) return false;
     if (id == "station:yard") {
         m_yard = !m_yard;
+    } else if (id.starts_with("station:crew:")) {
+        talk(id.substr(13));
     } else if (id.starts_with("station:ship:")) {
         const std::string ship = id.substr(13);
         const ShipType& type = m_content.ships.at(ship);

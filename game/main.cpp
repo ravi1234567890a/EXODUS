@@ -56,7 +56,7 @@ private:
                 .seed = static_cast<u64>(settings.getInt("game.seed", 7)),
                 .startAltitude = settings.getFloat("game.start_altitude", 3000.0),
                 .pixelError = settings.getFloat("graphics.terrain_pixel_error", 1.5),
-                .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 20000)),
+                .sceneryInstances = static_cast<u32>(settings.getInt("graphics.scenery_instances", 40000)),
                 .sceneryTriangles = static_cast<u64>(settings.getInt("graphics.scenery_triangles", 6000000)),
                 .sites = game::siteRequests(*content)};
             m_hud.loadFonts(assetDirectory() + "/fonts");
