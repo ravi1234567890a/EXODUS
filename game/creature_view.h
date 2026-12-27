@@ -29,11 +29,16 @@ private:
         render::MaterialHandle material;
     };
     explicit CreatureView(render::Renderer& renderer) : m_assets(renderer) {}
+    // The sourced doe and stag that grazers are drawn with, if they have been built (tools/assets/build_creatures.py).
+    void loadDeer(const std::string& assetDirectory);
+    [[nodiscard]] static size_t deerPose(const ecosystem::Animal& animal, f64 time);
 
     RenderAssets m_assets;
     std::unique_ptr<ecosystem::Ecosystem> m_ecosystem;
     std::array<std::vector<Part>, 3> m_bodies; // by BodyPlan
     Part m_print;
+    using Pose = std::vector<Part>; // one for each material
+    std::array<std::vector<Pose>, 2> m_deer; // doe, stag; empty where not built
     std::vector<ecosystem::PartPose> m_poses;
     std::vector<ecosystem::Footprint> m_prints;
     f64 m_time = 0.0;

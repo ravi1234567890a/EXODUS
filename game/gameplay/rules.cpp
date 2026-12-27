@@ -184,7 +184,10 @@ void Rules::apply(const std::vector<Effect>& effects) {
 }
 
 f64 Rules::scanRange(const Scannable& s) const {
-    return m_state.upgrades.contains("scanner_repaired") ? s.range * kScannerRangeWithUpgrade : s.range;
+    f64 range = m_state.upgrades.contains("scanner_repaired") ? s.range * kScannerRangeWithUpgrade : s.range;
+    for (const std::string& id : m_state.crew)
+        if (const auto who = m_content.crew.find(id); who != m_content.crew.end()) range *= who->second.scanRange;
+    return range;
 }
 
 f64 Rules::scan(const ScanTarget& target, f64 seconds) {
@@ -514,7 +517,10 @@ void Rules::updatePursuit(const Pursuit& p, f64 seconds) {
     if (level.escape == HeatLevel::Escape::Distance)
         escaping = escaping && (p.inOrbit || p.distanceFromLastSeen >= level.distance);
     h.timer = escaping ? h.timer + seconds : 0.0;
-    if (h.timer >= level.seconds) setHeat(0);
+    f64 needed = level.seconds;
+    for (const std::string& id : m_state.crew)
+        if (const auto who = m_content.crew.find(id); who != m_content.crew.end()) needed *= who->second.escape;
+    if (h.timer >= needed) setHeat(0);
 }
 
 void Rules::caught() {

@@ -112,7 +112,15 @@ finer than a pixel are averaged out, in the lighting too, or distant clouds turn
 - Traced at half the width and height into one HDR image (8 MiB at 2560x1600), enlarged with the depth buffer in mind.
   The step offsets change every frame and anti-aliasing averages them; without it they stay fixed and show as grain.
 - The time on a real GPU has not been measured. The pass is probably the most expensive one added so far.
-- Not yet: cloud shadows on the ground, weather that follows biomes.
+- Clouds shade the ground (`shaders/cloud_cover.glsl`): each lit pixel reads the wide shape of the layer towards the
+  sun, loses up to three quarters of its sunlight and gains some sky light. Its cost on a real GPU is not measured.
+- Not yet: weather that follows biomes.
+
+## Grade and wind
+
+`RenderScene::grade` (`ColorGrade`: tint, saturation, shadow lift) is applied with the tone curve; `PlanetView` picks it
+for each kind of sky. Leaves and blades (cut-out, two-sided materials) sway in `shaders/wind.glsl`, in the picture and
+in the shadows. Wind has no motion vectors, so it may smear slightly under anti-aliasing.
 
 ## Night
 
@@ -139,7 +147,7 @@ The anti-aliasing, cloud and occlusion switches are read from `settings.ini` (`g
 
 ## Not implemented
 
-- Cloud shadows, volumetric shadows in the air, moonlight from the moon's real place and phase, and a real star chart.
+- Volumetric shadows in the air, moonlight from the moon's real place and phase, and a real star chart.
 
 - Bounced light beyond one constant ground colour: interiors and hollows are dim.
 - Screen-space reflections, global illumination, ray tracing, upscaling.

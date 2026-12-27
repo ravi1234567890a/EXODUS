@@ -82,6 +82,7 @@ struct GameState {
     i64 contractProgress = 0;            // scans made
     std::string hullType;              // the ship flown, by id; empty is the starter
     std::set<std::string> ownedShips;  // bought, besides the starter
+    std::set<std::string> crew;        // who has joined
     HeatState heat;
     ShipRecord ship;
     PlayerRecord player;

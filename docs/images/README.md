@@ -5,6 +5,8 @@ All were rendered by the game's own code on 2026-12-26 on Mesa's software Vulkan
 `main` at `421202c`; `herd.jpg`, `planet.jpg`, `mountains.jpg`, `desert.jpg`, `snow.jpg`, `sunset.jpg` and `night.jpg`
 are from `e3792e0`, before the new ship textures and display. None is generated or mocked up, and none says anything
 about frame rate.
+`landed.jpg`, `on-foot.jpg` and `herd.jpg` were taken again the same day from the change that added cloud shadows, wind
+and the deer.
 
 ## Staged shots
 

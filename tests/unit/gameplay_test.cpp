@@ -569,6 +569,46 @@ TEST_CASE("shipyard: a ship costs credits and willing sellers, and changes the h
     CHECK(rules.stationOffers().size() <= 9);
 }
 
+TEST_CASE("crew: each joins for their own price once the debt is paid, and helps") {
+    GameState state;
+    Rules rules(data(), state);
+    leftThePlanet(rules, state);
+    const Scannable& mineral = data().scannables.at("ferrite");
+    const f64 range = rules.scanRange(mineral);
+    const i64 hold = rules.cargoCapacity();
+    REQUIRE(rules.stationBuy("station:yard"));
+    CHECK_FALSE(rules.stationBuy("station:crew:brann")); // still in debt
+    state.debt = 0;
+    CHECK_FALSE(rules.stationBuy("station:crew:vey")); // the Cutters still distrust the player
+
+    REQUIRE(rules.stationBuy("station:crew:brann")); // asks
+    CHECK(state.crew.empty());
+    CHECK(state.radio.back() == "brann_asks");
+    state.cargo["lumen_quartz"] = 20;
+    REQUIRE(rules.stationBuy("station:crew:brann"));
+    CHECK(state.crew.contains("brann"));
+    CHECK(state.cargo["lumen_quartz"] == 5);
+    CHECK(rules.cargoCapacity() == hold + 40);
+    CHECK_FALSE(rules.stationBuy("station:crew:brann"));
+
+    state.discoveries["grazer"].count = 20;
+    REQUIRE(data().scannables.at("grazer").kind == "creature");
+    REQUIRE(rules.stationBuy("station:crew:nim"));
+    CHECK(rules.scanRange(mineral) == doctest::Approx(1.5 * range));
+    state.cargo["ferrite"] = 30;
+    REQUIRE(rules.stationBuy("station:crew:oza"));
+    CHECK(rules.crewSpeed() == doctest::Approx(1.15));
+    state.standing["cutters"] = 0;
+    state.credits = 6000;
+    REQUIRE(rules.stationBuy("station:crew:vey"));
+    CHECK(state.credits == 1000);
+
+    auto loaded = readSave(writeSave(state));
+    REQUIRE(loaded.ok());
+    CHECK(loaded->crew.size() == 4);
+    CHECK(rules.stationOffers().size() <= 9);
+}
+
 TEST_CASE("station: the market and a contract survive a save") {
     GameState state;
     state.marketPeriod = 3;

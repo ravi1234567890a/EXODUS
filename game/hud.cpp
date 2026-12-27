@@ -13,7 +13,7 @@
 namespace exo::game {
 namespace {
 
-constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 20.0;
+constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 8.0;
 // One ink, one accent and a red for trouble, flat.
 constexpr ImU32 kWhite = IM_COL32(236, 233, 224, 255), kDim = IM_COL32(208, 204, 194, 255),
                 kAccent = IM_COL32(226, 180, 98, 255), kAlert = IM_COL32(222, 88, 68, 255),
@@ -345,7 +345,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         }
         for (const std::string& item : data.cargoItems) c.add(item, 20, kWhite);
         float gap = 10;
-        for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
+        // Where the factions stand is for looking up, not for reading all the time: it comes with the full controls.
+        if (m_helpPinned)
+            for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
         const ImVec2 size = c.measure(pen, wrap);
         const float width = std::max(size.x, 150 * s);
         rightEdge = screen.x - margin - width - 2 * pad;
@@ -431,7 +433,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         for (size_t i = 0; i < count; ++i) {
             const HudService& o = data.services[i];
             Row row{serviceGroup(o.id), words(o), o.refusal};
-            if (row.heading == last)
+            // The way back from the shipyard closes its list; it does not start the heading again below the crew.
+            const bool back = o.id == "station:yard" && !last.empty() && (last == "Crew" || last == "Shipyard");
+            if (row.heading == last || back)
                 row.heading.clear();
             else
                 last = row.heading;
@@ -478,10 +482,13 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         pen.spaced({margin, screen.y - margin - 24 * s}, "Free camera   F2 to return", 20, kWhite);
     } else if (!ship.onFoot) {
         const float left = middle.x - out, right = middle.x + out;
-        tape(pen, {left, level}, -1, ship.speed, "Speed", "m/s");
+        // Docked, neither speed nor height changes, and the station's list reaches down over the height scale.
         const bool far = ship.clearance >= 10000.0;
-        tape(pen, {right, level}, 1, std::max(0.0, far ? ship.clearance / 1000.0 : ship.clearance), "Height",
-             far ? "km" : "m");
+        if (!ship.docked) {
+            tape(pen, {left, level}, -1, ship.speed, "Speed", "m/s");
+            tape(pen, {right, level}, 1, std::max(0.0, far ? ship.clearance / 1000.0 : ship.clearance), "Height",
+                 far ? "km" : "m");
+        }
         gauge(pen, {left + 34 * s, level + 130 * s}, "THR", std::abs(ship.throttle),
               ship.throttle < 0 ? kAccent : kWhite);
         gauge(pen, {right - 34 * s, level + 130 * s}, "HULL", ship.hull, ship.hull < 0.35 ? kAlert : kWhite);

@@ -108,6 +108,8 @@ public:
     // The ship being flown; nullptr if the data lists none. What its hold takes.
     [[nodiscard]] const ShipType* shipType() const;
     [[nodiscard]] i64 cargoCapacity() const;
+    // What the crew aboard does to the ship's speed, together.
+    [[nodiscard]] f64 crewSpeed() const;
     [[nodiscard]] std::string contractText() const;         // what is left to do; empty without a contract
     [[nodiscard]] i64 price(const std::string& item) const; // what the station pays for one unit now
     // The first faction that is hunting the player, or empty.
@@ -134,6 +136,9 @@ private:
     void updateMarket();
     [[nodiscard]] std::vector<Offer> shipyardOffers() const;
     [[nodiscard]] i64 holdOf(const ShipType& ship) const;
+    [[nodiscard]] i64 crewCargo() const;
+    [[nodiscard]] i64 progress(const CrewMember& who) const; // towards what they ask
+    void talk(const std::string& id);                        // hires them if they can be; else says what they want
     void debtCleared();
     [[nodiscard]] const Contract* contract() const;
     [[nodiscard]] std::vector<std::string> board() const;
