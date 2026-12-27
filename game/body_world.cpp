@@ -21,6 +21,8 @@ Result<std::unique_ptr<BodyWorld>> BodyWorld::create(const BodyWorldContext& con
     if (!play) return Error{play.error()};
     world->m_play = std::move(*play);
     world->m_play->session().useShip();
+    if (const Status ships = world->m_ship->loadShips(context.assetDirectory, world->m_play->shipModels()); !ships)
+        return Error{ships.error()};
     auto place = PlaceView::create(context.renderer, *world->m_planet, context.assetDirectory, context.places,
                                    world->m_ship->shipPosition());
     if (!place) return Error{place.error()};

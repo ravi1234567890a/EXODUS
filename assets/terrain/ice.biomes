@@ -1,0 +1,29 @@
+# The ice moon's ground (planet::kIceBiomeNames). Keys as in earthlike.biomes.
+
+[snowfield]
+flat = Snow006
+steep = ice_cliff
+slope = 0.22 0.42
+color = 0.62 0.65 0.70
+steep_color = 0.24 0.26 0.29
+
+[sea ice]
+flat = ice_sheet
+steep = ice_cliff
+slope = 0.18 0.34
+color = 0.30 0.44 0.55
+steep_color = 0.20 0.30 0.40
+
+[rock]
+flat = snow_03
+steep = ice_rock
+slope = 0.10 0.28
+color = 0.32 0.33 0.34
+steep_color = 0.10 0.11 0.12
+
+[moraine]
+flat = snow_03
+steep = ice_cliff
+slope = 0.18 0.34
+color = 0.34 0.35 0.36
+steep_color = 0.22 0.23 0.25

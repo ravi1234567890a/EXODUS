@@ -254,7 +254,7 @@ i64 Rules::count(const std::string& item) const { return lookup(m_state.cargo, i
 
 void Rules::addCargo(const std::string& item, i64 n) {
     const i64 bulk = m_content.items.at(item).bulk;
-    const i64 room = bulk > 0 ? (m_content.tuning.cargoCapacity - cargoUsed()) / bulk : n;
+    const i64 room = bulk > 0 ? (cargoCapacity() - cargoUsed()) / bulk : n;
     const i64 taken = std::clamp<i64>(n, 0, std::max<i64>(room, 0));
     if (taken > 0) {
         m_state.cargo[item] += taken;
@@ -279,7 +279,7 @@ bool Rules::collect(u64 deposit, const std::string& scannable) {
     if (s == m_content.scannables.end() || s->second.item.empty() || s->second.yield <= 0) return false;
     if (m_state.collected.contains(deposit)) return false;
     // The whole deposit or none of it: what did not fit would otherwise be gone for good.
-    if (cargoUsed() + m_content.items.at(s->second.item).bulk * s->second.yield > m_content.tuning.cargoCapacity) {
+    if (cargoUsed() + m_content.items.at(s->second.item).bulk * s->second.yield > cargoCapacity()) {
         notify(Notice::Type::CargoFull, s->second.item, s->second.yield);
         return false;
     }
@@ -302,7 +302,7 @@ bool Rules::withdraw(const std::string& item, i64 n) {
     if (def == m_content.items.end()) return false;
     i64 moved = std::min(n, lookup(m_state.storage, item));
     if (def->second.bulk > 0)
-        moved = std::min(moved, std::max<i64>(0, m_content.tuning.cargoCapacity - cargoUsed()) / def->second.bulk);
+        moved = std::min(moved, std::max<i64>(0, cargoCapacity() - cargoUsed()) / def->second.bulk);
     if (moved <= 0) return false;
     if ((m_state.storage[item] -= moved) == 0) m_state.storage.erase(item);
     m_state.cargo[item] += moved;

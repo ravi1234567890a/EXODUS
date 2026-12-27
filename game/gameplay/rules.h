@@ -104,6 +104,10 @@ public:
     [[nodiscard]] std::string stationRefusal() const; // why the berth is shut; empty while it is open
     [[nodiscard]] std::vector<Offer> stationOffers(); // ids "station:..."; moves the market on if it is time
     bool stationBuy(const std::string& id);
+    void closeShipyard() { m_yard = false; } // on leaving the station
+    // The ship being flown; nullptr if the data lists none. What its hold takes.
+    [[nodiscard]] const ShipType* shipType() const;
+    [[nodiscard]] i64 cargoCapacity() const;
     [[nodiscard]] std::string contractText() const;         // what is left to do; empty without a contract
     [[nodiscard]] i64 price(const std::string& item) const; // what the station pays for one unit now
     // The first faction that is hunting the player, or empty.
@@ -128,6 +132,8 @@ private:
     void loseCrate();
     void updateObjectives();
     void updateMarket();
+    [[nodiscard]] std::vector<Offer> shipyardOffers() const;
+    [[nodiscard]] i64 holdOf(const ShipType& ship) const;
     void debtCleared();
     [[nodiscard]] const Contract* contract() const;
     [[nodiscard]] std::vector<std::string> board() const;
@@ -147,6 +153,7 @@ private:
     std::vector<Notice> m_notices;
     std::set<std::string> m_announced; // objectives already reported as open
     u64 m_scanInstance = 0;
+    bool m_yard = false; // the station's list shows its shipyard; not saved
     f64 m_scanTime = 0.0;
 };
 

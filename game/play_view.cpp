@@ -88,6 +88,8 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
     for (const gameplay::ShipEvent event : ship.takeEvents()) m_session->shipEvent(event);
     ship.setEngineCore(m_session->rules().state().upgrades.contains("engine_core"));
     ship.setBikeOwned(m_session->rules().state().upgrades.contains("hover_bike"));
+    if (const gameplay::ShipType* type = m_session->rules().shipType())
+        ship.setShipType(type->model, {type->speed, type->armour});
     ship.setStation(m_station ? std::optional(m_station->site()) : std::nullopt, m_session->rules().stationOpen());
     m_session->reportShip(ship.record());
     m_session->reportBike(ship.bikeRecord());
@@ -126,9 +128,11 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             }
         break;
     }
+    const size_t owned = m_session->rules().state().ownedShips.size();
     if (!offered && !ship.freeCamera())
         for (size_t i = 0; i < 9; ++i) // as many as there are number keys
             if (input.pressed("ui.choice" + std::to_string(i + 1))) m_session->buy(i);
+    if (m_session->rules().state().ownedShips.size() > owned) ship.repair(); // a ship just bought is a whole one
     // The session reports failures on screen itself.
     if (input.pressed("foot.save") || std::exchange(m_save, false)) (void)m_session->save();
     bool load = input.pressed("foot.load") || std::exchange(m_load, false);
@@ -266,7 +270,7 @@ void PlayView::drawHud(const ShipMode& ship, f64 delta) {
     data.credits = state.credits;
     data.debt = state.debt;
     data.cargo = rules.cargoUsed();
-    data.capacity = m_content.tuning.cargoCapacity;
+    data.capacity = rules.cargoCapacity();
     for (const auto& [id, n] : state.cargo)
         data.cargoItems.push_back(m_content.items.at(id).name + " x" + std::to_string(n));
     m_hud.draw(data, m_camera, delta);
@@ -317,7 +321,7 @@ void PlayView::drawUi() {
         ImGui::Text("Credits %lld   Debt %lld", static_cast<long long>(state.credits),
                     static_cast<long long>(state.debt));
         ImGui::Text("Cargo %lld of %lld", static_cast<long long>(rules.cargoUsed()),
-                    static_cast<long long>(m_content.tuning.cargoCapacity));
+                    static_cast<long long>(rules.cargoCapacity()));
         for (const auto& [id, n] : state.cargo)
             ImGui::Text("  %s x%lld", m_content.items.at(id).name.c_str(), static_cast<long long>(n));
         ImGui::Separator();

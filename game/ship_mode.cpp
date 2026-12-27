@@ -45,7 +45,19 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
                                                    const Config& settings, const std::string& assetDirectory) {
     std::unique_ptr<ShipMode> mode(new ShipMode(renderer, frames, planetFrames, view));
 
-    if (const Status model = mode->loadShipModel(assetDirectory); !model) {
+    auto first = mode->loadLook(assetDirectory, "ship");
+    if (first) mode->m_first = std::move(*first);
+    if (auto colliders = physics::loadColliders(assetDirectory + "/collision/ship.ini"); !first) {
+        // Without the model the walker goes round the plain shape.
+    } else if (!colliders) {
+        LOG_WARN("ship", "walked round as a plain shape: {}", colliders.error());
+    } else if (!colliders->contains("hull")) {
+        LOG_WARN("ship", "walked round as a plain shape: collision/ship.ini has no [hull]");
+    } else {
+        mode->m_hullSolid = std::move((*colliders)["hull"]);
+        mode->m_gearSolid = std::move((*colliders)["gear"]);
+    }
+    if (const Status model = first ? Status(Ok{}) : Status(Error{first.error()}); !model) {
         LOG_WARN("ship", "drawn as a plain shape: {}", model.error());
         MaterialDef paint;
         paint.baseColor = vec3(0.55f, 0.57f, 0.6f);
@@ -56,8 +68,8 @@ Result<std::unique_ptr<ShipMode>> ShipMode::create(render::Renderer& renderer, F
         if (!hull) return Error{hull.error()};
         auto withGear = mode->m_assets.mesh(meshOf(flight::makeShipShape(true)));
         if (!withGear) return Error{withGear.error()};
-        mode->m_hull = {{0.0f, {{*hull, material}}}};
-        mode->m_gear = {{0.0f, {{*withGear, material}}}};
+        mode->m_first.hull = {{0.0f, {{*hull, material}}}};
+        mode->m_first.gear = {{0.0f, {{*withGear, material}}}};
         mode->m_standIn = true;
     }
 
@@ -106,17 +118,18 @@ Status ShipMode::loadBike(const std::string& assetDirectory) {
     return Ok{};
 }
 
-Status ShipMode::loadShipModel(const std::string& assetDirectory) {
-    auto model = loadModel(assetDirectory + "/models/ship.emodel");
+Result<ShipMode::Look> ShipMode::loadLook(const std::string& assetDirectory, const std::string& name) {
+    auto model = loadModel(assetDirectory + "/models/" + name + ".emodel");
     if (!model) return Error{model.error()};
     std::vector<render::MaterialHandle> materials;
-    for (const std::string& name : model->materials) {
-        auto material = m_assets.modelMaterial(assetDirectory, name);
-        if (!material) return Error{material.error()};
-        materials.push_back(*material);
+    for (const std::string& material : model->materials) {
+        auto handle = m_assets.modelMaterial(assetDirectory, material);
+        if (!handle) return Error{handle.error()};
+        materials.push_back(*handle);
     }
+    Look look;
     for (const ModelVariant& variant : model->variants) {
-        std::vector<Level>& out = variant.name == "gear" ? m_gear : m_hull;
+        std::vector<Level>& out = variant.name == "gear" ? look.gear : look.hull;
         for (const ModelLod& lod : variant.lods) {
             Level level{lod.error, {}};
             for (const ModelSubmesh& submesh : lod.submeshes) {
@@ -127,15 +140,25 @@ Status ShipMode::loadShipModel(const std::string& assetDirectory) {
             out.push_back(std::move(level));
         }
     }
-    if (auto colliders = physics::loadColliders(assetDirectory + "/collision/ship.ini"); !colliders)
-        LOG_WARN("ship", "walked round as a plain shape: {}", colliders.error());
-    else if (!colliders->contains("hull"))
-        LOG_WARN("ship", "walked round as a plain shape: collision/ship.ini has no [hull]");
-    else {
-        m_hullSolid = std::move((*colliders)["hull"]);
-        m_gearSolid = std::move((*colliders)["gear"]);
+    return look;
+}
+
+Status ShipMode::loadShips(const std::string& assetDirectory, const std::vector<std::string>& models) {
+    for (const std::string& name : models) {
+        if (name == "ship" || m_looks.contains(name)) continue;
+        auto look = loadLook(assetDirectory, name);
+        if (!look) {
+            LOG_WARN("ship", "{} is drawn as the first ship: {}", name, look.error());
+            continue;
+        }
+        m_looks.emplace(name, std::move(*look));
     }
     return Ok{};
+}
+
+void ShipMode::setShipType(const std::string& model, const flight::ShipTune& tune) {
+    m_flown = model;
+    m_ship.tune = tune;
 }
 
 void ShipMode::fixedUpdate(f64 step) {
@@ -483,8 +506,10 @@ void ShipMode::render(render::RenderScene& scene) const {
             scene.instances.push_back(i);
         }
     };
-    if (!m_standIn || !m_ship.gearDown()) draw(m_hull);
-    if (m_ship.gearDown()) draw(m_gear);
+    const auto other = m_looks.find(m_flown);
+    const Look& look = other != m_looks.end() ? other->second : m_first;
+    if (!m_standIn || !m_ship.gearDown()) draw(look.hull);
+    if (m_ship.gearDown()) draw(look.gear);
 }
 
 ShipReadout ShipMode::readout() const {

@@ -198,7 +198,7 @@ f64 Ship::tilt() const {
 
 void Ship::damage(f64 amount) {
     if (amount <= 0.0 || m_hull <= 0.0) return;
-    m_hull = std::max(0.0, m_hull - amount);
+    m_hull = std::max(0.0, m_hull - amount / tune.armour);
     if (m_hull <= 0.0) emit(ShipEventType::Destroyed);
 }
 
@@ -226,7 +226,7 @@ void Ship::measure() {
     m_telemetry.speed = glm::length(s.velocity);
     m_telemetry.verticalSpeed = glm::dot(s.velocity, up);
     m_telemetry.airDensity = physics::airDensity(planet, m_telemetry.altitude);
-    m_telemetry.speedLimit = assistedSpeedLimit(std::max(0.0, m_telemetry.groundClearance));
+    m_telemetry.speedLimit = assistedSpeedLimit(std::max(0.0, m_telemetry.groundClearance)) * tune.speed;
     if (!upgrades.engineCore) m_telemetry.speedLimit = std::min(m_telemetry.speedLimit, kHopSpeed);
     m_telemetry.onWater = planet.hasOcean && ground <= planet.radius + planet.seaLevel &&
                           m_telemetry.groundClearance < 1.0;
@@ -456,8 +456,10 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         wanted += up * (c.lift * std::clamp(clearance * 0.2, 6.0, 300.0));
         const f64 planned = glm::dot(wanted, up);
         wanted = (wanted - up * planned) * m_travel + up * std::max(planned, m_climb);
-        // Never come down faster than the ground allows.
-        const f64 sink = std::max(2.0, std::max(0.0, clearance) * 0.2);
+        // Never come down faster than the ground allows, nor faster than the engines can stop from: with no air to
+        // help, a fall from high up cannot be braked in the last few hundred metres.
+        const f64 height = std::max(0.0, clearance);
+        const f64 sink = std::max(2.0, std::min(height * 0.2, std::sqrt(2.0 * kPlannedBraking * height)));
         const f64 vertical = glm::dot(wanted, up);
         if (vertical < -sink) wanted += up * (-sink - vertical);
         // High enough that the nose, 7 m ahead of the centre, stays out of the slope.

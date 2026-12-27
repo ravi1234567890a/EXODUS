@@ -2,7 +2,7 @@
 
 A space exploration game for Windows on its own C++ engine, with no Unity, Unreal or Godot. You start parked on a
 generated planet, fly, walk, scan and collect, pick your way through a wrecked freighter, deal with three factions,
-climb to orbit and go on to the moon and a desert planet.
+climb to orbit and go on to the moon, a desert planet and an ice moon.
 
 **Status: early, playable build.** It has never run on a real graphics card, so **no frame rate has been measured**.
 Every picture on this page was rendered by the game on a software driver with no GPU
@@ -22,7 +22,7 @@ Every picture on this page was rendered by the game on a software driver with no
 | ![Above the clouds with a low sun](docs/images/sunset.jpg)<br>Low sun above the clouds | ![Landed on the moon](docs/images/moon.jpg)<br>Landed on the moon |
 | ![Landed on the desert planet](docs/images/desert-planet.jpg)<br>Landed on the desert planet | ![The planet from space](docs/images/planet.jpg)<br>The planet from space |
 | ![Mountains](docs/images/mountains.jpg)<br>Mountains | ![Desert](docs/images/desert.jpg)<br>Desert |
-| ![Snow](docs/images/snow.jpg)<br>Snow |  |
+| ![Snow](docs/images/snow.jpg)<br>Snow | ![Landed on the ice moon](docs/images/ice-moon.jpg)<br>Landed on the ice moon |
 
 ## Get and run it on Windows
 
@@ -43,8 +43,8 @@ There is no autosave: press **F6** to save and **F9** to load.
 The display says what comes next and marks where to go. Take off and land, get out, scan and collect minerals, repair
 your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
 first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
-take contracts and pay off your debt. From above the air press **J** to travel to
-the moon, or **N** first to choose the desert planet.
+take contracts, buy a different ship and pay off your debt. From above the air press **J** to travel to
+the moon, or **N** first to choose the desert planet or the ice moon.
 
 ## Controls
 
@@ -82,7 +82,9 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
 - A station in orbit that you fly to and dock at, with a market, a contract board and your debt.
-- Trips with the travel drive to the moon and to a desert planet with thin air, dunes and canyons, and home again.
+- A shipyard at the station that sells two more ships: the Mule with a big hold, and the faster Dart.
+- Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
+  snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
 - Saving and loading.
 - Sound.
 - Each place is its own: freighters and small craft cross the sky, seeds drift over the home planet by day with
@@ -95,13 +97,13 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 
 - **Performance on a graphics card is unknown.** The goal is 60 frames a second at 2560x1600 on an RTX 5060 laptop.
   [PERFORMANCE.md](PERFORMANCE.md) explains how to measure it.
-- Nobody has played it through by hand. Automated scripts play the story, partly moving between places with a debug
-  camera.
+- Nobody has played it on a graphics card. It was played with keyboard and mouse input on a software renderer: the
+  home planet story to orbit, and trips to the moon and the desert planet (not yet the ice moon or the shipyard). Automated scripts also play the story, partly
+  moving between places with a debug camera.
 - The sound has not been listened to and gamepads have not been tested.
 - The outposts have nobody in them and nothing to do yet. The craft in the sky cannot be flown to or hit, and the ship
   passes through outpost buildings (a walker does not).
-- The ship passes through the station: it is not solid yet.
-- The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
+- The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
 - Wardens use placeholder shapes, and the ship does not collide with wrecks.
 - Terrain takes some seconds to sharpen, especially after moving fast.
@@ -156,9 +158,9 @@ The ship is surfaced with scanned CC0 textures from Poly Haven: blue riveted pla
 
 - **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.
 - **Scanning and collecting:** hold F to scan, R to collect. Repairs need what you collect.
-- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises.
+- **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises. After a guard catches you, you have 15 seconds to get clear before anything looks again.
 - **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
-- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone. The station buys all four, and always lists one contract for one of them.
+- **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone, the ice moon methane clathrate and cryolite. The station buys all six, and always lists one contract for one of them.
 
 Missions, items and prices are plain text in `game/data/*.ini`.
 

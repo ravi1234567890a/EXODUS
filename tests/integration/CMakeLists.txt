@@ -109,8 +109,8 @@ set_target_properties(exodus_world_rebuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY $
 add_test(NAME world_rebuild COMMAND exodus_world_rebuild ${CMAKE_BINARY_DIR}/captures)
 set_tests_properties(world_rebuild PROPERTIES TIMEOUT 900)
 if(EXODUS_SANITIZER)
-    # Nine worlds built under instrumentation.
-    set_tests_properties(world_rebuild PROPERTIES TIMEOUT 2700 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    # Thirteen worlds built under instrumentation.
+    set_tests_properties(world_rebuild PROPERTIES TIMEOUT 3600 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # A visit to the station: dock, trade and cast off. Short, so it runs under the sanitizers too.

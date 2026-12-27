@@ -36,6 +36,42 @@ std::string Rules::stationRefusal() const {
            (m_state.heat.level > 0 ? " will not open for a wanted ship" : " has no berth for you yet");
 }
 
+const ShipType* Rules::shipType() const {
+    if (const auto found = m_content.ships.find(m_state.hullType); found != m_content.ships.end())
+        return &found->second;
+    for (const auto& [id, s] : m_content.ships)
+        if (s.starter) return &s;
+    return nullptr;
+}
+
+i64 Rules::holdOf(const ShipType& ship) const { return ship.cargo > 0 ? ship.cargo : m_content.tuning.cargoCapacity; }
+
+i64 Rules::cargoCapacity() const {
+    const ShipType* ship = shipType();
+    return ship ? holdOf(*ship) : m_content.tuning.cargoCapacity;
+}
+
+// Every ship but the one being flown: owned ones to change to, the rest for sale.
+std::vector<Offer> Rules::shipyardOffers() const {
+    std::vector<Offer> out;
+    for (const auto& [id, ship] : m_content.ships) {
+        if (&ship == shipType()) continue;
+        const bool owned = ship.starter || m_state.ownedShips.contains(id);
+        std::string refusal;
+        if (!owned && !ship.faction.empty() && standing(ship.faction) < Standing::Neutral)
+            refusal = m_content.factions.at(ship.faction).name + " will not sell to you";
+        else if (!owned && m_state.credits < ship.price)
+            refusal = "not enough credits";
+        else if (cargoUsed() > holdOf(ship))
+            refusal = "your cargo will not fit its hold of " + std::to_string(holdOf(ship));
+        const std::string what = owned ? "Fly the " + ship.name
+                                       : "Buy the " + ship.name + ", " + std::to_string(ship.price) + " cr";
+        out.push_back({"station:ship:" + id, what + ": " + ship.about, std::move(refusal)});
+    }
+    out.push_back({"station:yard", "Back to the market", {}});
+    return out;
+}
+
 void Rules::updateMarket() {
     const i64 period = static_cast<i64>(m_state.playTime / m_content.station.marketSeconds);
     if (period == m_state.marketPeriod) return;
@@ -110,6 +146,7 @@ std::vector<Offer> Rules::stationOffers() {
     std::vector<Offer> out;
     if (!stationOpen()) return out;
     updateMarket();
+    if (m_yard) return shipyardOffers();
     // What came from another world is listed only while there is a lot to sell, and last: there are nine number keys.
     std::vector<Offer> away;
     for (const auto& [item, t] : m_content.trades) {
@@ -129,6 +166,7 @@ std::vector<Offer> Rules::stationOffers() {
         out.push_back({"station:payall", "Pay all you can towards the debt",
                        m_state.credits > 0 ? std::string() : "not enough credits"});
     }
+    if (m_content.ships.size() > 1) out.push_back({"station:yard", "Visit the shipyard", {}});
     if (const Contract* c = contract()) {
         const i64 wanted = c->count * m_state.contractSize;
         const bool ready = (c->goal == Contract::Goal::Scan ? m_state.contractProgress : count(c->target)) >= wanted;
@@ -155,7 +193,17 @@ bool Rules::stationBuy(const std::string& id) {
     const std::vector<Offer> offers = stationOffers();
     const auto offer = std::find_if(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == id; });
     if (offer == offers.end() || !offer->refusal.empty()) return false;
-    if (id.starts_with("station:sell:")) {
+    if (id == "station:yard") {
+        m_yard = !m_yard;
+    } else if (id.starts_with("station:ship:")) {
+        const std::string ship = id.substr(13);
+        const ShipType& type = m_content.ships.at(ship);
+        if (!type.starter && !m_state.ownedShips.contains(ship)) {
+            m_state.credits -= type.price;
+            m_state.ownedShips.insert(ship);
+        }
+        m_state.hullType = type.starter ? std::string() : ship;
+    } else if (id.starts_with("station:sell:")) {
         const std::string item = id.substr(13);
         const i64 lot = m_content.trades.at(item).lot;
         const i64 pay = price(item) * lot; // before the sale lowers it

@@ -21,7 +21,7 @@ struct BodyWorldContext { // what outlives the worlds
     Hud& hud;
     std::string assetDirectory;
     std::string savePath;
-    std::map<std::string, place::Place> places; // game/data/places.ini
+    std::map<std::string, place::Place> places; // assets/places/places.ini
 };
 
 class BodyWorld : NonCopyable {
