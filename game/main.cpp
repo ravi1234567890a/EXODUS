@@ -338,6 +338,7 @@ private:
 
     void onRender(render::RenderScene& scene) override {
         if (m_voyage) {
+            m_voyage->setHandsHidden(m_menu.title());
             if (const Status drawn = m_voyage->render(scene, viewportSize().y, m_menu.open() ? 0.0 : m_delta);
                 !drawn) {
                 LOG_ERROR("app", "{}", drawn.error());

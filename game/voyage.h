@@ -31,6 +31,8 @@ public:
     void drawHud(f64 delta);
     // Degrees, up and down, for every world from now on.
     void setFieldOfView(f64 degrees) { m_fieldOfView = degrees; }
+    // The title screen shows the world without the player in it.
+    void setHandsHidden(bool hidden) { m_handsHidden = hidden; }
     // How much the view dips, shakes and moves between seats, 0..1.
     void setCameraMotion(f64 strength) { m_cameraMotion = strength; }
 
@@ -69,7 +71,7 @@ private:
     u32 m_body = 0, m_to = 0;
     u32 m_choice = 0; // into destinations()
     f64 m_hull = 1.0;
-    bool m_travelling = false;
+    bool m_travelling = false, m_handsHidden = false;
     f64 m_fieldOfView = 60.0, m_cameraMotion = 1.0;
     CameraFeel m_feel;
     std::optional<u32> m_loadAt; // a save from another body: build that world, then load

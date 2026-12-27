@@ -232,6 +232,9 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
     m_world->play().render(scene, viewportHeight);
     m_feel.apply(scene.camera, m_world->ship().heard(sunDirection()), glm::normalize(m_world->planet().position()),
                  delta, m_cameraMotion);
+    const ShipReadout seat = m_world->ship().readout();
+    if (seat.onFoot && !seat.riding && !seat.freeCamera && !m_handsHidden)
+        m_world->play().renderHands(scene, viewportHeight, delta);
     return Ok{};
 }
 
