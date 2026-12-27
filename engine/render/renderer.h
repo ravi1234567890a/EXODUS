@@ -61,6 +61,13 @@ struct CloudDesc {
     vec3 wind{8.0f, 0.0f, 3.0f}; // metres a second, in the planet's frame
 };
 
+// The look of the finished picture, applied with the tone curve.
+struct ColorGrade {
+    vec3 tint{1.0f};        // multiplies the picture before the curve
+    f32 saturation = 1.0f;  // 1 is unchanged
+    f32 shadowLift = 0.0f;  // raises the dark end of the finished picture, 0..0.1
+};
+
 // Everything needed for one frame, rebuilt every frame. All positions are doubles in the camera's reference frame.
 struct RenderScene {
     Camera camera;
@@ -71,6 +78,7 @@ struct RenderScene {
     AtmosphereDesc atmosphere;           // with air, sunIlluminance is what arrives above it
     CloudDesc clouds;                    // drawn only where there is air
     f32 exposureEv100 = 15.0f;           // 15 is a sunny day
+    ColorGrade grade;
     f64 time = 0.0;
     std::vector<MeshInstance> instances;
     TerrainScene terrain;

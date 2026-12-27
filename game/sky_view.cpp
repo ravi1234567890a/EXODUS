@@ -10,7 +10,7 @@ namespace {
 
 constexpr f64 kSunlight = 120000.0;    // lux above the air at home
 constexpr f64 kPlanetDistance = 5.0e8; // metres: planets are drawn here, shrunk to look their size
-constexpr f64 kMorning = 0.6;          // radians above the horizon when the game starts
+constexpr f64 kMorning = 0.38;         // radians: low enough for long shadows and warm light above the horizon when the game starts
 
 // A ball of radius 1 with round craters pressed into it, so that the moon's phases show relief.
 render::MeshData crateredSphere(Seed seed) {

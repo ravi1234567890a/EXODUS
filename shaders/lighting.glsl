@@ -4,6 +4,7 @@
 #define EXO_LIGHTING_GLSL
 #include "brdf.glsl"
 #include "atmosphere.glsl"
+#include "cloud_cover.glsl"
 
 const vec3 kBounceAlbedo = vec3(0.24, 0.20, 0.15);
 
@@ -104,6 +105,13 @@ vec4 shadeScene(FrameData frame, Surface s, vec3 geometricNormal, vec3 position)
     // Only near a planet with air: without it there is the stand-in above.
     if (a.bottomRadius > 0.0 && length(position - a.center) < a.topRadius)
         ambient += kNightSky * nightShare(dot(normalize(position - a.center), frame.sunDirection));
+    if (a.bottomRadius > 0.0) {
+        // Under a cloud the sun is dimmed, and what it lost arrives from the whole grey sky instead.
+        float covered = cloudShadow(frame, position);
+        sunlight *= 1.0 - 0.6 * covered;
+        // A cloud is a far brighter and greyer source than the blue sky it hides.
+        ambient = mix(ambient, vec3(dot(ambient, vec3(0.2126, 0.7152, 0.0722))), 0.6 * covered) * (1.0 + 1.3 * covered);
+    }
     vec3 diffuseAround = ambient, mirrored = ambient;
     if (frame.planetRadius > 0.0) {
         // The sky is above and the lit ground below. Level ground sees only sky, so it is lit as before; walls, hulls

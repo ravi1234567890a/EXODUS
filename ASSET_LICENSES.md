@@ -144,3 +144,14 @@ licence and uploader; only clips marked CC0 are used.
 | insects | [crickets](https://freesound.org/s/129678/) | FreethinkerAnon | CC0-1.0 | Crickets by night | 2026-12-26 |
 | desert_wind | [Wind_Arctic_Storm_Breeze-001.wav](https://freesound.org/s/407013/) | erothebest | CC0-1.0 | Wind of the desert planet | 2026-12-26 |
 <!-- END GENERATED SOUND TABLE -->
+
+## Animals
+
+The grazing herds are drawn with two rigged models from OpenGameArt, both released as CC0-1.0, with their own textures.
+`tools/assets/convert_creatures.py` turned the `.blend` files into the posed meshes and PNGs in `assets/creatures/`
+(looked at 2026-12-26).
+
+| Asset | Source | License | Files used |
+| --- | --- | --- | --- |
+| doe | [Deer Female](https://opengameart.org/content/deer-female) | CC0-1.0 | `doe.blend` |
+| stag | [Old Deer Male](https://opengameart.org/content/old-deer-male) | CC0-1.0 | `deer1.blend` |

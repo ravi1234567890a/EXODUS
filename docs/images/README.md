@@ -2,7 +2,8 @@
 
 All were rendered by the game's own code on 2026-12-26 from `main` at `e3792e0`
 (`desert-planet.jpg` at `f9b262b`, `station.jpg` and `docked.jpg` at `cb3621d`), on Mesa's software Vulkan driver with
-no GPU, at 1920x1080, then scaled to 1280x720 and saved as JPEG. Textures and models were the ones the Windows build of
+no GPU, at 1920x1080, then scaled to 1280x720 and saved as JPEG. `landed.jpg`, `on-foot.jpg` and `herd.jpg` were taken again the same day
+from the change that added cloud shadows, wind and the deer. Textures and models were the ones the Windows build of
 that commit carries. None is generated or mocked up, and none says anything about frame rate.
 
 ## Staged shots

@@ -76,7 +76,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 
 ## What works today
 
-- A generated planet drawn from orbit down to the ground, with biomes, oceans, clouds, rocks, plants and animals.
+- A generated planet drawn from orbit down to the ground, with biomes, oceans, rocks, plants and animals. Clouds shade
+  the ground, grass and leaves move in the wind, and the grazing herds are textured, animated deer.
 - Flying, landing, walking and a hover bike that you repair yourself.
 - Day and night, with a lit night and stars.
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
@@ -96,7 +97,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - The ship passes through the station: it is not solid yet.
 - The moon and the desert planet have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
-- Wardens use placeholder shapes, and the ship does not collide with wrecks.
+- Wardens, the ship, the wrecks and the smaller animals are still simple shapes, and the ship does not collide with
+  wrecks. The deer have no true walking animation yet: a step is a toned-down run.
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.
 
