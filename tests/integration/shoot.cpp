@@ -5,6 +5,7 @@
 #include "app/application.h"
 #include "flight/station.h"
 #include "menu.h"
+#include "place_view.h"
 #include "play_view.h"
 #include "sky_view.h"
 #include "story_sites.h"
@@ -64,13 +65,18 @@ private:
         m_play = std::move(*play);
         m_play->session().useShip();
         m_ship->setHulls(m_play->hulls());
+        auto places = place::loadPlaces(EXODUS_SOURCE_ASSETS "/places/places.ini");
+        if (!places) return Error{places.error()};
+        auto place = game::PlaceView::create(*renderer, *m_planet, EXODUS_SOURCE_ASSETS, *places, m_ship->shipPosition());
+        if (!place) return Error{place.error()};
+        m_place = std::move(*place);
         m_sun = m_sky->sunDirection();
         makeShots();
         if (!m_only.empty())
             std::erase_if(m_shots, [&](const Shot& s) { return ("," + m_only + ",").find("," + s.name + ",") == std::string::npos; });
         return Ok{};
     }
-    void onStop() override { m_play.reset(); m_ship.reset(); m_sky.reset(); m_planet.reset(); }
+    void onStop() override { m_place.reset(); m_play.reset(); m_ship.reset(); m_sky.reset(); m_planet.reset(); }
     void onFixedUpdate(f64 step) override { if (m_ship) m_ship->fixedUpdate(step); }
     void onHud() override {
         if (!m_play || m_at >= m_shots.size() || !m_shots[m_at].hud) return;
@@ -118,6 +124,7 @@ private:
         m_sky->render(scene, viewportSize().y);
         m_ship->render(scene);
         m_play->render(scene, viewportSize().y);
+        m_place->render(scene, viewportSize().y, m_delta);
         if (const game::ShipReadout seat = m_ship->readout(); seat.onFoot && !seat.riding)
             m_play->renderHands(scene, viewportSize().y, m_delta);
         if (m_fullAt == ~0u) return scene.clear();
@@ -196,6 +203,7 @@ private:
     std::unique_ptr<game::ShipMode> m_ship;
     game::Hud m_hud;
     std::unique_ptr<game::PlayView> m_play;
+    std::unique_ptr<game::PlaceView> m_place;
     std::vector<Shot> m_shots;
     size_t m_at = 0; u32 m_frame = 0, m_fullAt = ~0u; bool m_take = false, m_taken = false;
     u64 m_goal = 0;

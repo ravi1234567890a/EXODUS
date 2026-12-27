@@ -119,6 +119,11 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   mast until you have searched it.
 - A ship, wrecks, hover bike and station surfaced with scanned CC0 textures; none is generated.
 - Sound (see below).
+- Each place is its own: freighters and small craft cross the sky, seeds drift over the home planet by day with
+  fireflies after dark, sand blows across the desert, the moon is silent except for your breathing, and the station has
+  lamps and craft circling it. The moon and the desert planet each have outposts to walk round: a survey camp nobody
+  came back to, and a water station with a mast, lamps and stores. The travel drive sets you down beside one.
+  All of it is set in [assets/places/places.ini](assets/places/places.ini).
 
 ## What does not work yet, or has not been checked
 
@@ -128,6 +133,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
   home planet story to orbit, and trips to the moon and the desert planet (not yet the ice moon or the shipyard). Automated scripts also play the story, partly
   moving between places with a debug camera.
 - The sound has not been listened to and gamepads have not been tested.
+- The outposts have nobody in them and nothing to do yet. The craft in the sky cannot be flown to or hit, and the ship
+  passes through outpost buildings (a walker does not).
 - The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
 - The ship does not collide with wrecks.
@@ -193,6 +200,9 @@ Missions, items and prices are plain text in `game/data/*.ini`.
 ## Sound
 
 The ship, hover bike, footsteps, scanner and wind are heard, as are the landing gear, touchdown and hard impacts. The menu clicks, grazing herds call and a night hunter growls when it closes in. Music plays on the title screen, in space, now and then on a world, and while the Wardens are after you. The home planet has birds by day and crickets by night, the desert planet its own wind, and space is silent. All are real recordings, credited in [ASSET_LICENSES.md](ASSET_LICENSES.md); `python tools/assets/game_assets.py` fetches them. Volume and music have their own settings in the pause menu. Set Camera motion to 0 there to keep the view still.
+
+Each place adds its own: breathing in the suit where there is no air, machinery at an outpost, a hum and signal chirps
+near the station, and the roar of a craft going over where there is air to carry it.
 
 ## Documents
 

@@ -341,6 +341,114 @@
         200,
         64
       ]
+    },
+    {
+      "id": "covered_car",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "A vehicle under a tarpaulin, at the desert outpost",
+      "author": "MP",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/covered_car",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "Barrel_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Fuel drum at the outposts",
+      "author": "Jorge Camacho",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/Barrel_01",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "Barrel_02",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Fuel drum at the outposts",
+      "author": "Jorge Camacho",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/Barrel_02",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "barrel_03",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Fuel drum at the desert outpost",
+      "author": "Serhii Khromov",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/barrel_03",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "old_military_crate",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Stores at the outposts",
+      "author": "Jack Mavar",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/old_military_crate",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "industrial_storage_cart",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Stores cart at the outposts",
+      "author": "Jule Bielitz",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/industrial_storage_cart",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "barrel_stove",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Stove at the desert outpost",
+      "author": "MP",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/barrel_stove",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "outdoor_table_chair_set_01",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Table and chairs at the desert outpost",
+      "author": "James Ray Cock",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "inspected": "2026-12-26"
+    },
+    {
+      "id": "old_military_compressor",
+      "source": "polyhaven",
+      "resolution": "1k",
+      "category": "prop",
+      "biome": "outpost",
+      "intended_use": "Compressor at the moon camp",
+      "author": "Brian Speight",
+      "license": "CC0-1.0",
+      "url": "https://polyhaven.com/a/old_military_compressor",
+      "inspected": "2026-12-26"
     }
   ]
 }

@@ -61,6 +61,8 @@ private:
                 .sceneryTriangles = static_cast<u64>(settings.getInt("graphics.scenery_triangles", 6000000)),
                 .sites = game::siteRequests(*content)};
             m_hud.loadFonts(assetDirectory() + "/fonts");
+            auto places = place::loadPlaces(assetDirectory() + "/places/places.ini");
+            if (!places) return Error{places.error()};
             // The inertial frame of the body underfoot and the surface that turns with it. The scene is built in the
             // latter.
             const FrameId inertial = frames.create({});
@@ -73,7 +75,8 @@ private:
                                                 .settings = settings,
                                                 .hud = m_hud,
                                                 .assetDirectory = assetDirectory(),
-                                                .savePath = userDataDirectory() + "/saves/slot1.sav"},
+                                                .savePath = userDataDirectory() + "/saves/slot1.sav",
+                                                .places = std::move(*places)},
                                                view, std::move(*content));
             if (!voyage) return Error{voyage.error()};
             m_voyage = std::move(*voyage);
@@ -133,7 +136,10 @@ private:
     void updateSound(f64 delta) {
         game::BodyWorld* world = m_voyage->world();
         game::Heard heard;
-        if (world) heard = world->ship().heard(m_voyage->sunDirection());
+        if (world) {
+            heard = world->ship().heard(m_voyage->sunDirection());
+            world->place().hear(heard);
+        }
         if (m_voyage->travelling()) { // in space, under drive
             heard = {};
             heard.air = 0.0;

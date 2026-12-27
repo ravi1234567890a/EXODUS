@@ -352,6 +352,76 @@
       "loop": false,
       "level": 0.6,
       "checked": "2026-12-27"
+    },
+    {
+      "id": "suit",
+      "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/256519.wav",
+      "page": "https://freesound.org/s/256519/",
+      "title": "Mask Breathing Sound ",
+      "author": "Kodack",
+      "license": "CC0-1.0",
+      "use": "Breathing in the suit, where there is no air",
+      "start": 0,
+      "duration": 0,
+      "loop": true,
+      "level": 0.07,
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "outpost",
+      "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/253628.wav",
+      "page": "https://freesound.org/s/253628/",
+      "title": "Compressors #2.ogg",
+      "author": "KingBowser",
+      "license": "CC0-1.0",
+      "use": "Machinery running at an outpost",
+      "start": 1,
+      "duration": 12,
+      "loop": true,
+      "level": 0.08,
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "station",
+      "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/241701.wav",
+      "page": "https://freesound.org/s/241701/",
+      "title": "Fan_Ventilation_Mono 4.wav",
+      "author": "addiofbaddi",
+      "license": "CC0-1.0",
+      "use": "Hum near the station",
+      "start": 1,
+      "duration": 12,
+      "loop": true,
+      "level": 0.08,
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "signal",
+      "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/351257.wav",
+      "page": "https://freesound.org/s/351257/",
+      "title": "Computer Beeps and Signals",
+      "author": "Kinoton",
+      "license": "CC0-1.0",
+      "use": "Signal chirps near the station",
+      "start": 0,
+      "duration": 2.5,
+      "loop": false,
+      "level": 0.35,
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "flyby",
+      "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/251962.wav",
+      "page": "https://freesound.org/s/251962/",
+      "title": "Jet Plane 6 (cleanest recording)",
+      "author": "cliftonmcarlson",
+      "license": "CC0-1.0",
+      "use": "A craft going over",
+      "start": 0,
+      "duration": 14,
+      "loop": false,
+      "level": 0.5,
+      "checked": "2026-12-26"
     }
   ]
 }

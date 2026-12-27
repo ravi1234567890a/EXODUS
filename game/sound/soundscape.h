@@ -39,6 +39,10 @@ struct Heard {
     f64 herd = 0.0, hunter = 0.0;
     // What the music follows.
     bool title = false, wanted = false;
+    bool vacuum = false;  // no air at all here
+    f64 outpost = 0.0;    // 0..1: close to a place with machinery running
+    f64 station = 0.0;    // 0..1: close to the station
+    f64 passing = 0.0;    // 0..1: a craft going by
 };
 
 class Soundscape {
@@ -72,7 +76,8 @@ private:
     enum Name {
         Wind, EngineHum, EngineWhine, Step1, Step2, Step3, Scan, Collect,
         Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, WardenAlert, Radio,
-        MusicSpace, MusicCalm, MusicTension, MenuMove, MenuSelect, Elk1, Elk2, Growl, Count
+        MusicSpace, MusicCalm, MusicTension, MenuMove, MenuSelect, Elk1, Elk2, Growl,
+        Suit, Outpost, Station, Signal, Flyby, Count
     };
     static const char* fileName(int name);
     void play(Name name, f32 gain = 1.0f, f32 pitch = 1.0f);
@@ -90,7 +95,8 @@ private:
     Heard m_last; // the frame before, to hear what changed
     dvec3 m_feet{0.0};
     bool m_hadFeet = false;
-    f64 m_walked = 0.0, m_untilBeep = 0.0;
+    f64 m_walked = 0.0, m_untilBeep = 0.0, m_untilRadio = 4.0;
+    bool m_flew = false; // a craft was close the frame before
     u32 m_footsteps = 0;
 };
 

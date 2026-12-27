@@ -4,6 +4,7 @@
     python tools/assets/game_assets.py --copy-to FOLDER   # copy what was built beside the program
 """
 import argparse
+import json
 import re
 import shutil
 import sys
@@ -32,6 +33,12 @@ def model_ids(assets_dir=ASSETS):
     for path in sorted((assets_dir / "scatter").glob("*.models")):
         for line in re.findall(r"^\s*models\s*=(.*)$", path.read_text(encoding="utf-8"), re.M):
             ids.update(name.strip() for name in line.split("#")[0].split(",") if name.strip())
+    places = assets_dir / "places" / "places.ini"
+    if places.is_file():  # props by name, of those that are downloaded rather than built by build_craft
+        sourced = {a["id"] for a in json.loads((assets_dir / "external" / "models.json").read_text("utf-8"))["assets"]}
+        for name in re.findall(r"^\s*prop\w*\s*=\s*(\S+)", places.read_text(encoding="utf-8"), re.M):
+            if name in sourced:
+                ids.add(name)
     return sorted(ids)
 
 
@@ -56,7 +63,7 @@ def copy_to(folder, assets_dir=ASSETS):
     for name in texture_ids(assets_dir):
         shutil.copytree(assets_dir / "textures" / name, folder / "textures" / name, dirs_exist_ok=True)
     shutil.copytree(assets_dir / "textures" / "models", folder / "textures" / "models", dirs_exist_ok=True)
-    for name in ("models", "collision", "sounds", "voice"):
+    for name in ("models", "collision", "sounds", "voice", "places"):
         if (assets_dir / name).is_dir():
             shutil.copytree(assets_dir / name, folder / name, dirs_exist_ok=True)
     (folder / "materials").mkdir(parents=True, exist_ok=True)
