@@ -4,6 +4,8 @@ A space exploration game for Windows on its own C++ engine, with no Unity, Unrea
 generated planet, fly, walk, scan and collect, pick your way through a wrecked freighter, deal with three factions,
 climb to orbit and go on to the moon, a desert planet and an ice moon.
 
+Code written by Claude. Directed and published by Ravi.
+
 **Status: early, playable build.** It has never run on a real graphics card, so **no frame rate has been measured**.
 Every picture on this page was rendered by the game on a software driver with no GPU
 ([how each one was made](docs/images/README.md)).
