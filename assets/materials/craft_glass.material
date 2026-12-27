@@ -1,0 +1,6 @@
+# Craft material (tools/assets/build_craft.py). Dark canopy glass; no texture.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.015 0.022 0.03
+roughness = 0.08
+metallic = 0

@@ -1,0 +1,14 @@
+#version 460
+// Stands in for tonemap.comp when testing shader reload: fills the image with one unmistakable colour.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+#include "common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant, scalar) uniform Push { TonemapPush pc; };
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, ivec2(pc.frame.v.renderSize)))) return;
+    imageStore(gImages[pc.result], pixel, vec4(1.0, 0.0, 1.0, 1.0));
+}

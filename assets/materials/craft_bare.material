@@ -1,0 +1,8 @@
+# Craft material (tools/assets/build_craft.py). Bare metal: gear, frames, pipes.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+metallic = 1
+[textures]
+base_color = textures/Metal063/albedo.ktx2
+normal = textures/Metal063/normal.ktx2
+orm = textures/Metal063/orm.ktx2

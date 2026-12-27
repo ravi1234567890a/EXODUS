@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Dark layered lava rock, steep slopes
+[material]
+metallic = 0
+tile_metres = 2.42
+height_metres = 0.101   # estimated from the normal map
+[textures]
+base_color = textures/dark_rock/albedo.ktx2
+normal = textures/dark_rock/normal.ktx2
+orm = textures/dark_rock/orm.ktx2
+height = textures/dark_rock/height.ktx2

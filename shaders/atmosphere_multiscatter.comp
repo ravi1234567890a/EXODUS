@@ -1,0 +1,60 @@
+#version 460
+// Light scattered more than once, by sun angle and height (Hillaire, section 5.5): second-order light gathered over
+// all directions, and the higher orders as a geometric series of it.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+#include "common.glsl"
+#include "atmosphere.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant, scalar) uniform Push { AtmosphereLutPush pc; };
+
+void main() {
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel, kMultiScatteringSize))) return;
+    FrameData frame = pc.frame.v;
+    Atmosphere a = frame.atmosphere;
+    vec2 x = tableUnit(texel, kMultiScatteringSize);
+    float sunCos = x.x * 2.0 - 1.0;
+    float r = a.bottomRadius + max(x.y * (a.topRadius - a.bottomRadius), 1.0);
+    vec3 origin = vec3(0.0, r, 0.0);
+    vec3 sun = vec3(sqrt(max(1.0 - sunCos * sunCos, 0.0)), sunCos, 0.0);
+    const int kSide = 8, kSteps = 20;
+    const float isotropic = 1.0 / (4.0 * PI);
+    vec3 second = vec3(0.0), transfer = vec3(0.0);
+    for (int i = 0; i < kSide; ++i)
+        for (int j = 0; j < kSide; ++j) {
+            float cosTheta = 1.0 - 2.0 * (float(i) + 0.5) / float(kSide);
+            float phi = 2.0 * PI * (float(j) + 0.5) / float(kSide);
+            float sinTheta = sqrt(max(1.0 - cosTheta * cosTheta, 0.0));
+            vec3 direction = vec3(sinTheta * cos(phi), cosTheta, sinTheta * sin(phi));
+            float tMin, tMax;
+            bool ground;
+            if (!atmosphereSegment(a, origin, direction, tMin, tMax, ground)) continue;
+            vec3 throughput = vec3(1.0);
+            float dt = (tMax - tMin) / float(kSteps);
+            for (int k = 0; k < kSteps; ++k) {
+                vec3 p = origin + direction * (tMin + (float(k) + 0.5) * dt);
+                float pr = length(p);
+                Medium m = mediumAt(a, pr);
+                vec3 scattering = m.rayleigh + vec3(m.mie);
+                vec3 through = exp(-m.extinction * dt);
+                vec3 integral = (1.0 - through) / max(m.extinction, vec3(1e-9));
+                second += throughput * integral * scattering * isotropic *
+                          sunTransmittance(frame, a, pr, dot(p, sun) / pr);
+                transfer += throughput * integral * scattering;
+                throughput *= through;
+            }
+            if (ground) {
+                vec3 up = normalize(origin + direction * tMax);
+                float mu = dot(up, sun);
+                second += throughput * sunTransmittance(frame, a, a.bottomRadius, mu) * max(mu, 0.0) *
+                          a.groundAlbedo / PI;
+            }
+        }
+    // Over the sphere, times the isotropic phase function, is the average over the directions.
+    second /= float(kSide * kSide);
+    transfer /= float(kSide * kSide);
+    vec3 all = second / (1.0 - min(transfer, vec3(0.99)));
+    imageStore(gImages[pc.result], texel, vec4(all, 1.0));
+}

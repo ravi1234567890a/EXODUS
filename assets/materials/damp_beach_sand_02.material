@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Wet sand at the waterline
+[material]
+metallic = 0
+tile_metres = 1.87
+height_metres = 0.0136   # estimated from the normal map
+[textures]
+base_color = textures/damp_beach_sand_02/albedo.ktx2
+normal = textures/damp_beach_sand_02/normal.ktx2
+orm = textures/damp_beach_sand_02/orm.ktx2
+height = textures/damp_beach_sand_02/height.ktx2

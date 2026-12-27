@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Compacted snow cover, near ground
+[material]
+metallic = 0
+tile_metres = 2.5
+height_metres = 0.02872   # estimated from the normal map
+[textures]
+base_color = textures/Snow006/albedo.ktx2
+normal = textures/Snow006/normal.ktx2
+orm = textures/Snow006/orm.ktx2
+height = textures/Snow006/height.ktx2

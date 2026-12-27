@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Dense moss on ground, rock and trunks
+[material]
+metallic = 0
+tile_metres = 0.45
+height_metres = 0.005542   # estimated from the normal map
+[textures]
+base_color = textures/Moss001/albedo.ktx2
+normal = textures/Moss001/normal.ktx2
+orm = textures/Moss001/orm.ktx2
+height = textures/Moss001/height.ktx2

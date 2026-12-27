@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Small grass tufts for ground cards
+[material]
+metallic = 0
+tile_metres = 0.3   # assumed; the source states no size
+height_metres = 0.001989   # estimated from the normal map
+[textures]
+base_color = textures/Foliage007/albedo.ktx2
+normal = textures/Foliage007/normal.ktx2
+orm = textures/Foliage007/orm.ktx2
+height = textures/Foliage007/height.ktx2

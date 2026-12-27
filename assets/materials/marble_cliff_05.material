@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Bare fractured cliffs, mid-distance layer
+[material]
+metallic = 0
+tile_metres = 20
+height_metres = 0.4689   # estimated from the normal map
+[textures]
+base_color = textures/marble_cliff_05/albedo.ktx2
+normal = textures/marble_cliff_05/normal.ktx2
+orm = textures/marble_cliff_05/orm.ktx2
+height = textures/marble_cliff_05/height.ktx2

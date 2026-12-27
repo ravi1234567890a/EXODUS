@@ -1,0 +1,24 @@
+{
+  "version": 6,
+  "configurePresets": [
+    { "name": "base", "hidden": true, "binaryDir": "${sourceDir}/build/${presetName}" },
+    { "name": "windows", "inherits": "base", "displayName": "Windows (Visual Studio 2022)",
+      "generator": "Visual Studio 17 2022", "architecture": "x64",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" } },
+    { "name": "linux-debug", "inherits": "base", "generator": "Ninja", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "linux-release", "inherits": "base", "generator": "Ninja", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+    { "name": "linux-asan", "inherits": "linux-debug", "cacheVariables": { "EXODUS_SANITIZER": "address,undefined" } },
+    { "name": "linux-tsan", "inherits": "linux-debug", "cacheVariables": { "EXODUS_SANITIZER": "thread" } },
+    { "name": "mingw", "inherits": "base", "displayName": "Windows cross-build from Linux", "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-mingw.cmake", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+  ],
+  "buildPresets": [
+    { "name": "windows-release", "configurePreset": "windows", "configuration": "Release" },
+    { "name": "windows-debug", "configurePreset": "windows", "configuration": "Debug" },
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "linux-asan", "configurePreset": "linux-asan" },
+    { "name": "linux-tsan", "configurePreset": "linux-tsan" },
+    { "name": "mingw", "configurePreset": "mingw" }
+  ]
+}

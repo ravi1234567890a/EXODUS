@@ -1,0 +1,20 @@
+#version 460
+// Sums the octaves of a fractal around an origin, to compare with exo::noise::Fractal::fbm.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_scalar_block_layout : require
+#include "noise.glsl"
+
+struct Item { vec3 local; NoiseOctave octaves[8]; };
+layout(local_size_x = 64) in;
+layout(buffer_reference, scalar) readonly buffer Items { Item v[]; };
+layout(buffer_reference, scalar) writeonly buffer Results { vec4 v[]; };
+layout(push_constant, scalar) uniform Push { Items items; Results results; uint count; };
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) return;
+    vec4 sum = vec4(0.0);
+    for (int o = 0; o < 8; ++o) sum += noiseOctave(items.v[i].octaves[o], items.v[i].local);
+    results.v[i] = sum;
+}

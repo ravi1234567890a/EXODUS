@@ -1,0 +1,9 @@
+# Craft material (tools/assets/build_craft.py). Engine throats, seals and recesses.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.22 0.22 0.24
+metallic = 1
+[textures]
+base_color = textures/Metal063/albedo.ktx2
+normal = textures/Metal063/normal.ktx2
+orm = textures/Metal063/orm.ktx2

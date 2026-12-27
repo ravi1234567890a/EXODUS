@@ -1,0 +1,9 @@
+# Deposit material (tools/assets/build_craft.py). Dark metallic plates.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.45 0.5 0.6
+metallic = 1
+[textures]
+base_color = textures/blue_metal_plate/albedo.ktx2
+normal = textures/blue_metal_plate/normal.ktx2
+orm = textures/blue_metal_plate/orm.ktx2

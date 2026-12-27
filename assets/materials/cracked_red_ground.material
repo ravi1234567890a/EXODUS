@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Cracked red clay flats
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.029   # estimated from the normal map
+[textures]
+base_color = textures/cracked_red_ground/albedo.ktx2
+normal = textures/cracked_red_ground/normal.ktx2
+orm = textures/cracked_red_ground/orm.ktx2
+height = textures/cracked_red_ground/height.ktx2

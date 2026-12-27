@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Light green leaves for shrub cards
+[material]
+metallic = 0
+tile_metres = 0.4   # assumed; the source states no size
+height_metres = 0.006754   # estimated from the normal map
+[textures]
+base_color = textures/LeafSet023/albedo.ktx2
+normal = textures/LeafSet023/normal.ktx2
+orm = textures/LeafSet023/orm.ktx2
+height = textures/LeafSet023/height.ktx2

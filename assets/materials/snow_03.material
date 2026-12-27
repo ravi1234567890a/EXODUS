@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Thin, melting snow over soil at the snow line
+[material]
+metallic = 0
+tile_metres = 2
+height_metres = 0.03166   # estimated from the normal map
+[textures]
+base_color = textures/snow_03/albedo.ktx2
+normal = textures/snow_03/normal.ktx2
+orm = textures/snow_03/orm.ktx2
+height = textures/snow_03/height.ktx2

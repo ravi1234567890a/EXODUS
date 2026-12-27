@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Rippled sand, mid-distance layer
+[material]
+metallic = 0
+tile_metres = 30
+height_metres = 0.2489   # estimated from the normal map
+[textures]
+base_color = textures/aerial_beach_01/albedo.ktx2
+normal = textures/aerial_beach_01/normal.ktx2
+orm = textures/aerial_beach_01/orm.ktx2
+height = textures/aerial_beach_01/height.ktx2

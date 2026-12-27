@@ -1,0 +1,8 @@
+# Craft material (tools/assets/build_craft.py). Seats.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+metallic = 0
+[textures]
+base_color = textures/Fabric030/albedo.ktx2
+normal = textures/Fabric030/normal.ktx2
+orm = textures/Fabric030/orm.ktx2

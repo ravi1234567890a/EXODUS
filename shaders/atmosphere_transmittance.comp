@@ -1,0 +1,30 @@
+#version 460
+// Transmittance from a point to the top of the air, by height and angle.
+#extension GL_GOOGLE_include_directive : require
+#include "shared/scene.h"
+#include "common.glsl"
+#include "atmosphere.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(push_constant, scalar) uniform Push { AtmosphereLutPush pc; };
+
+void main() {
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel, kTransmittanceSize))) return;
+    Atmosphere a = pc.frame.v.atmosphere;
+    vec2 x = tableUnit(texel, kTransmittanceSize);
+    float h = sqrt((a.topRadius - a.bottomRadius) * (a.topRadius + a.bottomRadius));
+    float rho = h * x.y;
+    float r = sqrt(rho * rho + a.bottomRadius * a.bottomRadius);
+    float shortest = a.topRadius - r, longest = rho + h;
+    float d = shortest + x.x * (longest - shortest);
+    float mu = d <= 0.0 ? 1.0 : clamp((h * h - rho * rho - d * d) / (2.0 * r * d), -1.0, 1.0);
+    const int kSteps = 64;
+    float dt = d / float(kSteps);
+    vec3 depth = vec3(0.0);
+    for (int i = 0; i < kSteps; ++i) {
+        float t = (float(i) + 0.5) * dt;
+        depth += mediumAt(a, sqrt(r * r + t * t + 2.0 * r * mu * t)).extinction * dt;
+    }
+    imageStore(gImages[pc.result], texel, vec4(exp(-depth), 1.0));
+}

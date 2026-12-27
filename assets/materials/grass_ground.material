@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Worn grass on soil, near ground
+[material]
+metallic = 0
+tile_metres = 2.51
+height_metres = 0.01491   # estimated from the normal map
+[textures]
+base_color = textures/grass_ground/albedo.ktx2
+normal = textures/grass_ground/normal.ktx2
+orm = textures/grass_ground/orm.ktx2
+height = textures/grass_ground/height.ktx2

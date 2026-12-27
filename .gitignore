@@ -1,0 +1,15 @@
+build/
+out/
+.vs/
+.vscode/
+CMakeUserPresets.json
+*.user
+/logs/
+/captures/
+/assets/external/source/
+__pycache__/
+/assets/textures/
+/assets/models/
+/assets/materials/model_*.material
+/assets/collision/
+/assets/sounds/

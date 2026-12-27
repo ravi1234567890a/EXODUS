@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# River beds and pebble beaches
+[material]
+metallic = 0
+tile_metres = 2.16
+height_metres = 0.06548   # estimated from the normal map
+[textures]
+base_color = textures/ganges_river_pebbles/albedo.ktx2
+normal = textures/ganges_river_pebbles/normal.ktx2
+orm = textures/ganges_river_pebbles/orm.ktx2
+height = textures/ganges_river_pebbles/height.ktx2

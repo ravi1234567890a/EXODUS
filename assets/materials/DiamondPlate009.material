@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Worn, dirty ramp floor
+[material]
+metallic = 1
+tile_metres = 1   # assumed; the source states no size
+height_metres = 0.004103   # estimated from the normal map
+[textures]
+base_color = textures/DiamondPlate009/albedo.ktx2
+normal = textures/DiamondPlate009/normal.ktx2
+orm = textures/DiamondPlate009/orm.ktx2
+height = textures/DiamondPlate009/height.ktx2

@@ -1,0 +1,9 @@
+# Craft material (tools/assets/build_craft.py). Replacement panels: weathered grey paint with rust stains.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.8 0.9 1.0
+metallic = 1
+[textures]
+base_color = textures/rusty_metal_sheet/albedo.ktx2
+normal = textures/rusty_metal_sheet/normal.ktx2
+orm = textures/rusty_metal_sheet/orm.ktx2

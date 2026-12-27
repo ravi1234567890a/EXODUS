@@ -1,0 +1,8 @@
+# Craft material (tools/assets/build_craft.py). Floors and steps.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+metallic = 1
+[textures]
+base_color = textures/DiamondPlate009/albedo.ktx2
+normal = textures/DiamondPlate009/normal.ktx2
+orm = textures/DiamondPlate009/orm.ktx2

@@ -1,0 +1,49 @@
+# The animals of an Earth-like planet. See engine/ecosystem/README.md.
+# A species' name is the id it is scanned by (game/data/discoveries.ini). Renaming one, or changing the level, the
+# density or the group size, changes who lives where.
+
+[population]
+level = 12   # cell size: about 580 m on a 1500 km planet
+enter = 350  # metres: a group comes to life this close ...
+exit = 450   # ... and is dropped beyond this
+
+[species.grazer]
+body = grazer
+density = 14       # groups per square kilometre where fully suitable
+group = 5 11
+biomes = grassland:1, tundra:0.25, temperate forest:0.2, desert:0.08
+max_slope = 0.5
+height = 1.5       # metres at the shoulder
+walk_speed = 1.1
+run_speed = 8
+roam = 60
+notice = 45        # metres: looks up
+flee = 18          # metres: runs. Below the scan range of 60, so a careful player can scan one
+
+[species.burrower]
+body = burrower
+density = 30
+group = 2 5
+biomes = grassland:1, desert:0.7, tundra:0.5, beach:0.3, salt flat:0.2, temperate forest:0.3
+max_slope = 0.7
+height = 0.35
+walk_speed = 0.8
+run_speed = 4
+roam = 8
+notice = 20
+flee = 9
+
+[species.night_stalker]
+body = stalker
+activity = night   # also out in storms
+density = 1.2
+group = 1 1
+biomes = grassland:1, temperate forest:1, boreal forest:1, rainforest:0.7, desert:0.5, tundra:0.5, rock:0.4
+max_slope = 0.8
+height = 1.3
+walk_speed = 1.6
+run_speed = 9.5
+roam = 120
+notice = 60
+flee = 15          # from a ship only; on foot it hunts
+hunt = 90

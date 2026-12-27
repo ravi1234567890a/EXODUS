@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Scattered desert boulders
+[material]
+metallic = 0
+tile_metres = 1.39
+height_metres = 0.07524   # estimated from the normal map
+[textures]
+base_color = textures/rock_boulder_cracked/albedo.ktx2
+normal = textures/rock_boulder_cracked/normal.ktx2
+orm = textures/rock_boulder_cracked/orm.ktx2
+height = textures/rock_boulder_cracked/height.ktx2

@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Forest soil with clover, near ground
+[material]
+metallic = 0
+tile_metres = 1.3
+height_metres = 0.02205   # estimated from the normal map
+[textures]
+base_color = textures/brown_mud_leaves_01/albedo.ktx2
+normal = textures/brown_mud_leaves_01/normal.ktx2
+orm = textures/brown_mud_leaves_01/orm.ktx2
+height = textures/brown_mud_leaves_01/height.ktx2

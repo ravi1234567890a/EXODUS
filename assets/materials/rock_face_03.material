@@ -1,0 +1,11 @@
+# Written by tools/assets/build_textures.py. Source and license: ASSET_LICENSES.md
+# Brown mountain rock, steep slopes
+[material]
+metallic = 0
+tile_metres = 2.7
+height_metres = 0.102   # estimated from the normal map
+[textures]
+base_color = textures/rock_face_03/albedo.ktx2
+normal = textures/rock_face_03/normal.ktx2
+orm = textures/rock_face_03/orm.ktx2
+height = textures/rock_face_03/height.ktx2

@@ -1,0 +1,10 @@
+# Deposit material (tools/assets/build_craft.py). Amber crystal that glows.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 1.8 0.9 0.25
+metallic = 0
+emissive = 500 180 20
+[textures]
+base_color = textures/marble_cliff_05/albedo.ktx2
+normal = textures/marble_cliff_05/normal.ktx2
+orm = textures/marble_cliff_05/orm.ktx2
