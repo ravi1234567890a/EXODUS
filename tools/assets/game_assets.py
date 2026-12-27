@@ -55,7 +55,7 @@ def copy_to(folder, assets_dir=ASSETS):
     for name in texture_ids(assets_dir):
         shutil.copytree(assets_dir / "textures" / name, folder / "textures" / name, dirs_exist_ok=True)
     shutil.copytree(assets_dir / "textures" / "models", folder / "textures" / "models", dirs_exist_ok=True)
-    for name in ("models", "collision", "sounds"):
+    for name in ("models", "collision", "sounds", "voice"):
         if (assets_dir / name).is_dir():
             shutil.copytree(assets_dir / name, folder / name, dirs_exist_ok=True)
     (folder / "materials").mkdir(parents=True, exist_ok=True)

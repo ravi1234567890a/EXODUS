@@ -60,19 +60,58 @@ TEST_CASE("the pause menu") {
     menu.back();
     REQUIRE(menu.open());
     menu.move(-1);
-    CHECK(kMenuEntries[menu.selected()].action == MenuAction::Quit);
-    menu.move(2);
-    CHECK(kMenuEntries[menu.selected()].action == MenuAction::Controls);
+    CHECK(menu.entries()[menu.selected()].action == MenuAction::Quit);
+    menu.move(3);
+    CHECK(menu.entries()[menu.selected()].action == MenuAction::Controls);
     CHECK(menu.accept() == MenuAction::None);
-    CHECK(menu.showingControls());
+    CHECK(menu.page() == PauseMenu::Page::Controls);
     menu.back(); // from the controls page to the menu, not out of it
     CHECK(menu.open());
-    CHECK_FALSE(menu.showingControls());
-    menu.select(2);
+    CHECK(menu.page() == PauseMenu::Page::Main);
+    menu.select(4);
     CHECK(menu.accept() == MenuAction::Save);
     CHECK_FALSE(menu.open());
     menu.back();
     CHECK(menu.selected() == 0);
     menu.back();
     CHECK_FALSE(menu.open());
+}
+
+TEST_CASE("the title screen cannot be closed, and asks before starting over a saved game") {
+    PauseMenu menu;
+    menu.openTitle(true);
+    menu.back();
+    CHECK(menu.open());
+    CHECK(menu.entries()[0].action == MenuAction::Continue);
+    menu.move(1);
+    CHECK(menu.accept() == MenuAction::None);
+    CHECK(menu.page() == PauseMenu::Page::Confirm);
+    CHECK(menu.accept() == MenuAction::None); // the safe answer comes first
+    CHECK(menu.title());
+    menu.move(1);
+    CHECK(menu.accept() == MenuAction::None);
+    menu.move(1);
+    CHECK(menu.accept() == MenuAction::NewGame);
+    CHECK_FALSE(menu.open());
+
+    menu.openTitle(false);
+    CHECK(menu.entries()[0].action == MenuAction::NewGame);
+    CHECK(menu.accept() == MenuAction::NewGame);
+}
+
+TEST_CASE("options step within their limits and come back from a file") {
+    Options o;
+    o.change(0, 5);
+    CHECK(o.volume == doctest::Approx(1.0));
+    o.change(1, -10);
+    CHECK(o.mouseSpeed == doctest::Approx(0.25));
+    o.change(2, 1);
+    o.change(3, 1);
+    Config c;
+    o.write(c);
+    Options back;
+    back.read(c);
+    CHECK(back.fieldOfView == doctest::Approx(65.0));
+    CHECK(back.invertLook);
+    CHECK(back.mouseSpeed == doctest::Approx(0.25));
 }

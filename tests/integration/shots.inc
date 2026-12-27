@@ -177,6 +177,8 @@ void Shoot::makeShots() {
             if (i == 4) hold(SDL_SCANCODE_V);
             return i >= 45; }});
 
+    m_shots.push_back({.name = "32-pause-menu", .hud = true, .menu = true, .setup = [this, home] { park(home); }});
+
     // Half a day later: night at the landing site. It moves the sun, so it stays last.
     m_shots.push_back({.name = "28-night", .setup = [this, home, camAt] {
         m_sky->setTime(m_sky->time() + 0.5 * m_planet->surface().desc().rotationPeriod);
