@@ -58,7 +58,7 @@ The game opens on a title screen. It saves by itself every few minutes, when an 
 The display says what comes next and marks where to go. Take off and land, get out, scan and collect minerals, repair
 your scanner, follow the herd to the first wreck, visit all three, fit the engine core and fly to orbit. Once the story on the
 first planet is done you can dock at Kestrel Relay, a station in orbit above the landing area, to sell what you dug up,
-take contracts, buy a different ship and pay off your debt. From above the air press **J** to travel to
+take contracts, buy a different ship and pay off your debt. With the debt paid, people at the station will join your crew. From above the air press **J** to travel to
 the moon, or **N** first to choose the desert planet or the ice moon.
 
 ## Controls and the display
@@ -105,6 +105,7 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - A solid station in orbit that you fly to and dock at from below, with a market, a contract board and your debt. Hitting
   it faster than 10 m/s damages the ship.
 - A shipyard at the station that sells two more ships: the Mule with a big hold, and the faster Dart.
+- Four people who can join your crew once the debt is paid, each with their own price and a perk: longer scans, a faster ship, losing the Wardens sooner, or more room in the hold.
 - Trips with the travel drive to the moon, to a desert planet with thin air, dunes and canyons, and to an ice moon with
   snowfields, cracked frozen seas, bare mountains and a gas giant in its sky, and home again.
 - A title screen, settings (volume, mouse speed, field of view, inverted look), saving by itself, and a log of every
@@ -180,6 +181,7 @@ To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsyn
 - **Factions and wanted level:** Haulers, Cutters and Firstborn treat you by your standing with them. Wardens chase harder as your wanted level rises. After a guard catches you, you have 15 seconds to get clear before anything looks again.
 - **Repeatable jobs:** taken at your ship, paid when you come back to it, part of the pay going to your debt.
 - **Other worlds:** the moon has ilmenite and impact glass, the desert planet red rock salt and sunstone, the ice moon methane clathrate and cryolite. The station buys all six, and always lists one contract for one of them.
+- **Crew:** once you owe nothing, ask Nim, Oza, Vey or Brann at the station's shipyard. Each wants something first, and they stay with you after that.
 
 Missions, items and prices are plain text in `game/data/*.ini`.
 
