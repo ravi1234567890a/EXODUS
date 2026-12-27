@@ -12,7 +12,10 @@ const char* Soundscape::fileName(int name) {
     static constexpr const char* kNames[] = {"wind",       "engine_hum", "engine_whine", "footstep_1",
                                              "footstep_2", "footstep_3", "scan",         "collect",
                                              "touchdown",  "crash",      "gear",         "bike_motor",
-                                             "birds",      "insects",    "desert_wind",  "warden_alert", "radio"};
+                                             "birds",      "insects",    "desert_wind",  "warden_alert", "radio",
+                                             "music_space", "music_calm", "music_tension", "menu_move",
+                                             "menu_select", "elk_1",      "elk_2",         "growl",
+                                             "suit",       "outpost",    "station",      "signal",       "flyby"};
     static_assert(std::size(kNames) == Count);
     return kNames[name];
 }
@@ -59,7 +62,25 @@ void Soundscape::update(const Heard& heard, f64 delta) {
     loop(Insects, air * quiet * heard.life * (1.0 - day));
     loop(DesertWind, air * quiet * heard.barren);
 
+    // Where there is no air nothing outside is heard: what is left is the suit, and through the ground and the hull
+    // whatever hums close by.
+    loop(Suit, heard.vacuum && heard.onFoot ? 0.6 : 0.0, heard.running ? 1.2 : 1.0);
+    loop(Outpost, heard.outpost * (heard.vacuum ? 0.3 : 1.0) * (heard.piloting && !heard.landed ? 0.0 : 1.0));
+    loop(Station, heard.station * 0.8);
+    // Now and then, near the station, somebody on the radio.
+    m_untilRadio = heard.station > 0.2 ? m_untilRadio - delta : 4.0;
+    if (m_untilRadio <= 0.0) {
+        play(Signal, static_cast<f32>(0.3 + 0.3 * heard.station));
+        m_untilRadio = 11.0;
+    }
+    // Once for each craft that comes close, if there is air to carry it.
+    const bool near = heard.passing > (m_flew ? 0.15 : 0.45) && !heard.vacuum;
+    if (near && !m_flew) play(Flyby, static_cast<f32>(0.4 + 0.5 * heard.passing));
+    m_flew = near;
+
     shipNoises(heard);
+    creatureCalls(heard, delta);
+    score(heard, delta);
 
     loop(EngineHum, heard.engineOn ? 0.5 + 0.3 * push : 0.0, 0.8 + 0.25 * push);
     loop(EngineWhine, heard.engineOn ? 0.7 * push : 0.0, 0.7 + 0.5 * push);
@@ -100,6 +121,49 @@ void Soundscape::shipNoises(const Heard& heard) {
             play(Crash, static_cast<f32>(std::clamp(0.4 + 2.0 * (m_last.hull - heard.hull), 0.4, 1.0)));
     }
     m_last = heard;
+}
+
+void Soundscape::creatureCalls(const Heard& heard, f64 delta) {
+    m_untilHerd = std::max(0.0, m_untilHerd - delta);
+    if (heard.herd > 0.0 && m_untilHerd <= 0.0) {
+        // Never twice alike: the two calls in turn, at different pitches and after different waits.
+        play(m_calls % 2 == 0 ? Elk1 : Elk2, static_cast<f32>(heard.herd), 0.9f + 0.05f * static_cast<f32>(m_calls % 5));
+        m_untilHerd = kHerdCalls + static_cast<f64>(m_calls % 4) * 2.0;
+        ++m_calls;
+    }
+    m_untilHunter = std::max(0.0, m_untilHunter - delta);
+    if (heard.hunter > 0.0 && m_untilHunter <= 0.0) {
+        play(Growl, static_cast<f32>(heard.hunter), 0.85f);
+        m_untilHunter = kHunterCalls;
+    }
+}
+
+void Soundscape::score(const Heard& heard, f64 delta) {
+    const bool space = heard.title || (!heard.onFoot && !heard.riding && heard.air < 0.3);
+    const Name mood = heard.wanted ? MusicTension : space ? MusicSpace : MusicCalm;
+    if (!m_sounds[mood]) return;
+    const bool playing = m_mixer.musicPlaying();
+    const bool tense = playing && m_sounds[MusicTension] && m_mixer.music() == *m_sounds[MusicTension];
+    if (heard.wanted) {
+        if (!tense) m_mixer.playMusic(*m_sounds[MusicTension]); // at once, and again for as long as it lasts
+        m_untilMusic = kQuiet * 0.5;
+    } else if (tense) {
+        m_mixer.fadeMusic();
+    } else if (!playing) {
+        m_untilMusic -= delta;
+        if (heard.title || m_untilMusic <= 0.0) {
+            m_mixer.playMusic(*m_sounds[mood]);
+            m_untilMusic = kQuiet;
+        }
+    }
+}
+
+void Soundscape::menuMoved() {
+    if (m_sounds[MenuMove]) m_mixer.playInterface(*m_sounds[MenuMove]);
+}
+
+void Soundscape::menuChosen() {
+    if (m_sounds[MenuSelect]) m_mixer.playInterface(*m_sounds[MenuSelect]);
 }
 
 void Soundscape::scanned() { play(Scan, 1.0f, 1.3f); }

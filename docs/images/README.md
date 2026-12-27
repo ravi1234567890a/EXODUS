@@ -54,8 +54,16 @@ xvfb-run -a -s "-screen 0 1920x1080x24" build/linux-release/bin/Exodus --size 19
     --fixed-delta 0.05 --screenshot moon.png
 ```
 
+`desert-planet.jpg` and `moon.jpg` were rendered again on 2026-12-27 by the game itself at 1280x720 as above
+(`--frames 120 --fixed-delta 0.1`), arriving beside their outposts.
+
 ## The ice moon
 
 `ice-moon.jpg` is the game itself at 960x540 with `debug.start_on_ice = 1` and `graphics.terrain_pixel_error = 4`,
-rendered headless on the same software driver on 2026-12-26 (`--frames 620 --fixed-delta 0.01 --screenshot`), with the
-ice moon branch's own code and textures.
+rendered headless on the same software driver on 2026-12-27 (`--frames 620 --fixed-delta 0.01 --screenshot`), arriving
+beside its outpost. The gas giant is in the sky there, above and outside this view.
+
+## The hand scanner
+
+`scanner.jpg` is shot 04-scanning-mineral of `exodus_shoot` (tests/integration), on the software driver on 2026-12-27,
+scaled to 1600x900.

@@ -29,6 +29,8 @@ public:
     void update(const Input& input, f64 delta, ShipMode& ship);
     // The wrecks, and the markers. After the planet has set the camera.
     void render(render::RenderScene& scene, u32 viewportHeight);
+    // The player's gloved hand and scanner, low in the view. After the camera has its final place, on foot only.
+    void renderHands(render::RenderScene& scene, u32 viewportHeight, f64 delta);
     // The sky is the game's, not this view's: it says what time a save should hold, and takes the time a load found.
     void setSkyTime(f64 seconds) { m_session->reportSkyTime(seconds); }
     [[nodiscard]] std::optional<f64> takeLoadedSkyTime() { return std::exchange(m_loadedSkyTime, std::nullopt); }
@@ -59,7 +61,8 @@ private:
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
-    std::unique_ptr<PropModel> m_deposits, m_warden, m_crate, m_mast;
+    f64 m_raised = 0.0; // 0 resting, 1 held up to scan
+    std::unique_ptr<PropModel> m_deposits, m_warden, m_crate, m_mast, m_scanner;
     std::unique_ptr<StationView> m_station; // only over the home planet
     std::unique_ptr<gameplay::Session> m_session;
     Hud& m_hud;

@@ -36,6 +36,8 @@ private:
         std::filesystem::remove(m_out + "/rebuild.sav");
         const game::PlanetViewSettings view{.sites = game::siteRequests(*content)};
         const FrameId inertial = frames.create({});
+        auto places = place::loadPlaces(std::string(EXODUS_SOURCE_ASSETS) + "/places/places.ini");
+        if (!places) return Error{places.error()};
         auto voyage = game::Voyage::create({.renderer = *renderer,
                                             .jobs = *jobs,
                                             .frames = frames,
@@ -44,7 +46,8 @@ private:
                                             .settings = settings,
                                             .hud = m_hud,
                                             .assetDirectory = EXODUS_SOURCE_ASSETS,
-                                            .savePath = m_out + "/rebuild.sav"},
+                                            .savePath = m_out + "/rebuild.sav",
+                                            .places = std::move(*places)},
                                            view, std::move(*content));
         if (!voyage) return Error{voyage.error()};
         m_voyage = std::move(*voyage);

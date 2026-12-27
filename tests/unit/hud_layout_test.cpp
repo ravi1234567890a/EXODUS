@@ -107,11 +107,13 @@ TEST_CASE("options step within their limits and come back from a file") {
     CHECK(o.mouseSpeed == doctest::Approx(0.25));
     o.change(2, 1);
     o.change(3, 1);
+    o.change(4, -2);
     Config c;
     o.write(c);
     Options back;
     back.read(c);
     CHECK(back.fieldOfView == doctest::Approx(65.0));
     CHECK(back.invertLook);
+    CHECK(back.cameraMotion == doctest::Approx(0.5));
     CHECK(back.mouseSpeed == doctest::Approx(0.25));
 }

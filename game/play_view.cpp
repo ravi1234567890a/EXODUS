@@ -46,7 +46,8 @@ Result<std::unique_ptr<PlayView>> PlayView::create(Input& input, const Config& s
     view->m_wrecks = std::move(*wrecks);
     for (const auto& [prop, name, highlight] :
          {std::tuple{&view->m_deposits, "deposits", kHighlight}, {&view->m_warden, "warden", 0.0f},
-          {&view->m_crate, "crate", 0.0f}, {&view->m_mast, "mast", 0.0f}}) {
+          {&view->m_crate, "crate", 0.0f}, {&view->m_mast, "mast", 0.0f},
+          {&view->m_scanner, "scanner", 0.0f}}) {
         auto made = PropModel::create(renderer, assetDirectory, name, highlight);
         if (!made) return Error{made.error()};
         *prop = std::move(*made);
@@ -150,6 +151,16 @@ void PlayView::update(const Input& input, f64 delta, ShipMode& ship) {
             ship.restoreBike(m_session->rules().state().bike);
             if (const f64 time = m_session->rules().state().skyTime; time >= 0.0) m_loadedSkyTime = time;
         }
+}
+
+void PlayView::renderHands(render::RenderScene& scene, u32 viewportHeight, f64 delta) {
+    const bool scanning = m_session->scanProgress() > 0.0;
+    m_raised += ((scanning ? 1.0 : 0.0) - m_raised) * (1.0 - std::exp(-10.0 * delta));
+    // Where it sits in the view, in the camera's own metres: lower and further out while resting.
+    const dvec3 at = glm::mix(dvec3(0.18, -0.29, -0.55), dvec3(0.13, -0.2, -0.48), m_raised);
+    const dquat& look = scene.camera.orientation;
+    m_scanner->draw(scene, scanning ? "scanning" : "idle", scene.camera.position + look * at, quat(look),
+                    viewportHeight);
 }
 
 void PlayView::render(render::RenderScene& scene, u32 viewportHeight) {

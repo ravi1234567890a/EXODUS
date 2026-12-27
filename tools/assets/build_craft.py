@@ -591,6 +591,96 @@ def station():
     return {"station": parts}
 
 
+# --- What stands and flies on the worlds (assets/places/places.ini) ----------------------------------------------------
+def habitat():
+    """A pressure dome with an airlock facing -Z, about 10 m across. Ground is y = 0."""
+    profile = [(0.0, 4.9), (0.7, 5.0), (1.9, 4.75), (3.0, 4.0), (3.8, 2.8), (4.25, 1.4), (4.4, 0.0)]
+    parts = [sh.revolve(HULL, profile, (0, 0, 0), (0, 1, 0), 28)]
+    parts.append(sh.cylinder(WORN, (0, -0.4, 0), (0, 0.35, 0), 5.3, 28))
+    parts.append(ring(ACCENT, 4.96, 5.08, 0.75, 1.05, 28, 1))
+    parts.append(sh.box(HULL, (0, 1.3, -5.0), (2.6, 2.6, 2.2), 0.25))
+    parts.append(sh.box(DARK, (0, 1.15, -6.12), (1.3, 2.1, 0.08), 0.02, detail=1))
+    parts.append(sh.box(ACCENT, (0, 2.35, -6.12), (1.7, 0.18, 0.1), detail=1))
+    parts.append(sh.box(DECK, (0, 0.06, -6.8), (2.2, 0.12, 1.4), detail=1))
+    for k in range(9):  # lit windows, none behind the airlock
+        a = np.radians(30 + k * 37.5)
+        out = np.array((np.sin(a), 0.0, -np.cos(a)))
+        turn = (0, -np.degrees(a), 0)
+        parts.append(sh.box(DARK, out * 4.86 + (0, 1.75, 0), (1.05, 0.75, 0.2), 0.05, turn, 1))
+        parts.append(sh.box(GLOW, out * 4.98 + (0, 1.75, 0), (0.8, 0.5, 0.04), turn=turn, detail=1))
+    parts.append(sh.cylinder(BARE, (1.6, 3.9, 1.0), (1.6, 5.3, 1.0), 0.28, 10))
+    parts.append(sh.box(DARK, (-1.5, 4.25, 0.8), (1.4, 0.5, 1.1), 0.1, detail=1))
+    return {"habitat": parts}
+
+
+def radio_mast():
+    """A radio mast 16 m high, with guys and a dish."""
+    parts = [sh.box(DECK, (0, 0.15, 0), (2.2, 0.3, 2.2), 0.05)]
+    for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        parts += sh.tube(BARE, [(x * 0.6, 0.3, z * 0.6), (x * 0.18, 15.0, z * 0.18)], 0.07, 6)
+    for k in range(8):
+        y0, y1 = 0.4 + k * 1.8, 0.4 + (k + 1) * 1.8
+        w0, w1 = 0.6 - 0.42 * (y0 - 0.3) / 14.7, 0.6 - 0.42 * (y1 - 0.3) / 14.7
+        for a, b in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+            parts += sh.tube(DARK, [(a[0] * w0, y0, a[1] * w0), (b[0] * w1, y1, b[1] * w1)], 0.035, 5, detail=1)
+    parts += sh.tube(BARE, [(0, 15.0, 0), (0, 16.3, 0)], 0.08, 6)
+    parts.append(sh.revolve(HULL, [(0.0, 0.1), (0.3, 1.1), (0.4, 1.05), (0.1, 0.1)], (0, 12.0, -0.45),
+                            (0.2, 0.35, -0.9), 20))
+    parts.append(sh.box(ACCENT, (0, 8.0, -0.42), (0.9, 0.6, 0.1), 0.02, detail=1))
+    for x, z in ((-6, -4), (6, -4), (0, 7)):
+        parts += sh.tube(DARK, [(0, 13.0, 0), (x, 0.0, z)], 0.02, 4, detail=0)
+    return {"radio_mast": parts}
+
+
+def lamp_post():
+    parts = [sh.cylinder(DARK, (0, 0, 0), (0, 0.25, 0), 0.22, 10),
+             sh.cylinder(BARE, (0, 0.25, 0), (0, 3.45, 0), 0.07, 8),
+             sh.cylinder(WORN, (0, 3.68, 0), (0, 3.8, 0), 0.28, 10, 0.1, detail=1)]
+    for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        parts += sh.tube(DARK, [(x * 0.13, 3.45, z * 0.13), (x * 0.13, 3.7, z * 0.13)], 0.015, 4, detail=0)
+    return {"lamp_post": parts}
+
+
+def skiff():
+    """A small craft, seen only going over: a flat hull, two engines and fins. About 14 m long, nose towards -Z."""
+    hull = [[(-0.2, -0.1, -7.0), (0.2, -0.1, -7.0), (0.15, 0.15, -6.8), (-0.15, 0.15, -6.8)],
+            [(-1.6, -0.5, -2.0), (1.6, -0.5, -2.0), (1.0, 0.9, -1.8), (-1.0, 0.9, -1.8)],
+            [(-2.0, -0.6, 4.0), (2.0, -0.6, 4.0), (1.3, 1.1, 4.0), (-1.3, 1.1, 4.0)],
+            [(-1.2, -0.4, 6.5), (1.2, -0.4, 6.5), (0.8, 0.6, 6.5), (-0.8, 0.6, 6.5)]]
+    parts = [sh.loft(HULL, hull)]
+    for side in (-1, 1):
+        wing = [(-0.12, -0.5), (0.12, -0.5), (0.05, 5.0), (-0.05, 5.0)]  # (y, z)
+        low, high = sorted((side * 1.4, side * 5.2))
+        parts.append(sh.prism(WORN, wing, low, high, 0))
+        parts.append(sh.cylinder(DARK, (side * 2.3, 0.0, 1.5), (side * 2.3, 0.0, 6.8), 0.65, 14))
+        parts.append(sh.cylinder(GLOW, (side * 2.3, 0.0, 6.8), (side * 2.3, 0.0, 6.95), 0.45, 14, detail=1))
+        parts.append(sh.box(ACCENT, (side * 1.0, 1.5, 4.8), (0.14, 1.6, 2.0), 0.03, (0, 0, -side * 20)))
+    parts.append(sh.box(GLASS, (0, 0.75, -2.8), (1.2, 0.45, 2.0), 0.15, (-18, 0, 0)))
+    return {"skiff": parts}
+
+
+def hauler(rng):
+    """An ore hauler: a command head, a long spine of cargo boxes and four engines. About 46 m long."""
+    parts = [sh.box(HULL, (0, 0.5, -19.0), (7.0, 5.0, 8.0), 1.2),
+             sh.box(GLASS, (0, 1.8, -23.05), (5.0, 1.2, 0.2), detail=1),
+             sh.box(BARE, (0, -0.5, 0.0), (2.0, 2.0, 32.0), 0.3)]
+    for k in range(5):
+        z = -11.5 + k * 5.6
+        for side in (-1, 1):
+            material = (WORN, HULL, ACCENT, DARK)[rng.integers(4)]
+            parts.append(sh.box(material, (side * 2.9, -0.5 + rng.uniform(-0.2, 0.2), z), (3.6, 3.8, 4.9), 0.2))
+            parts.append(sh.box(DARK, (side * 4.72, -0.5, z), (0.12, 0.25, 4.6), detail=1))
+    parts.append(sh.box(WORN, (0, 0.0, 18.5), (8.0, 5.0, 6.0), 0.8))
+    for x in (-2.4, 2.4):
+        for y in (-1.3, 1.3):
+            parts.append(sh.cylinder(DARK, (x, y, 21.0), (x, y, 23.5), 1.05, 14, 1.25))
+            parts.append(sh.cylinder(GLOW, (x, y, 23.5), (x, y, 23.65), 0.85, 14, detail=1))
+    for x in np.arange(-2.4, 2.5, 1.2):
+        parts.append(sh.box(GLOW, (x, 0.2, -23.05), (0.5, 0.25, 0.1), detail=1))
+    parts += sh.tube(BARE, [(0, 3.0, -18.0), (0, 7.0, -17.0)], 0.15, 6)
+    return {"hauler": parts}
+
+
 # --- Mineral deposits ----------------------------------------------------------------------------------------------
 # Origin on the ground. One variant for each mineral, named after its scannable (game/data/discoveries.ini): lumps of
 # rock with the mineral breaking out of them, in a shape that tells them apart at a distance.
@@ -735,6 +825,36 @@ def mast():
     return {"lit": build(RED), "dark": build(DARK)}
 
 
+# --- What the player holds on foot ---------------------------------------------------------------------------------
+def scanner():
+    """A hand scanner held in a gloved hand, seen from behind by the one holding it. Origin at the grip; -Z is away from
+    the player, and the screen faces back at them. `scanning` lights the lens and the screen."""
+    def build(screen, lens):
+        lean = (-18, 0, 0)
+        parts = [sh.box(WORN, (0, 0.075, -0.02), (0.115, 0.085, 0.06), 0.012, lean),
+                 sh.box(DARK, (0, 0.078, 0.013), (0.092, 0.062, 0.008), 0.003, lean),
+                 sh.box(screen, (0, 0.079, 0.0185), (0.076, 0.046, 0.004), 0.001, lean),
+                 sh.box(ACCENT, (0, 0.122, -0.034), (0.1, 0.012, 0.045), 0.004, lean),
+                 sh.cylinder(DARK, (0.022, 0.085, -0.045), (0.022, 0.092, -0.11), 0.022, 10),
+                 sh.cylinder(lens, (0.022, 0.092, -0.11), (0.022, 0.0926, -0.116), 0.015, 10),
+                 sh.cylinder(BARE, (-0.045, 0.11, -0.04), (-0.05, 0.17, -0.06), 0.004, 6),
+                 sh.cylinder(DARK, (0, -0.045, 0.006), (0, 0.04, -0.008), 0.02, 10)]
+        # The glove: the palm behind the grip, fingers wrapped round its front, the thumb up one side.
+        parts.append(sh.box(SEAT, (0.012, -0.012, 0.035), (0.075, 0.085, 0.04), 0.018, (0, 12, 0)))
+        for k in range(4):
+            y = 0.022 - 0.021 * k
+            parts += sh.tube(SEAT, [(0.042, y, 0.03), (0.03, y - 0.002, -0.022), (-0.022, y - 0.004, -0.024)],
+                             0.0105, 8, detail=0)
+        parts += sh.tube(SEAT, [(-0.02, -0.012, 0.045), (-0.042, 0.03, 0.02), (-0.038, 0.055, 0.004)], 0.012, 8, detail=0)
+        # The sleeve, running back and down out of the picture, with a cuff.
+        wrist, elbow = np.array((0.035, -0.055, 0.06)), np.array((0.19, -0.27, 0.27))
+        parts.append(sh.cylinder(DARK, wrist, mix(wrist, elbow, 0.12), 0.043, 12))
+        parts.append(sh.cylinder(ACCENT, mix(wrist, elbow, 0.12), mix(wrist, elbow, 0.2), 0.047, 12))
+        parts.append(sh.cylinder(SEAT, mix(wrist, elbow, 0.2), elbow, 0.046, 12, 0.062))
+        return parts
+    return {"idle": build(GLOW, GLASS), "scanning": build(EYE, EYE)}
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
 def anchors_text(wrecks):
     """Where the game finds doors and things to use, in each model's own metres."""
@@ -762,7 +882,10 @@ def solids(parts):
 
 def build(assets_dir):
     models = {"ship": ship(), "ship_mule": ship_mule(), "ship_dart": ship_dart(), "hover_bike": bike(),
-              "station": station(), "deposits": deposits(), "warden": warden(), "crate": crate(), "mast": mast()}
+              "station": station(), "deposits": deposits(), "warden": warden(), "crate": crate(), "mast": mast(),
+              "scanner": scanner(),
+              "habitat": habitat(), "radio_mast": radio_mast(), "lamp_post": lamp_post(), "skiff": skiff(),
+              "hauler": hauler(np.random.default_rng(11))}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
@@ -772,7 +895,7 @@ def build(assets_dir):
     target.mkdir(parents=True, exist_ok=True)
     for name, variants in models.items():
         (target / f"{name}.emodel").write_bytes(sh.model(variants, TILES))
-        if name not in ("deposits", "warden", "crate", "mast"):
+        if name not in ("deposits", "warden", "crate", "mast", "scanner"):
             collision.write(assets_dir, name, {variant: solids(parts) for variant, parts in variants.items()})
     (assets_dir / "models_anchors.ini").write_text(anchors_text(wrecks), encoding="utf-8", newline="\n")
     return models
