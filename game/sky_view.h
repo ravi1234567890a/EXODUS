@@ -44,7 +44,7 @@ private:
 
     render::Renderer& m_renderer;
     universe::StarSystem m_system;
-    std::vector<Shown> m_near, m_planets; // m_near: the home planet and its moons, drawn at their true size
+    std::vector<Shown> m_near, m_planets; // m_near: home and the ice moon's planet, with their moons, at true size
     u32 m_body = 0;
     bool m_underfoot = true; // the body set is the ground underfoot, and not drawn as a ball
     f64 m_time = 0.0; // seconds in the star system

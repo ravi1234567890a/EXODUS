@@ -62,6 +62,8 @@ public:
     void drawMenu(const PauseMenu& menu);
     // The entry of the menu, as last drawn, under a point in the display's coordinates.
     [[nodiscard]] std::optional<size_t> menuEntryAt(f64 x, f64 y) const;
+    // Another world has been built, whose session counts its messages from nothing.
+    void newSession() { m_seen = 0; }
 
 private:
     struct Message {

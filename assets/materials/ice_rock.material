@@ -1,0 +1,11 @@
+# The ice moon: bare rock of the ranges. A sourced texture of the dark_rock_02 set; source and license: ASSET_LICENSES.md
+[material]
+base_color = 0.80 0.95 1.20
+metallic = 0
+tile_metres = 2
+height_metres = 0.06844   # estimated from the normal map
+[textures]
+base_color = textures/dark_rock_02/albedo.ktx2
+normal = textures/dark_rock_02/normal.ktx2
+orm = textures/dark_rock_02/orm.ktx2
+height = textures/dark_rock_02/height.ktx2

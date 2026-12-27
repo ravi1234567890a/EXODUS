@@ -50,3 +50,9 @@ cmake --build --preset linux-release --target exodus
 xvfb-run -a -s "-screen 0 1920x1080x24" build/linux-release/bin/Exodus --size 1920x1080 --frames 120 \
     --fixed-delta 0.05 --screenshot moon.png
 ```
+
+## The ice moon
+
+`ice-moon.jpg` is the game itself at 960x540 with `debug.start_on_ice = 1` and `graphics.terrain_pixel_error = 4`,
+rendered headless on the same software driver on 2026-12-26 (`--frames 620 --fixed-delta 0.01 --screenshot`), with the
+ice moon branch's own code and textures.

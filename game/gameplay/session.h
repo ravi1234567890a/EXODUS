@@ -57,7 +57,7 @@ public:
     void adopt(GameState state);
     // The body named in the save file, to build its world before loading; nothing if there is no readable save.
     [[nodiscard]] std::optional<std::string> savedBody() const;
-    // Which world the surface is, so that its own minerals lie there: "moon", "desert", or empty for home.
+    // Which world the surface is, so that its own minerals lie there: "moon", "desert", "ice", or empty for home.
     void setWorld(std::string world) { m_world = std::move(world); }
     // `creature` is the animal nearest the middle of the view, if the world has one there.
     void update(const PlayerView& view, const PlayerButtons& buttons, f64 seconds,

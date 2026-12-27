@@ -150,3 +150,27 @@ TEST_CASE("station: the clamps do not reach a ship above it") {
     const StationSite s = stationAbove(surface.desc(), dvec3(1, 0, 0));
     CHECK_FALSE(canDock(s, s.berth + glm::normalize(s.berth) * 60.0, 0.0));
 }
+
+TEST_CASE("ships: a faster one flies faster, a tougher one takes less harm") {
+    const auto speedAfter = [](f64 speed) {
+        Approach a(100.0);
+        a.ship.tune.speed = speed;
+        a.ship.placeAbove(dvec3(1, 0, 0), 100e3); // level, well above the air
+        a.run(150.0, 0.2);
+        return a.speed();
+    };
+    CHECK(speedAfter(1.3) == doctest::Approx(1.3 * speedAfter(1.0)).epsilon(0.1));
+
+    const physics::Collider plate = physics::Collider::fromBoxes({{dvec3(0.0), dvec3(60.0, 5.0, 60.0), {1, 0, 0, 0}}});
+    const auto crash = [&](f64 armour) {
+        Approach a(150.0);
+        a.ship.tune.armour = armour;
+        StationSite site = a.station;
+        site.solid = &plate;
+        a.ship.setStation(site, false);
+        a.run(20.0, 0.004); // about 20 m/s into the plate
+        return a.ship.hull();
+    };
+    CHECK(crash(1.0) < 1.0);
+    CHECK(crash(1.6) > crash(1.0));
+}

@@ -38,7 +38,7 @@ void Wardens::reset() {
         w.mode = Warden::Mode::Watching;
         w.sees = false;
     }
-    m_noticed = m_waking = 0.0;
+    m_noticed = m_waking = m_grace = 0.0;
     m_level = 0;
     m_seen = false;
 }
@@ -135,10 +135,11 @@ void Wardens::update(Rules& rules, const dvec3& eye, bool exposed, bool inOrbit,
     const Tuning& t = m_content.tuning;
     m_time += seconds;
     m_seen = false;
+    m_grace = std::max(0.0, m_grace - seconds);
     for (Warden& w : m_wardens) {
         // A bounty hunter answers to nobody: what it sees raises no alarm. Only the air hunter sees a ship.
         const bool visible = exposed || (flying && !inOrbit && w.kind == Warden::Kind::Air);
-        w.sees = w.kind != Warden::Kind::Bounty && visible && canSee(w, eye);
+        w.sees = m_grace <= 0.0 && w.kind != Warden::Kind::Bounty && visible && canSee(w, eye);
         m_seen = m_seen || w.sees;
     }
 
@@ -215,6 +216,8 @@ void Wardens::update(Rules& rules, const dvec3& eye, bool exposed, bool inOrbit,
     if (caught) {
         rules.caught();
         reset();
+        // The player is left where they were, usually beside a post: without this they are seen again at once.
+        m_grace = kGrace;
         return;
     }
     heat = rules.state().heat.level;

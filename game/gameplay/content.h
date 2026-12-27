@@ -16,9 +16,11 @@ inline constexpr const char* kBiomeNames[] = {
     "ocean floor", "beach",         "desert", "salt flat", "grassland", "temperate forest",
     "rainforest",  "boreal forest", "tundra", "ice",       "rock",      "volcanic"};
 inline constexpr int kBiomeNameCount = static_cast<int>(std::size(kBiomeNames));
-// The same for the other worlds that have something to find (engine/planet/crater_surface.h, desert_surface.h).
+// The same for the other worlds that have something to find (engine/planet/crater_surface.h, desert_surface.h,
+// ice_surface.h).
 inline constexpr const char* kMoonBiomeNames[] = {"regolith", "ejecta"};
 inline constexpr const char* kDesertBiomeNames[] = {"dunes", "plain", "rock", "salt"};
+inline constexpr const char* kIceBiomeNames[] = {"snowfield", "sea ice", "rock", "moraine"};
 
 // Something that happens once: a reward, a consequence, a line of radio. Written as "verb subject amount".
 struct Effect {
@@ -53,7 +55,7 @@ struct Scannable {
     i64 yield = 0;          // units per deposit
     f64 density = 0.0;      // chance per deposit cell, 0..1
     std::vector<u8> biomes; // where deposits occur, as indices into that world's biome names
-    std::string world;      // "moon" or "desert"; empty is the home planet
+    std::string world;      // "moon", "desert" or "ice"; empty is the home planet
 };
 
 struct Faction {
@@ -172,6 +174,19 @@ struct Station {
     std::vector<Effect> cleared; // applied once, when the debt is gone
 };
 
+// A ship the player can fly: the one the game starts with, or one the station sells.
+struct ShipType {
+    std::string name;
+    std::string about;   // a few words for the shipyard
+    std::string model;   // assets/models/<model>.emodel
+    std::string faction; // who sells it; they must be willing to deal with the player
+    bool starter = false;
+    i64 price = 0;
+    i64 cargo = 0;  // hold size; 0 is the tuning's cargo_capacity
+    f64 speed = 1.0;  // times the assisted speed limit
+    f64 armour = 1.0; // damage is divided by this
+};
+
 struct RadioLine {
     std::string speaker;
     std::string text;
@@ -222,6 +237,7 @@ struct Content {
     std::map<std::string, Service> services;
     std::map<std::string, Job> jobs;
     Station station;
+    std::map<std::string, ShipType> ships;
     std::map<std::string, Trade> trades; // by item id
     std::map<std::string, Contract> contracts;
     std::map<std::string, RadioLine> radio;

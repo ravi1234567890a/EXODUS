@@ -33,6 +33,7 @@ class Wardens {
 public:
     static constexpr f64 kEyeHeight = 2.0;   // metres above the ground
     static constexpr f64 kAnswerRange = 600.0; // a warden joins a chase this near its post
+    static constexpr f64 kGrace = 15.0; // seconds after a catch in which nothing looks, to get clear
 
     // `content` and `surface` must outlive this.
     Wardens(const Content& content, const PlanetSurface& surface) : m_content(content), m_surface(surface) {}
@@ -66,6 +67,7 @@ private:
     dvec3 m_lastSeen{0.0};
     f64 m_noticed = 0.0; // seconds in view
     f64 m_waking = 0.0;  // seconds before a new alarm sets them moving
+    f64 m_grace = 0.0;   // seconds left of kGrace
     f64 m_time = 0.0;
     i64 m_level = 0; // Heat as of the last step
     bool m_seen = false;

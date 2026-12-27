@@ -6,6 +6,7 @@
 #include "planet/biome.h"
 #include "planet/crater_surface.h"
 #include "planet/desert_surface.h"
+#include "planet/ice_surface.h"
 
 #include <doctest.h>
 
@@ -535,6 +536,39 @@ TEST_CASE("station: paying the last of the debt finishes the objective and frees
     CHECK(offerStarting(rules, "station:pay").empty());
 }
 
+TEST_CASE("shipyard: a ship costs credits and willing sellers, and changes the hold") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    leftThePlanet(rules, state);
+    CHECK(rules.cargoCapacity() == data().tuning.cargoCapacity);
+    REQUIRE(rules.stationBuy("station:yard"));
+    CHECK_FALSE(rules.stationBuy("station:ship:mule")); // no money
+    state.credits = 40000;
+    CHECK_FALSE(rules.stationBuy("station:ship:dart")); // the Cutters do not deal with a debtor they distrust
+    REQUIRE(rules.stationBuy("station:ship:mule"));
+    CHECK(state.credits == 28000);
+    CHECK(rules.cargoCapacity() == 240);
+
+    // The old ship is still owned; going back costs nothing, but what is carried has to fit.
+    state.cargo["ferrite"] = 100; // 200 of bulk
+    CHECK_FALSE(rules.stationBuy("station:ship:kite"));
+    state.cargo.clear();
+    REQUIRE(rules.stationBuy("station:ship:kite"));
+    CHECK(state.hullType.empty());
+    REQUIRE(rules.stationBuy("station:ship:mule"));
+    CHECK(state.credits == 28000);
+
+    auto loaded = readSave(writeSave(state));
+    REQUIRE(loaded.ok());
+    CHECK(loaded->hullType == "mule");
+    CHECK(loaded->ownedShips.contains("mule"));
+
+    rules.closeShipyard();
+    CHECK_FALSE(rules.stationBuy("station:ship:kite")); // only from the shipyard's list
+    CHECK(rules.stationOffers().size() <= 9);
+}
+
 TEST_CASE("station: the market and a contract survive a save") {
     GameState state;
     state.marketPeriod = 3;
@@ -574,6 +608,10 @@ TEST_CASE("the moon and the desert have their own minerals, and the board asks f
         }
         return kinds;
     };
+    const planet::IceSurface ice(ball);
+    for (const std::string& kind : found(ice, "ice")) CHECK(data().scannables.at(kind).world == "ice");
+    CHECK(found(ice, "ice").contains("clathrate"));
+    CHECK(data().offWorld("clathrate"));
     for (const std::string& kind : found(moon, "moon")) CHECK(data().scannables.at(kind).world == "moon");
     for (const std::string& kind : found(desert, "desert")) CHECK(data().scannables.at(kind).world == "desert");
     CHECK(found(moon, "moon").contains("ilmenite"));
@@ -585,10 +623,11 @@ TEST_CASE("the moon and the desert have their own minerals, and the board asks f
     Rules rules(data(), state);
     rules.newGame(7, 1);
     state.flags.insert("next_destination");
-    for (i64 period = 0; period < 4; ++period) {
+    for (i64 period = 0; period < 6; ++period) {
         state.playTime = static_cast<f64>(period) * data().station.marketSeconds;
         const auto offers = rules.stationOffers();
-        const std::string expected = period % 2 == 0 ? "station:take:moon_ore" : "station:take:sun_stones";
+        static constexpr const char* kTurns[] = {"moon_ore", "sun_stones", "white_fire"};
+        const std::string expected = std::string("station:take:") + kTurns[period % 3];
         CHECK(std::any_of(offers.begin(), offers.end(), [&](const Offer& o) { return o.id == expected; }));
         CHECK(std::none_of(offers.begin(), offers.end(), [](const Offer& o) { return o.id == "station:sell:ilmenite"; }));
         CHECK(offers.size() <= 9);

@@ -27,9 +27,10 @@ J (gamepad D-pad up) engages the travel drive. It is set for the moon from home,
 there is none). The flight takes under a minute, and lets go 10 km over the other body with the ship level and at rest.
 A save says which body it was made on.
 
-There are two worlds to go to. The moon is airless and cratered. The next planet out is a rust-red desert with thin
-air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. Neither has water, plants,
-animals or any of the story yet.
+There are three worlds to go to. The moon is airless and cratered. The next planet out is a rust-red desert with thin
+air (engine/planet/desert_surface.h): dunes, mesas, canyons, salt flats and loose rock. The innermost moon of the gas giant further out is a frozen world with thin air
+(engine/planet/ice_surface.h): snowfields, frozen seas broken by cracks, and bare mountain ranges, with the giant in
+its sky. All three have minerals to collect. None has open water, plants, animals or any of the story yet.
 
 ## The station
 
@@ -44,6 +45,14 @@ reaches the market from orbit, so that the flight there matters.
 
 The structure is solid to the ship (`assets/collision/station.ini`): hitting it faster than 10 m/s damages the hull.
 All of it is above the berth, so the way in from the sides and below is open.
+
+## Ships
+
+The station's shipyard sells two more ships (`game/data/ships.ini`): the Mule (twice the hold, slower, tougher) from the
+Haulers, and the Dart (faster, weaker, small hold) from the Cutters once they stop distrusting the player. Owned ships
+can be changed there for free. A newly bought one is whole; changing back and forth keeps the damage.
+
+Choices: the three share one frame, so contact points, the walker's collision boxes and the hatch are the same.
 
 ## Controls
 

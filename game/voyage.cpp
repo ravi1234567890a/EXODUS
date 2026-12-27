@@ -29,8 +29,11 @@ Result<std::unique_ptr<Voyage>> Voyage::create(BodyWorldContext context, PlanetV
     voyage->m_body = voyage->system().home;
 
     const bool onMoon = c.settings.getBool("debug.start_on_moon", false);
-    if (onMoon || c.settings.getBool("debug.start_on_desert", false)) {
-        const std::optional<u32> there = onMoon ? voyage->destination() : voyage->neighbour();
+    const bool onDesert = c.settings.getBool("debug.start_on_desert", false);
+    if (onMoon || onDesert || c.settings.getBool("debug.start_on_ice", false)) {
+        const std::optional<u32> there = onMoon     ? voyage->destination()
+                                         : onDesert ? voyage->neighbour()
+                                                    : voyage->system().iceMoon;
         if (!there) return Error{"there is no such world to start on"};
         voyage->m_carried = voyage->m_world->play().session().rules().state();
         voyage->m_world.reset(); // two worlds do not fit in the renderer
@@ -53,6 +56,7 @@ std::vector<u32> Voyage::destinations() const {
     for (u32 i = 0; i < s.bodies.size(); ++i)
         if (s.bodies[i].parent == static_cast<i32>(s.home)) all.push_back(i);
     if (const auto planet = neighbour()) all.push_back(*planet);
+    if (s.iceMoon) all.push_back(*s.iceMoon);
     std::erase(all, m_body);
     return all;
 }
@@ -76,14 +80,45 @@ Status Voyage::build(u32 body) {
     PlanetViewSettings view = m_home;
     if (body != system().home) {
         const universe::Body& there = system().bodies[body];
-        if (there.kind == universe::BodyKind::Moon)
+        const bool ice = body == system().iceMoon;
+        if (ice)
+            view.ice = there.desc;
+        else if (there.kind == universe::BodyKind::Moon)
             view.airless = there.desc;
         else
             view.desert = there.desc;
         view.sites.clear();
         // Down on the day side, with the sun well up and to one side, so that the ground shows its shape.
-        const dvec3 sun = m_sky->sunDirection();
+        dvec3 sun = m_sky->sunDirection();
         view.startUp = glm::normalize(sun + 1.2 * tangentFrame(sun).east);
+        if (ice) {
+            view.sunlight = system().sunlight(body, m_sky->time());
+            // The moon turns one face to its giant, so the sun goes round behind it once a day. Arrive when the two are
+            // well apart: the giant is then in the sky by daylight, and not across the sun.
+            const u32 planet = system().planetOf(body);
+            const f64 day = system().bodies[body].orbit.period;
+            const auto apart = [&](f64 time) {
+                return glm::dot(glm::normalize(system().seenFrom(body, planet, time)), system().sunDirection(body, time));
+            };
+            for (int step = 0; step < 200 && std::abs(apart(m_sky->time()) - 0.25) > 0.15; ++step)
+                m_sky->setTime(m_sky->time() + day / 200.0);
+            sun = m_sky->sunDirection();
+            // The sun comes first. Of the places with it well up, take the one where the giant hangs nearest to 20
+            // degrees over the horizon; when the two are on opposite sides of the sky it is out of sight.
+            const dvec3 giant = glm::normalize(system().seenFrom(body, system().planetOf(body), m_sky->time()));
+            const TangentFrame around = tangentFrame(sun);
+            f64 best = -10.0;
+            for (int step = 0; step < 72; ++step) {
+                f64 s = 0.0, c = 0.0;
+                universe::sinCos(step * universe::kTwoPi / 72.0, s, c);
+                const dvec3 up = glm::normalize(sun + 1.1 * (around.east * c + around.north * s)); // sun at 42 degrees
+                const f64 score = -std::abs(glm::dot(up, giant) - 0.34);
+                if (score > best) {
+                    best = score;
+                    view.startUp = up;
+                }
+            }
+        }
     }
     auto world = BodyWorld::create(m_context, view, m_content);
     if (!world) return Error{world.error()};
@@ -99,6 +134,7 @@ Status Voyage::build(u32 body) {
     state.player = {};
     state.player.position = m_world->planet().position();
     m_world->play().session().adopt(std::move(state));
+    m_context.hud.newSession();
     m_world->ship().setEngineCore(m_carried.upgrades.contains("engine_core"));
     m_world->planet().setSun(m_sky->sunDirection());
     return Ok{};

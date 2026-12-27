@@ -281,6 +281,11 @@ StarSystem generateSystem(Seed seed, const PlanetDesc& home) {
         else if (kind != BodyKind::Scorched)
             moons = p.below(2);
         addMoons(system, index, planetSeed, moons);
+        // The first gas giant's innermost moon is the other world the game lands on: ice, under thin air.
+        if (i == inner + 2 && system.bodies.size() > index + 1) {
+            system.iceMoon = index + 1;
+            system.bodies[index + 1].desc.atmosphereHeight = 22e3;
+        }
     }
     return system;
 }
