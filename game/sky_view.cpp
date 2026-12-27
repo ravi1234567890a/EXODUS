@@ -137,6 +137,7 @@ void SkyView::render(render::RenderScene& scene, u32 viewportHeight) {
     // Eyes get used to the colour of their sun, so only part of the star's tint is kept.
     const vec3 tint = glm::mix(vec3(1.0f), star.color, 0.35f);
     const f32 luminance = glm::dot(tint, vec3(0.2126f, 0.7152f, 0.0722f));
+    scene.stars = true;
     scene.sunDirection = vec3(sun);
     scene.sunIlluminance = tint * static_cast<f32>(kSunlight * m_system.sunlight(m_body, m_time)) / luminance;
     scene.sunAngularRadius = static_cast<f32>(star.radius / distance);

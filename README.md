@@ -93,8 +93,10 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 ## What works today
 
 - A generated planet drawn from orbit down to the ground, with biomes, oceans, clouds, rocks, plants and animals.
-- Flying, landing, walking and a hover bike that you repair yourself.
-- Day and night, with a lit night and stars.
+- Flying, landing, walking and a hover bike that you repair yourself. With the engine core fitted, holding Space takes
+  you from the ground to open space in a little over two minutes.
+- Day and night, with a lit night and stars, also on the way between worlds. A suit lamp comes on by itself at night
+  and inside the wrecks.
 - Scanning and collecting, a short story across three wrecks, three factions with standing, jobs and Wardens who hunt
   you.
 - Each mineral has its own shape and colour (rust heaps, crystal clusters, metal plates, salt blocks), built from
