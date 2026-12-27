@@ -186,6 +186,19 @@ them the planet is drawn in plain colours. Linux builds are used for development
 
 To measure frame times, run `Exodus.exe --size 2560x1600 --frames 2000 --no-vsync --benchmark result.csv`. The file lists the average time of each graphics pass and of the main thread's main steps ([PERFORMANCE.md](PERFORMANCE.md)).
 
+## Run the tests
+
+On Linux, with the packages listed in [CONTRIBUTING.md](CONTRIBUTING.md):
+
+```
+cmake --preset linux-release
+cmake --build --preset linux-release -j8
+ctest --test-dir build/linux-release --parallel 4 --timeout 200 --output-on-failure
+```
+
+The full run takes about 7 minutes. [TESTING.md](TESTING.md) says what each test covers, what it needs (several need a
+Vulkan 1.3 driver, which can be Mesa's CPU driver), how to run them on Windows, and what the tests cannot show.
+
 ## Missions and jobs
 
 - **Story:** the first planet's three wrecks can be visited in any order, then you fly to orbit and answer an offer. The scanner is repaired and the engine core and hover bike fitted on the way.
@@ -217,3 +230,9 @@ near the station, and the roar of a craft going over where there is air to carry
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Current limitations |
 | [ASSET_LICENSES.md](ASSET_LICENSES.md) | External textures, models and sounds, and their licences |
 | [third_party/README.md](third_party/README.md) | Libraries and their licences |
+
+## License
+
+The EXODUS source code is released under the [MIT License](LICENSE). Textures, models, sounds and libraries from
+elsewhere keep their own licences, listed in [ASSET_LICENSES.md](ASSET_LICENSES.md) and
+[third_party/README.md](third_party/README.md).
