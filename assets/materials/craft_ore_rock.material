@@ -1,0 +1,9 @@
+# Deposit material (tools/assets/build_craft.py). The host rock.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 0.8 0.8 0.8
+metallic = 0
+[textures]
+base_color = textures/rock_face_03/albedo.ktx2
+normal = textures/rock_face_03/normal.ktx2
+orm = textures/rock_face_03/orm.ktx2

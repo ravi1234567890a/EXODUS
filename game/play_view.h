@@ -1,11 +1,12 @@
 #pragma once
 // The game played on the planet: buttons in, the session's state on screen. drawHud() is the player's display;
-// drawUi() is a developer panel (F1). The mineral markers are development graphics, to be replaced by models.
+// drawUi() is a developer panel (F1).
 #include "core/config.h"
 #include "gameplay/session.h"
 #include "hud.h"
 #include "planet_view.h"
 #include "platform/input.h"
+#include "prop_model.h"
 #include "render_assets.h"
 #include "ship_mode.h"
 #include "station_view.h"
@@ -42,6 +43,8 @@ public:
         for (const auto& [id, ship] : m_content.ships) out.push_back(ship.model);
         return out;
     }
+    // True once each time a Warden first sees or chases the player.
+    [[nodiscard]] bool takeAlarm() { return std::exchange(m_alarm, false); }
     void drawUi();
     void drawHud(const ShipMode& ship, f64 delta);
     [[nodiscard]] std::vector<flight::Hull> hulls() const { return m_wrecks->hulls(); }
@@ -52,15 +55,18 @@ private:
         : m_assets(renderer), m_planet(planet), m_content(std::move(content)), m_hud(hud) {}
 
     RenderAssets m_assets;
+    bool m_onFoot = false; // as of the last update, and not the free camera
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;
+    std::unique_ptr<PropModel> m_deposits, m_warden, m_crate, m_mast;
     std::unique_ptr<StationView> m_station; // only over the home planet
-    render::MeshHandle m_wardenBody, m_wardenEye;
-    render::MaterialHandle m_wardenPaint, m_eyeCalm, m_eyeAlert;
     std::unique_ptr<gameplay::Session> m_session;
     Hud& m_hud;
     render::Camera m_camera; // as the last frame was drawn, for placing markers on screen
+    f64 m_time = 0.0;                  // seconds of play, for the flashing lamps
+    bool m_alarmed = false;            // a Warden was after the player a moment ago
+    bool m_alarm = false;              // one has just started, and the sound of it is wanted
     bool m_save = false, m_load = false; // asked for by a panel button
     std::optional<f64> m_loadedSkyTime;
     std::optional<std::string> m_elsewhere;

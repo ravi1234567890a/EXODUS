@@ -337,9 +337,11 @@ TEST_CASE("session: arriving on another world does not replay the start of the g
     const Field field;
     const auto dir = std::filesystem::temp_directory_path() / "exodus_test_adopt";
     Session there(*content, field, 2, (dir / "slot.sav").string());
-    REQUIRE(!there.messages().empty()); // a new game's radio call and first objective
+    REQUIRE(!there.calls().empty()); // a new game's radio call
+    there.post("Old news");
     there.adopt(there.rules().state());
     CHECK(there.messages().empty());
+    CHECK(there.calls().empty());
     there.post("Arrived");
     CHECK(there.messages().size() == 1);
 }

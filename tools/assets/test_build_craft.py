@@ -1,4 +1,5 @@
 import tempfile
+import re
 import unittest
 from pathlib import Path
 
@@ -128,6 +129,14 @@ class CraftTest(unittest.TestCase):
     def test_the_committed_anchors_are_current(self):
         committed = Path(__file__).resolve().parents[2] / "assets" / "models_anchors.ini"
         self.assertEqual(committed.read_text(encoding="utf-8"), self.anchors)
+
+
+class Props(unittest.TestCase):
+    def test_every_mineral_has_a_deposit_shape(self):
+        text = (bc.bt.ASSETS.parent / "game" / "data" / "discoveries.ini").read_text(encoding="utf-8")
+        minerals = {name for name, body in re.findall(r"^\[scannable\.(\w+)\]([^\[]*)", text, re.M)
+                    if re.search(r"^kind = mineral", body, re.M)}
+        self.assertEqual(set(bc.deposits()), minerals)
 
 
 if __name__ == "__main__":

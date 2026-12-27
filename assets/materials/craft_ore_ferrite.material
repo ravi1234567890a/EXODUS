@@ -1,0 +1,9 @@
+# Deposit material (tools/assets/build_craft.py). Rusty iron nodules.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 1.0 0.75 0.6
+metallic = 1
+[textures]
+base_color = textures/rusty_metal_03/albedo.ktx2
+normal = textures/rusty_metal_03/normal.ktx2
+orm = textures/rusty_metal_03/orm.ktx2

@@ -134,6 +134,8 @@ struct FrameData {
     vec3 cameraMoved;            // metres since the last frame
     vec2 jitter;                 // the shift, in texture coordinates
     Clouds clouds;
+    float lamp;  // candela of a lamp carried at the camera; 0 when it is off
+    uint stars;  // nonzero to draw stars where the sky is black without air
 };
 
 #ifdef __cplusplus

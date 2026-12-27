@@ -112,6 +112,12 @@ public:
     [[nodiscard]] std::string prompt() const; // what the buttons would do now
     [[nodiscard]] const std::deque<std::string>& messages() const { return m_messages; }
     [[nodiscard]] u64 messageCount() const { return m_posted; } // ever posted, so a display can time new ones
+    // Someone speaking on the radio, kept apart from the notices so that it can be shown and voiced as speech.
+    struct RadioCall {
+        std::string id, speaker, text;
+    };
+    [[nodiscard]] const std::deque<RadioCall>& calls() const { return m_calls; } // the latest, oldest first
+    [[nodiscard]] u64 callCount() const { return m_called; }                     // ever made
     void post(std::string message);
     // What has happened since the last call, for sounds. Only the newest are kept if nobody asks.
     [[nodiscard]] std::vector<Notice::Type> takeHeard() { return std::exchange(m_heard, {}); }
@@ -132,6 +138,8 @@ private:
     std::vector<Deposit> m_nearby;
     std::vector<dvec3> m_points; // where each nearby deposit is, parallel to m_nearby
     std::deque<std::string> m_messages;
+    std::deque<RadioCall> m_calls;
+    u64 m_called = 0;
     u64 m_posted = 0;
     std::vector<Notice::Type> m_heard;
     std::optional<ScanTarget> m_creature;

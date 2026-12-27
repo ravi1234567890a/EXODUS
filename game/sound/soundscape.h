@@ -5,8 +5,10 @@
 #include "core/types.h"
 
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace exo::game {
 
@@ -48,6 +50,11 @@ public:
     void update(const Heard& heard, f64 delta);
     void scanned();   // a scan finished
     void collected(); // something was picked up
+    void alarm();     // a Warden has seen the player
+    void radio();     // someone calls on the radio
+    // Recordings of people speaking: assets/voice/<id>.wav for each radio line that has one. Before playing anything.
+    void loadVoices(const std::string& assetDirectory, const std::vector<std::string>& ids);
+    void speak(const std::string& id); // nothing without a recording
 
     [[nodiscard]] audio::Mixer& mixer() { return m_mixer; }
     [[nodiscard]] u32 footsteps() const { return m_footsteps; }
@@ -55,13 +62,14 @@ public:
 private:
     enum Name {
         Wind, EngineHum, EngineWhine, Step1, Step2, Step3, Scan, Collect,
-        Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, Count
+        Touchdown, Crash, Gear, BikeMotor, Birds, Insects, DesertWind, WardenAlert, Radio, Count
     };
     static const char* fileName(int name);
     void play(Name name, f32 gain = 1.0f, f32 pitch = 1.0f);
     void loop(Name name, f64 gain, f64 pitch = 1.0);
 
     audio::Mixer m_mixer;
+    std::map<std::string, audio::SoundId> m_voices;
     std::array<std::optional<audio::SoundId>, Count> m_sounds{};
     void shipNoises(const Heard& heard);
 

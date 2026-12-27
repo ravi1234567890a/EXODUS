@@ -1,9 +1,10 @@
 # Where the README pictures came from
 
-All were rendered by the game's own code on 2026-12-26 from `main` at `e3792e0`
-(`desert-planet.jpg` at `f9b262b`, `station.jpg` and `docked.jpg` at `cb3621d`), on Mesa's software Vulkan driver with
-no GPU, at 1920x1080, then scaled to 1280x720 and saved as JPEG. Textures and models were the ones the Windows build of
-that commit carries. None is generated or mocked up, and none says anything about frame rate.
+All were rendered by the game's own code on 2026-12-26 on Mesa's software Vulkan driver with no GPU, and saved as
+1280x720 JPEG (`ice-moon.jpg` differs, see below). Pictures that show the ship or the on-screen display were made from
+`main` at `421202c`; `herd.jpg`, `planet.jpg`, `mountains.jpg`, `desert.jpg`, `snow.jpg`, `sunset.jpg` and `night.jpg`
+are from `e3792e0`, before the new ship textures and display. None is generated or mocked up, and none says anything
+about frame rate.
 
 ## Staged shots
 
@@ -30,6 +31,7 @@ xvfb-run -a -s "-screen 0 1920x1080x24" build/linux-release/bin/exodus_shoot OUT
 | `cockpit.jpg` | `10-cockpit` | `sunset.jpg` | `20-sunset` |
 | `wreck.jpg` | `05-wreck-bow` | `station.jpg` | `27-station` |
 | `docked.jpg` | `31-docked` | `night.jpg` | `28-night` |
+| `ship.jpg` | `02-ship-on-ground` | `menu.jpg` | `32-pause-menu` |
 
 ## The moon and the desert planet
 

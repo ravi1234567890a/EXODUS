@@ -71,6 +71,8 @@ struct RenderScene {
     AtmosphereDesc atmosphere;           // with air, sunIlluminance is what arrives above it
     CloudDesc clouds;                    // drawn only where there is air
     f32 exposureEv100 = 15.0f;           // 15 is a sunny day
+    f32 lamp = 0.0f;                     // candela of a lamp carried at the camera
+    bool stars = false;                  // stars even where there is no air
     f64 time = 0.0;
     std::vector<MeshInstance> instances;
     TerrainScene terrain;
