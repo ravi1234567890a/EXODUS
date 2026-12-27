@@ -207,6 +207,12 @@ void checkReferences(const Content& c, std::vector<std::string>& errors) {
         need(x.goal != Contract::Goal::Scan || kind, "contract " + id, "kind " + x.target);
         effects(x.effects, "contract " + id);
     }
+    size_t starters = 0;
+    for (const auto& [id, x] : c.ships) {
+        starters += x.starter;
+        need(x.faction.empty() || c.factions.contains(x.faction), "ship " + id, "faction " + x.faction);
+    }
+    if (!c.ships.empty() && starters != 1) errors.push_back("exactly one ship is the starter");
     for (const auto& [id, x] : c.services) {
         need(c.factions.contains(x.faction), "service " + id, "faction " + x.faction);
         effects(x.cost, "service " + id);
@@ -423,6 +429,20 @@ Result<Content> Content::parse(const std::vector<std::string_view>& files) {
             x.cleared = s.effects("cleared");
             if (!(x.marketSeconds >= 1.0) || x.boardSize < 1 || x.sizes < 1 || x.payment < 1)
                 s.fail("market_seconds, board_size, sizes and payment must be at least 1");
+        } else if (type == "ship") {
+            ShipType x;
+            x.name = s.required("name");
+            x.about = s.text("about");
+            x.model = s.required("model");
+            x.starter = s.integer("starter", 0) != 0;
+            x.faction = x.starter ? s.text("faction") : s.required("faction");
+            x.price = s.integer("price", 0);
+            x.cargo = s.integer("cargo", 0);
+            x.speed = s.number("speed", x.speed);
+            x.armour = s.number("armour", x.armour);
+            if (x.price < 0 || x.cargo < 0 || !(x.speed > 0.0) || !(x.armour > 0.0) || (!x.starter && x.price < 1))
+                s.fail("bad price, cargo, speed or armour");
+            c.ships[id] = std::move(x);
         } else if (type == "trade") {
             const Trade x{s.integer("price", 0), s.integer("swing", 0), s.integer("lot", 1)};
             if (x.price < 1 || x.swing < 0 || x.swing > 90 || x.lot < 1) s.fail("bad price, swing or lot");

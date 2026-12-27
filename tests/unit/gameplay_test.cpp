@@ -536,6 +536,39 @@ TEST_CASE("station: paying the last of the debt finishes the objective and frees
     CHECK(offerStarting(rules, "station:pay").empty());
 }
 
+TEST_CASE("shipyard: a ship costs credits and willing sellers, and changes the hold") {
+    GameState state;
+    Rules rules(data(), state);
+    rules.newGame(7, 1);
+    leftThePlanet(rules, state);
+    CHECK(rules.cargoCapacity() == data().tuning.cargoCapacity);
+    REQUIRE(rules.stationBuy("station:yard"));
+    CHECK_FALSE(rules.stationBuy("station:ship:mule")); // no money
+    state.credits = 40000;
+    CHECK_FALSE(rules.stationBuy("station:ship:dart")); // the Cutters do not deal with a debtor they distrust
+    REQUIRE(rules.stationBuy("station:ship:mule"));
+    CHECK(state.credits == 28000);
+    CHECK(rules.cargoCapacity() == 240);
+
+    // The old ship is still owned; going back costs nothing, but what is carried has to fit.
+    state.cargo["ferrite"] = 100; // 200 of bulk
+    CHECK_FALSE(rules.stationBuy("station:ship:kite"));
+    state.cargo.clear();
+    REQUIRE(rules.stationBuy("station:ship:kite"));
+    CHECK(state.hullType.empty());
+    REQUIRE(rules.stationBuy("station:ship:mule"));
+    CHECK(state.credits == 28000);
+
+    auto loaded = readSave(writeSave(state));
+    REQUIRE(loaded.ok());
+    CHECK(loaded->hullType == "mule");
+    CHECK(loaded->ownedShips.contains("mule"));
+
+    rules.closeShipyard();
+    CHECK_FALSE(rules.stationBuy("station:ship:kite")); // only from the shipyard's list
+    CHECK(rules.stationOffers().size() <= 9);
+}
+
 TEST_CASE("station: the market and a contract survive a save") {
     GameState state;
     state.marketPeriod = 3;

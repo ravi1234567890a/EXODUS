@@ -46,6 +46,14 @@ reaches the market from orbit, so that the flight there matters.
 The structure is solid to the ship (`assets/collision/station.ini`): hitting it faster than 10 m/s damages the hull.
 All of it is above the berth, so the way in from the sides and below is open.
 
+## Ships
+
+The station's shipyard sells two more ships (`game/data/ships.ini`): the Mule (twice the hold, slower, tougher) from the
+Haulers, and the Dart (faster, weaker, small hold) from the Cutters once they stop distrusting the player. Owned ships
+can be changed there for free. A newly bought one is whole; changing back and forth keeps the damage.
+
+Choices: the three share one frame, so contact points, the walker's collision boxes and the hatch are the same.
+
 ## Controls
 
 | | Keyboard and mouse | Gamepad |

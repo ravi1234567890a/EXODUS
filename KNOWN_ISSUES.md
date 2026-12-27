@@ -14,3 +14,10 @@
 - Storage textures can have only one mip level.
 - The debug overlay takes keyboard and mouse input only while the pointer is over it, and it is not available in headless runs.
 - Paths containing characters outside the system's code page may fail on Windows.
+
+Found by playing it on 2026-12-26 (software renderer):
+
+- Inside the Bow wreck it is pitch black, and the Habitat is near black inside at night.
+- The travel screen was solid black, with no stars. Not checked on a graphics card.
+- Climbing to orbit takes about four minutes of holding Space.
+- A mineral deposit can sit under the parked ship.

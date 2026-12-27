@@ -1,5 +1,5 @@
-// Visits the station with the keys a player has: fly up to the berth, dock (V), sell what is in the hold and take a
-// contract on the number keys, then cast off. It starts beside the station with the story planet done, which the
+// Visits the station with the keys a player has: fly up to the berth, dock (V), sell what is in the hold, take a
+// contract and buy a ship on the number keys, then cast off. It starts beside the station with the story planet done, which the
 // game loop test gets to the long way. Pictures are written to the folder named, with the game's display on them if
 // run in a window (--window); the test does not judge them.
 #include "app/application.h"
@@ -25,7 +25,7 @@ public:
     bool passed() const { return m_step == Step::Done && m_failures == 0; }
 
 private:
-    enum class Step { Look, FlyIn, Dock, Sell, Contract, CastOff, Done };
+    enum class Step { Look, FlyIn, Dock, Sell, Contract, Shipyard, Buy, CastOff, Done };
 
     Status onStart() override {
         auto content = gameplay::Content::load(EXODUS_SOURCE_DATA);
@@ -45,12 +45,15 @@ private:
         if (!play) return Error{play.error()};
         m_play = std::move(*play);
         m_play->session().useShip();
+        if (const Status ships = m_ship->loadShips(EXODUS_SOURCE_ASSETS, m_play->shipModels()); !ships)
+            return Error{ships.error()};
         renderer->settings.shadows.enabled = false;
 
         gameplay::GameState state = m_play->session().rules().state();
         state.flags.insert("next_destination");
         state.upgrades.insert("engine_core");
         state.cargo["ferrite"] = 20;
+        state.credits = 15000;
         m_play->session().adopt(std::move(state));
         m_ship->setEngineCore(true);
 
@@ -160,8 +163,25 @@ private:
             }
             if (m_inStep > 2) {
                 m_picture = "station-3-contract";
-                next(Step::CastOff, !state.contract.empty(), "take a contract from the board");
+                next(Step::Shipyard, !state.contract.empty(), "take a contract from the board");
             }
+            break;
+        case Step::Shipyard:
+            if (m_inStep == 2) {
+                const u32 key = keyFor("station:yard");
+                if (key) hold(key);
+            }
+            if (m_inStep == 4) m_picture = "station-4-shipyard";
+            if (m_inStep > 5) next(Step::Buy, keyFor("station:ship:mule") != 0, "open the shipyard");
+            break;
+        case Step::Buy:
+            if (m_inStep == 1) {
+                const u32 key = keyFor("station:ship:mule");
+                if (key) hold(key);
+            }
+            if (m_inStep == 30) m_picture = "station-5-mule";
+            if (m_inStep > 31)
+                next(Step::CastOff, m_play->session().rules().cargoCapacity() == 240, "buy the Mule: its hold is 240");
             break;
         case Step::CastOff:
             if (m_inStep == 1) hold(SDL_SCANCODE_V);

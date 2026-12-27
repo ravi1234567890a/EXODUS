@@ -248,6 +248,34 @@ def ship():
     return {"hull": hull, "gear": ship_gear()}
 
 
+def ship_mule():
+    """The Haulers' freighter: the same frame with cargo containers on its back."""
+    base = ship()
+    parts = base["hull"]
+    for z in (0.3, 2.5, 4.7):
+        for x in (-0.78, 0.78):
+            parts.append(sh.box(WORN if z == 2.5 else ACCENT, (x, 2.05, z), (1.45, 1.3, 2.0), 0.12))
+            for dz in (-0.7, 0.0, 0.7):
+                parts.append(sh.box(DARK, (x, 2.05, z + dz), (1.52, 1.36, 0.12), 0.02, detail=1))
+    parts.append(sh.box(BARE, (0, 1.35, 2.5), (3.0, 0.16, 6.6), 0.03))
+    return base
+
+
+def ship_dart():
+    """The Cutters' racer: long prongs past the nose and blades on the wing tips."""
+    base = ship()
+    parts = base["hull"]
+    for side in (-1, 1):
+        parts.append(sh.loft(DARK, [[(side * 0.9 - 0.05, -0.55, -9.4), (side * 0.9 + 0.05, -0.55, -9.4),
+                                     (side * 0.9 + 0.05, -0.45, -9.4), (side * 0.9 - 0.05, -0.45, -9.4)],
+                                    [(side * 1.35 - 0.2, -0.75, -3.0), (side * 1.35 + 0.2, -0.75, -3.0),
+                                     (side * 1.35 + 0.2, -0.3, -3.0), (side * 1.35 - 0.2, -0.3, -3.0)]]))
+        parts.append(sh.box(GLOW, (side * 0.9, -0.5, -9.35), (0.14, 0.14, 0.2), detail=1))
+        blade = [(2.3, -0.45), (4.0, -0.45), (5.4, 1.5), (4.8, 1.5)]  # (z, y)
+        parts.append(sh.loft(ACCENT, [[(side * x, y, z) for z, y in blade] for x in (5.42, 5.56)]))
+    return base
+
+
 # --- Wrecks of the freighter Meridian ----------------------------------------------------------------------------
 # Each is one broken length of an eight-sided hull, part buried: ground is y = 0, the floor inside is just above
 # it, the way in is the broken +Z end and the thing to use is near the -Z end.
@@ -585,7 +613,8 @@ def solids(parts):
 
 
 def build(assets_dir):
-    models = {"ship": ship(), "hover_bike": bike(), "station": station()}
+    models = {"ship": ship(), "ship_mule": ship_mule(), "ship_dart": ship_dart(), "hover_bike": bike(),
+              "station": station()}
     wrecks = {}
     for name, make in (("wreck_bow", wreck_bow), ("wreck_habitat", wreck_habitat), ("wreck_core", wreck_core)):
         parts, length, high = make()
