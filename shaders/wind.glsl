@@ -5,7 +5,7 @@
 
 // Metres to move the vertex at `local` (mesh space), which is at `position` (camera-relative).
 vec3 windSway(FrameData frame, Material m, Instance i, vec3 local, vec3 position) {
-    if (m.twoSided == 0u || m.alphaCutoff <= 0.0 || frame.planetRadius <= 0.0) return vec3(0.0);
+    if (m.twoSided == 0u || m.alphaCutoff <= 0.0 || frame.planetRadius <= 0.0 || frame.debugView != 0u) return vec3(0.0);
     float height = max(local.y, 0.0) * i.maxScale;
     if (height <= 0.0) return vec3(0.0);
     vec3 up = normalize(position - frame.planetCenter);
