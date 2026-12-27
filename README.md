@@ -198,7 +198,7 @@ cmake --build --preset linux-release -j8
 ctest --test-dir build/linux-release --parallel 4 --timeout 200 --output-on-failure
 ```
 
-The full run takes about 7 minutes. [TESTING.md](TESTING.md) says what each test covers, what it needs (several need a
+The full run has 51 tests and took about 20 minutes on a 4-core machine. [TESTING.md](TESTING.md) says what each test covers, what it needs (several need a
 Vulkan 1.3 driver, which can be Mesa's CPU driver), how to run them on Windows, and what the tests cannot show.
 
 ## Missions and jobs
