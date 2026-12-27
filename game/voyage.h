@@ -2,6 +2,7 @@
 // Where in the star system the player is: the world around them, or the travel drive between two worlds, and the sky
 // seen from either. It builds the next world on arrival and carries the game over to it.
 #include "body_world.h"
+#include "camera_feel.h"
 #include "sky_view.h"
 #include "universe/travel.h"
 
@@ -30,6 +31,8 @@ public:
     void drawHud(f64 delta);
     // Degrees, up and down, for every world from now on.
     void setFieldOfView(f64 degrees) { m_fieldOfView = degrees; }
+    // How much the view dips, shakes and moves between seats, 0..1.
+    void setCameraMotion(f64 strength) { m_cameraMotion = strength; }
 
     // The world around the player; null on the way between bodies.
     [[nodiscard]] BodyWorld* world() { return m_world.get(); }
@@ -67,7 +70,8 @@ private:
     u32 m_choice = 0; // into destinations()
     f64 m_hull = 1.0;
     bool m_travelling = false;
-    f64 m_fieldOfView = 60.0;
+    f64 m_fieldOfView = 60.0, m_cameraMotion = 1.0;
+    CameraFeel m_feel;
     std::optional<u32> m_loadAt; // a save from another body: build that world, then load
 };
 

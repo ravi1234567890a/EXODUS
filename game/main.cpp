@@ -161,7 +161,10 @@ private:
         look.set("bindings.look.y", "mouse_y*" + std::string(o.invertLook ? "-" : "") + speed);
         input.loadBindings(look);
         input.loadBindings(settings); // the player's own bindings still win
-        if (m_voyage) m_voyage->setFieldOfView(o.fieldOfView);
+        if (m_voyage) {
+            m_voyage->setFieldOfView(o.fieldOfView);
+            m_voyage->setCameraMotion(o.cameraMotion);
+        }
     }
 
     // Writes the save there and then, if there is a game worth writing: not from the title screen, not on the way
