@@ -90,34 +90,31 @@ Status Voyage::build(u32 body) {
         view.sites.clear();
         // Down on the day side, with the sun well up and to one side, so that the ground shows its shape.
         dvec3 sun = m_sky->sunDirection();
-        view.startUp = glm::normalize(sun + 1.2 * tangentFrame(sun).east);
+        view.startUp = place::arrivalSite(sun); // beside an outpost
         if (ice) {
-            view.sunlight = system().sunlight(body, m_sky->time());
-            // The moon turns one face to its giant, so the sun goes round behind it once a day. Arrive when the two are
-            // well apart: the giant is then in the sky by daylight, and not across the sun.
+            // The moon turns one face to its giant, so the giant hangs in the same part of the sky for good. Arrive at
+            // the outpost that sees it nearest to 20 degrees over the horizon.
             const u32 planet = system().planetOf(body);
-            const f64 day = system().bodies[body].orbit.period;
-            const auto apart = [&](f64 time) {
-                return glm::dot(glm::normalize(system().seenFrom(body, planet, time)), system().sunDirection(body, time));
-            };
-            for (int step = 0; step < 200 && std::abs(apart(m_sky->time()) - 0.25) > 0.15; ++step)
-                m_sky->setTime(m_sky->time() + day / 200.0);
-            sun = m_sky->sunDirection();
-            // The sun comes first. Of the places with it well up, take the one where the giant hangs nearest to 20
-            // degrees over the horizon; when the two are on opposite sides of the sky it is out of sight.
-            const dvec3 giant = glm::normalize(system().seenFrom(body, system().planetOf(body), m_sky->time()));
-            const TangentFrame around = tangentFrame(sun);
-            f64 best = -10.0;
-            for (int step = 0; step < 72; ++step) {
-                f64 s = 0.0, c = 0.0;
-                universe::sinCos(step * universe::kTwoPi / 72.0, s, c);
-                const dvec3 up = glm::normalize(sun + 1.1 * (around.east * c + around.north * s)); // sun at 42 degrees
-                const f64 score = -std::abs(glm::dot(up, giant) - 0.34);
-                if (score > best) {
-                    best = score;
-                    view.startUp = up;
-                }
+            const dvec3 giant = glm::normalize(system().seenFrom(body, planet, m_sky->time()));
+            dvec3 outpost = place::arrivalSite(sun);
+            f64 best = 10.0;
+            for (const dvec3& site : place::outpostSites()) {
+                const f64 off = std::abs(glm::dot(site, giant) - 0.34);
+                if (off < best) best = off, outpost = site;
             }
+            view.startUp = outpost;
+            // The sun goes round behind the giant once a day. Arrive when it is well up there and not across the giant.
+            const f64 start = m_sky->time(), day = system().bodies[body].orbit.period;
+            f64 when = start;
+            best = 10.0;
+            for (int step = 0; step < 200; ++step) {
+                m_sky->setTime(start + day * step / 200.0);
+                sun = m_sky->sunDirection();
+                const f64 off = std::abs(glm::dot(outpost, sun) - 0.67) + std::max(0.0, glm::dot(sun, giant) - 0.5);
+                if (off < best) best = off, when = m_sky->time();
+            }
+            m_sky->setTime(when);
+            view.sunlight = system().sunlight(body, when);
         }
     }
     auto world = BodyWorld::create(m_context, view, m_content);
@@ -227,8 +224,15 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
     m_world->planet().render(scene, viewportHeight, delta);
     scene.camera.verticalFov = glm::radians(static_cast<f32>(m_fieldOfView));
     m_sky->render(scene, viewportHeight);
+    // The models are placed for the camera where the game put it; the little the feel adds does not move them.
     m_world->ship().render(scene);
     m_world->play().render(scene, viewportHeight);
+    m_world->place().render(scene, viewportHeight, delta);
+    m_feel.apply(scene.camera, m_world->ship().heard(sunDirection()), glm::normalize(m_world->planet().position()),
+                 delta, m_cameraMotion);
+    const ShipReadout seat = m_world->ship().readout();
+    if (seat.onFoot && !seat.riding && !seat.freeCamera && !m_handsHidden)
+        m_world->play().renderHands(scene, viewportHeight, delta);
     return Ok{};
 }
 

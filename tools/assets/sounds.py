@@ -4,7 +4,7 @@
     python tools/assets/sounds.py               # download, check against sounds.lock.json and convert
     python tools/assets/sounds.py --licenses    # refresh the ASSET_LICENSES.md table
 
-Every recording is CC0 and was made or uploaded on freesound.org. The downloads are either the site's public
+Every recording is CC0. The music is from opengameart.org; the rest was made or uploaded on freesound.org, and is either the site's public
 high-quality previews (compressed Ogg, since the original files need an account) or the clips of the FSD50K dataset
 (WAV, from a copy on Hugging Face, whose metadata names each clip's licence and uploader). They are only cut, mixed to
 mono, resampled and levelled.
@@ -67,7 +67,7 @@ def process(data, rate, asset):
         mono = np.concatenate([head, mono[fade:-fade]])
         now, limit = np.sqrt(np.mean(mono ** 2)), asset["level"]  # loudness of a steady sound
     else:
-        edge = min(int(0.005 * RATE), len(mono) // 2)
+        edge = min(int(asset.get("fade", 0.005) * RATE), len(mono) // 2)  # music is faded in and out slowly
         mono[:edge] *= np.linspace(0, 1, edge, dtype=np.float32)
         mono[-edge:] *= np.linspace(1, 0, edge, dtype=np.float32)
         now, limit = np.abs(mono).max(), asset["level"]  # peak of a short one

@@ -179,7 +179,7 @@ def colliders(asset, variants):
     for v in variants:
         lod = v["lods"][-1]
         triangles = lod["vertices"]["position"][lod["indices"]].reshape(-1, 3, 3).astype(np.float64)
-        if asset.get("category") in ("rock", "wood"):
+        if asset.get("category") in ("rock", "wood", "prop"):
             result[v["name"]] = collision.around_surface(triangles, limit=16 if np.ptp(triangles) > 6 else 8)
         elif "trunk_radius" in asset:
             height = v["bounds"][1][1]
