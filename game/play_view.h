@@ -55,6 +55,7 @@ private:
         : m_assets(renderer), m_planet(planet), m_content(std::move(content)), m_hud(hud) {}
 
     RenderAssets m_assets;
+    bool m_onFoot = false; // as of the last update, and not the free camera
     PlanetView& m_planet;
     gameplay::Content m_content;
     std::unique_ptr<WreckView> m_wrecks;

@@ -31,6 +31,9 @@ constexpr f64 kStall = 0.35;             // radians
 constexpr f64 kNoseRadius = 2.0;         // m
 constexpr f64 kHeatLimit = 1400.0;       // kelvin the hull takes without harm
 
+constexpr f64 kClimbSpeed = 900.0;       // m/s: the fastest assisted climb, reached where the air is thin
+constexpr f64 kSinkSpeed = 300.0;        // m/s: and the fastest descent that can be asked for
+constexpr f64 kClimbThrust = 90.0;       // m/s^2 of lift while holding up with the engine core, to get through thick air
 constexpr f64 kSoftLanding = 4.0;        // m/s: no damage
 constexpr f64 kFatalImpact = 30.0;       // m/s
 constexpr f64 kBump = 10.0;              // m/s into the station without damage
@@ -453,7 +456,7 @@ void Ship::substep(const ShipControls& c, f64 dt) {
         const f64 limit = m_telemetry.speedLimit > 0.0 ? m_telemetry.speedLimit : assistedSpeedLimit(clearance);
         const f64 slow = std::min(limit, 40.0); // strafing and lift
         dvec3 wanted = m_body.orientation * dvec3(c.strafe * slow, 0.0, -m_throttle * limit * (c.boost ? 1.3 : 1.0));
-        wanted += up * (c.lift * std::clamp(clearance * 0.2, 6.0, 300.0));
+        wanted += up * (c.lift * std::clamp(clearance * 0.2, 6.0, c.lift > 0.0 ? kClimbSpeed : kSinkSpeed));
         const f64 planned = glm::dot(wanted, up);
         wanted = (wanted - up * planned) * m_travel + up * std::max(planned, m_climb);
         // Never come down faster than the ground allows, nor faster than the engines can stop from: with no air to
@@ -491,7 +494,8 @@ void Ship::substep(const ShipControls& c, f64 dt) {
     }
     if (!idle) {
         thrust.x = std::clamp(thrust.x, -kSide * boost, kSide * boost);
-        thrust.y = std::clamp(thrust.y, -kLiftDown * boost, kLiftUp * boost);
+        const bool climbing = m_assist && upgrades.engineCore && c.lift > 0.5;
+        thrust.y = std::clamp(thrust.y, -kLiftDown * boost, (climbing ? kClimbThrust : kLiftUp) * boost);
         thrust.z = std::clamp(thrust.z, -kMain * boost, kRetro * boost);
         if (!upgrades.engineCore) {
             // A damaged drive: it cannot push the ship up past the hop ceiling, or along past hop speed.

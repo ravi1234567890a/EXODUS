@@ -119,7 +119,7 @@ void main() {
     }
     vec3 light = color * air.transmittance + air.light * frame.sunIlluminance;
 
-    if (hasAir && depth == 0.0 && !ground) {
+    if ((hasAir || frame.stars != 0u) && depth == 0.0 && !ground) {
         // The night sky's own faint glow, and the stars, which turn about the planet's axis as the sun does. Both are
         // lost in any brighter sky.
         float high = length(origin) < a.topRadius ? 1.0 : 0.0;
