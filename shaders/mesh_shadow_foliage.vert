@@ -2,6 +2,7 @@
 // Cut-out and two-sided meshes seen from the sun.
 #extension GL_GOOGLE_include_directive : require
 #include "shared/scene.h"
+#include "wind.glsl"
 
 layout(push_constant, scalar) uniform Push { ScenePush pc; };
 
@@ -13,6 +14,7 @@ void main() {
     Instance i = pc.instances.v[gl_InstanceIndex];
     vec4 p = vec4(v.position, 1.0);
     p = vec4(dot(i.row0, p), dot(i.row1, p), dot(i.row2, p), 1.0);
+    p.xyz += windSway(pc.frame.v, pc.materials.v[i.material], i, v.position, p.xyz);
     outUv = v.uv;
     outMaterial = i.material;
     ShadowCascade c = pc.frame.v.cascades[pc.cascade];

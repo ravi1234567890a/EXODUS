@@ -92,7 +92,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 
 ## What works today
 
-- A generated planet drawn from orbit down to the ground, with biomes, oceans, clouds, rocks, plants and animals.
+- A generated planet drawn from orbit down to the ground, with biomes, oceans, rocks, plants and animals. Clouds shade
+  the ground, grass and leaves move in the wind, and the grazing herds are textured, animated deer.
 - Flying, landing, walking and a hover bike that you repair yourself. With the engine core fitted, holding Space takes
   you from the ground to open space in a little over two minutes.
 - Day and night, with a lit night and stars, also on the way between worlds. A suit lamp comes on by itself at night
@@ -124,6 +125,8 @@ answer offers and use the radio. **F2** is a free camera for debugging and **F1*
 - The moon, the desert planet and the ice moon have minerals to collect, but no story, plants or wildlife. Nobody has collected
   there in the running game yet.
 - The ship does not collide with wrecks.
+- The deer have no true walking animation yet (a step is a toned-down run), and the smaller animals are still simple
+  shapes.
 - Nobody speaks yet. The radio lines play recordings when there are some ([docs/NARRATION.md](docs/NARRATION.md)).
 - Terrain takes some seconds to sharpen, especially after moving fast.
 - Saves from older builds may not load correctly.

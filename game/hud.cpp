@@ -13,7 +13,7 @@
 namespace exo::game {
 namespace {
 
-constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 20.0;
+constexpr f64 kMessageSeconds = 9.0, kHelpSeconds = 8.0;
 // One ink, one accent and a red for trouble, flat.
 constexpr ImU32 kWhite = IM_COL32(236, 233, 224, 255), kDim = IM_COL32(208, 204, 194, 255),
                 kAccent = IM_COL32(226, 180, 98, 255), kAlert = IM_COL32(222, 88, 68, 255),
@@ -345,7 +345,9 @@ void Hud::draw(const HudData& data, const render::Camera& camera, f64 delta) {
         }
         for (const std::string& item : data.cargoItems) c.add(item, 20, kWhite);
         float gap = 10;
-        for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
+        // Where the factions stand is for looking up, not for reading all the time: it comes with the full controls.
+        if (m_helpPinned)
+            for (const std::string& line : data.standings) c.add(line, 19, kDim, false, std::exchange(gap, 2.0f));
         const ImVec2 size = c.measure(pen, wrap);
         const float width = std::max(size.x, 150 * s);
         rightEdge = screen.x - margin - width - 2 * pad;

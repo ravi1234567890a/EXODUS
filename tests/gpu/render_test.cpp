@@ -672,11 +672,12 @@ TEST_CASE("clouds: white against the sky, seen from below and from space, hidden
     const vec3 below = colour(f.render(size));
     CHECK(above.x > below.x + 0.2f);
 
-    // A wall below the clouds hides them.
+    // A wall below the clouds hides them. It glows rather than reflects, so that the clouds' shadow does not count.
     f.scene.camera.position = {0.0, 100.0, 0.0};
     f.scene.camera.orientation = dquat(1.0, 0.0, 0.0, 0.0);
     MaterialDef def;
-    def.baseColor = vec3(0.5f);
+    def.baseColor = vec3(0.0f);
+    def.emissive = vec3(8000.0f);
     render::MeshInstance wall;
     f.frame([&] {
         auto box = f.renderer->meshes().add(render::makeBox(vec3(20.0f, 20.0f, 0.5f)));
@@ -690,6 +691,18 @@ TEST_CASE("clouds: white against the sky, seen from below and from space, hidden
     f.renderer->settings.clouds = true;
     const vec3 wallCloudy = colour(f.render(size, 4));
     CHECK(std::abs(wallCloudy.x - wallClear.x) < 0.02f);
+
+    // Under an overcast sky a lit surface gets less light than under a clear one.
+    def.baseColor = vec3(0.5f);
+    def.emissive = vec3(0.0f);
+    f.frame([&] { wall.material = f.renderer->addMaterial(def); });
+    f.scene.instances = {wall};
+    f.scene.sunDirection = glm::normalize(vec3(0.0f, 0.8f, 0.6f)); // on the face towards the camera
+    f.scene.clouds.coverage = 1.0f;
+    const vec3 overcast = colour(f.render(size, 4));
+    f.renderer->settings.clouds = false;
+    const vec3 sunny = colour(f.render(size));
+    CHECK(overcast.x < 0.9f * sunny.x);
 }
 
 TEST_CASE("ambient occlusion: darkens the corner between two surfaces, leaves open ground alone, and can be off") {

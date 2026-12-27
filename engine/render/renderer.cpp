@@ -680,6 +680,7 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
             });
     }
 
+    const ColorGrade grade = settings.debugView == DebugView::Off ? scene.grade : ColorGrade{};
     m_graph.addPass(
         "tonemap", PassKind::Compute,
         [&](PassBuilder& p) {
@@ -688,7 +689,8 @@ void Renderer::render(gpu::CommandList& cmd, const RenderScene& scene, uvec2 siz
         },
         [=, this](PassContext& c) {
             c.cmd.bind(m_tonemap);
-            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(lit), c.storage(output)});
+            c.cmd.push(shader::TonemapPush{frameAddress, c.sampled(lit), c.storage(output), grade.tint, grade.saturation,
+                                           grade.shadowLift});
             c.cmd.dispatchPixels(size.x, size.y);
         });
     if (m_overlay)
