@@ -171,7 +171,7 @@ TEST_CASE("flight: with the engine core the ship reaches orbit and comes back do
     }
     CHECK(w.count(ShipEventType::ReachedOrbit) == 1);
     CHECK(w.ship.body().frame == w.planet.inertial);
-    CHECK(jump < 400); // no teleport where the simulation changes frames
+    CHECK(jump < 1000); // no teleport where the simulation changes frames (the climb itself is up to 900 m/s)
     for (int i = 0; i < 900 && !w.ship.landed(); ++i) w.run(1, lift(-1));
     CHECK(w.count(ShipEventType::EnteredAtmosphere) == 1);
     CHECK(w.ship.body().frame == w.planet.surface);
@@ -563,4 +563,15 @@ TEST_CASE("flight: holding down from high over an airless world lands without ha
     CHECK(w.ship.hull() == 1.0);
     CHECK(w.ship.landed());
     CHECK(w.count(ShipEventType::Destroyed) == 0);
+}
+
+TEST_CASE("flight: holding up reaches open space in about two minutes") {
+    World w;
+    w.ship.upgrades.engineCore = true;
+    w.ship.setPilot(true);
+    f64 seconds = 0;
+    const auto height = [&] { return glm::length(w.ship.surfaceState().position) - w.surface.desc().radius; };
+    for (; height() < w.surface.desc().atmosphereHeight && seconds < 400; seconds += 5.0) w.run(5.0, lift(1.0));
+    CHECK(seconds <= 140.0);
+    CHECK(w.ship.hull() == 1.0);
 }

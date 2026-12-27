@@ -213,7 +213,7 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
         scene.camera.frame = m_context.planetFrames.surface;
         scene.camera.position = at;
         scene.camera.orientation = glm::quat_cast(glm::dmat3(around.east, glm::cross(around.east, forward), -forward));
-        scene.camera.verticalFov = glm::radians(60.0f);
+        scene.camera.verticalFov = glm::radians(static_cast<f32>(m_fieldOfView));
         scene.atmosphere.enabled = false;
         scene.ambientLuminance = vec3(300.0f);
         scene.exposureEv100 = 14.0f;
@@ -222,6 +222,7 @@ Status Voyage::render(render::RenderScene& scene, u32 viewportHeight, f64 delta)
     }
     if (!m_world) return Ok{};
     m_world->planet().render(scene, viewportHeight, delta);
+    scene.camera.verticalFov = glm::radians(static_cast<f32>(m_fieldOfView));
     m_sky->render(scene, viewportHeight);
     m_world->ship().render(scene);
     m_world->play().render(scene, viewportHeight);

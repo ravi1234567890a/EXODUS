@@ -152,9 +152,11 @@ licence and uploader; only clips marked CC0 are used.
 | birds | [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb | CC0-1.0 | Birds by day | 2026-12-26 |
 | insects | [crickets](https://freesound.org/s/129678/) | FreethinkerAnon | CC0-1.0 | Crickets by night | 2026-12-26 |
 | desert_wind | [Wind_Arctic_Storm_Breeze-001.wav](https://freesound.org/s/407013/) | erothebest | CC0-1.0 | Wind of the desert planet | 2026-12-26 |
+| warden_alert | [Warning Beep](https://freesound.org/s/882941/) | Qvantor | CC0-1.0 | A Warden has seen you | 2026-12-26 |
+| radio | [Walkie Talkie - Roger Beep](https://freesound.org/s/321906/) | bruce965 | CC0-1.0 | A radio call comes in | 2026-12-26 |
 | suit | [Mask Breathing Sound ](https://freesound.org/s/256519/) | Kodack | CC0-1.0 | Breathing in the suit, where there is no air | 2026-12-26 |
 | outpost | [Compressors #2.ogg](https://freesound.org/s/253628/) | KingBowser | CC0-1.0 | Machinery running at an outpost | 2026-12-26 |
 | station | [Fan_Ventilation_Mono 4.wav](https://freesound.org/s/241701/) | addiofbaddi | CC0-1.0 | Hum near the station | 2026-12-26 |
-| radio | [Computer Beeps and Signals](https://freesound.org/s/351257/) | Kinoton | CC0-1.0 | Signal chirps near the station | 2026-12-26 |
+| signal | [Computer Beeps and Signals](https://freesound.org/s/351257/) | Kinoton | CC0-1.0 | Signal chirps near the station | 2026-12-26 |
 | flyby | [Jet Plane 6 (cleanest recording)](https://freesound.org/s/251962/) | cliftonmcarlson | CC0-1.0 | A craft going over | 2026-12-26 |
 <!-- END GENERATED SOUND TABLE -->

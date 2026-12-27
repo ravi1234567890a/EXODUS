@@ -12,9 +12,8 @@ const char* Soundscape::fileName(int name) {
     static constexpr const char* kNames[] = {"wind",       "engine_hum", "engine_whine", "footstep_1",
                                              "footstep_2", "footstep_3", "scan",         "collect",
                                              "touchdown",  "crash",      "gear",         "bike_motor",
-                                             "birds",      "insects",    "desert_wind",
-                                             "suit",       "outpost",    "station",
-                                             "radio",      "flyby"};
+                                             "birds",      "insects",    "desert_wind",  "warden_alert", "radio",
+                                             "suit",       "outpost",    "station",      "signal",       "flyby"};
     static_assert(std::size(kNames) == Count);
     return kNames[name];
 }
@@ -69,7 +68,7 @@ void Soundscape::update(const Heard& heard, f64 delta) {
     // Now and then, near the station, somebody on the radio.
     m_untilRadio = heard.station > 0.2 ? m_untilRadio - delta : 4.0;
     if (m_untilRadio <= 0.0) {
-        play(Radio, static_cast<f32>(0.3 + 0.3 * heard.station));
+        play(Signal, static_cast<f32>(0.3 + 0.3 * heard.station));
         m_untilRadio = 11.0;
     }
     // Once for each craft that comes close, if there is air to carry it.
@@ -123,5 +122,19 @@ void Soundscape::shipNoises(const Heard& heard) {
 void Soundscape::scanned() { play(Scan, 1.0f, 1.3f); }
 
 void Soundscape::collected() { play(Collect); }
+
+void Soundscape::alarm() { play(WardenAlert); }
+
+void Soundscape::radio() { play(Radio); }
+
+void Soundscape::loadVoices(const std::string& assetDirectory, const std::vector<std::string>& ids) {
+    for (const std::string& id : ids)
+        if (auto samples = audio::loadWav(assetDirectory + "/voice/" + id + ".wav"))
+            m_voices.emplace(id, m_mixer.add(std::move(*samples)));
+}
+
+void Soundscape::speak(const std::string& id) {
+    if (const auto found = m_voices.find(id); found != m_voices.end()) m_mixer.play(found->second);
+}
 
 } // namespace exo::game

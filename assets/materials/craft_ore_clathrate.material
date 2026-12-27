@@ -1,0 +1,9 @@
+# Deposit material (tools/assets/build_craft.py). White lumps of frozen gas.
+# Textures and their licenses: ASSET_LICENSES.md
+[material]
+base_color = 1.5 1.55 1.6
+metallic = 0
+[textures]
+base_color = textures/Snow006/albedo.ktx2
+normal = textures/Snow006/normal.ktx2
+orm = textures/Snow006/orm.ktx2

@@ -22,6 +22,7 @@ void Session::newGame() {
     m_nearby.clear();
     m_points.clear();
     m_messages.clear();
+    m_calls.clear();
     m_creature.reset();
     m_wreck.reset();
     m_usable = kNone;
@@ -41,6 +42,7 @@ void Session::adopt(GameState state) {
     (void)m_rules.takeNotices(); // none of it is news
     m_messages.clear();          // nor is what this world's own new game said before the old one was brought to it
     m_heard.clear();
+    m_calls.clear();
     m_wardens.reset();
     m_inOrbit = false;
     m_nearby.clear();
@@ -303,12 +305,16 @@ void Session::report() {
         case Notice::Type::ItemGained: post(std::format("+{} {}", n.amount, item(n.subject))); break;
         case Notice::Type::ItemLost: post(std::format("Lost {} {}", n.amount, item(n.subject))); break;
         case Notice::Type::CargoFull: post("Cargo is full"); break;
-        case Notice::Type::ObjectiveOpened: post("New objective: " + objective(n.subject)); break;
+        case Notice::Type::ObjectiveOpened: // the first is on screen already, and a new game opens quietly
+            if (m_state.playTime > 0.0) post("New objective: " + objective(n.subject));
+            break;
         case Notice::Type::ObjectiveDone: post("Done: " + objective(n.subject)); break;
         case Notice::Type::Upgrade: post("Upgrade: " + m_content.upgrades.at(n.subject)); break;
         case Notice::Type::Radio: {
             const RadioLine& line = m_content.radio.at(n.subject);
-            post(line.speaker + ": " + line.text);
+            m_calls.push_back({n.subject, line.speaker, line.text});
+            ++m_called;
+            while (m_calls.size() > kMessages) m_calls.pop_front();
             break;
         }
         case Notice::Type::Standing:

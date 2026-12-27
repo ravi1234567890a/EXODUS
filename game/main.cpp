@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <glm/gtc/constants.hpp>
 #include <imgui.h>
+#include <map>
 #include <optional>
 
 using namespace exo;
@@ -39,7 +40,8 @@ private:
         for (const auto& [action, keys] : std::initializer_list<std::pair<const char*, const char*>>{
                  {"ui.menu", "key:Escape, pad:6"}, {"ui.up", "key:Up, key:W, pad:11"},
                  {"ui.down", "key:Down, key:S, pad:12"}, {"ui.accept", "key:Return, key:Space, pad:0"},
-                 {"ui.click", "mouse:1"}}) {
+                 {"ui.click", "mouse:1"}, {"ui.left", "key:Left, key:A, pad:13"},
+                 {"ui.right", "key:Right, key:D, pad:14"}}) {
             Config defaults;
             defaults.set(std::string("bindings.") + action, keys);
             input.loadBindings(defaults);
@@ -63,6 +65,7 @@ private:
             // The inertial frame of the body underfoot and the surface that turns with it. The scene is built in the
             // latter.
             const FrameId inertial = frames.create({});
+            m_radioLines = content->radio;
             auto voyage = game::Voyage::create({.renderer = *renderer,
                                                 .jobs = *jobs,
                                                 .frames = frames,
@@ -76,7 +79,18 @@ private:
                                                view, std::move(*content));
             if (!voyage) return Error{voyage.error()};
             m_voyage = std::move(*voyage);
+            m_savePath = userDataDirectory() + "/saves/slot1.sav";
+            m_menu.options.read(settings); // settings.ini first, then what was set in the menu
+            if (auto chosen = Config::load(userDataDirectory() + "/options.ini")) m_menu.options.read(*chosen);
+            applyOptions();
             if (!options.headless) startSound();
+            // A title screen for a person at the keyboard. A run of a set number of frames (tests, benchmarks) goes
+            // straight into the game and never writes over the save.
+            if (!options.headless && options.frames == 0) {
+                m_interactive = true;
+                m_menu.openTitle(std::filesystem::exists(m_savePath));
+                m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+            }
             return Ok{};
         }
         if (options.scene != "materials") return Error{"unknown scene " + options.scene};
@@ -106,7 +120,10 @@ private:
     // The game is playable without sound, so a machine without a sound device only warns.
     void startSound() {
         m_sound.load(assetDirectory());
-        m_sound.mixer().setVolume(static_cast<f32>(settings.getFloat("audio.volume", 0.8)));
+        m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+        std::vector<std::string> lines;
+        for (const auto& [id, line] : m_radioLines) lines.push_back(id);
+        m_sound.loadVoices(assetDirectory(), lines);
         auto output = audio::AudioOutput::open(m_sound.mixer());
         if (!output) return LOG_WARN("sound", "no sound: {}", output.error());
         m_audio = std::move(*output);
@@ -129,13 +146,44 @@ private:
         if (world) heard.scanning = world->play().session().scanProgress() > 0.0;
         m_sound.update(heard, delta);
         if (!world) return;
+        if (world->play().takeAlarm()) m_sound.alarm();
         for (const gameplay::Notice::Type type : world->play().session().takeHeard()) {
             if (type == gameplay::Notice::Type::Discovery) m_sound.scanned();
             if (type == gameplay::Notice::Type::ItemGained) m_sound.collected();
+            if (type == gameplay::Notice::Type::Radio) m_sound.radio();
+            if (type == gameplay::Notice::Type::ObjectiveDone) m_sinceSave = kAutosaveSeconds; // worth keeping
         }
+        // A recording of a line, where there is one, is played as it arrives.
+        const auto& session = world->play().session();
+        if (session.callCount() != m_callsHeard && !session.calls().empty()) m_sound.speak(session.calls().back().id);
+        m_callsHeard = session.callCount();
+    }
+
+    void applyOptions() {
+        const game::Options& o = m_menu.options;
+        const std::string speed = std::to_string(o.mouseSpeed);
+        Config look;
+        look.set("bindings.look.x", "mouse_x*" + speed);
+        look.set("bindings.look.y", "mouse_y*" + std::string(o.invertLook ? "-" : "") + speed);
+        input.loadBindings(look);
+        input.loadBindings(settings); // the player's own bindings still win
+        if (m_voyage) m_voyage->setFieldOfView(o.fieldOfView);
+    }
+
+    // Writes the save there and then, if there is a game worth writing: not from the title screen, not on the way
+    // between bodies and not while the Wardens are after the player.
+    void autosave() {
+        if (!m_interactive || m_menu.title() || !m_voyage) return;
+        game::BodyWorld* world = m_voyage->world();
+        if (!world) return;
+        gameplay::Session& session = world->play().session();
+        if (session.rules().state().heat.level > 0 || session.rules().state().ship.hull <= 0.0) return;
+        (void)session.save();
+        m_sinceSave = 0.0;
     }
 
     void onStop() override {
+        autosave();
         m_audio.reset();
         // tests/CMakeLists.txt fails planet_smoke on this message: a run that never draws the planet proves nothing.
         if (m_voyage && m_voyage->world() && m_voyage->world()->planet().patchesDrawn() == 0)
@@ -179,8 +227,14 @@ private:
 
     void onHud() override {
         if (!m_voyage) return;
-        m_voyage->drawHud(m_menu.open() ? 0.0 : m_delta);
-        if (m_menu.open()) m_hud.drawMenu(m_menu);
+        if (!m_menu.title()) m_voyage->drawHud(m_menu.open() ? 0.0 : m_delta);
+        if (!m_menu.open()) return;
+        std::vector<std::pair<std::string, std::string>> log;
+        if (game::BodyWorld* world = m_voyage->world())
+            for (const std::string& id : world->play().session().rules().state().radio)
+                if (const auto line = m_radioLines.find(id); line != m_radioLines.end())
+                    log.emplace_back(line->second.speaker, line->second.text);
+        m_hud.drawMenu(m_menu, log);
     }
 
     // The pause menu, by keys, pad or mouse. True while it has the game stopped, and on the frame that closes it, so
@@ -194,30 +248,56 @@ private:
         } else if (wasOpen) {
             if (input.pressed("ui.up")) m_menu.move(-1);
             if (input.pressed("ui.down")) m_menu.move(1);
+            if (input.pressed("ui.left")) m_menu.change(-1);
+            if (input.pressed("ui.right")) m_menu.change(1);
             const ImVec2 mouse = ImGui::GetCurrentContext() ? ImGui::GetIO().MousePos : ImVec2(-1, -1);
             const ImVec2 moved = ImGui::GetCurrentContext() ? ImGui::GetIO().MouseDelta : ImVec2(0, 0);
             const std::optional<size_t> under = m_hud.menuEntryAt(mouse.x, mouse.y);
             // A mouse left lying on an entry must not take the choice back from the keys.
             if (under && (moved.x != 0 || moved.y != 0)) m_menu.select(*under);
-            if (input.pressed("ui.click") && (under || m_menu.showingControls())) {
+            const bool readOnly = m_menu.page() == game::PauseMenu::Page::Controls ||
+                                  m_menu.page() == game::PauseMenu::Page::Log;
+            if (input.pressed("ui.click") && (under || readOnly)) {
                 if (under) m_menu.select(*under);
                 action = m_menu.accept();
             } else if (input.pressed("ui.accept")) {
                 action = m_menu.accept();
             }
+            if (m_menu.page() == game::PauseMenu::Page::Settings) {
+                applyOptions();
+                m_optionsChanged = true;
+            }
         }
-        if (!wasOpen && m_menu.open()) {
-            m_resumeCapture = world && world->ship().mouseCaptured();
-            if (world) world->ship().setMouseCaptured(window.get(), false);
-            if (window) window->setMouseCaptured(m_looking = false);
-            m_sound.mixer().setVolume(0.0f);
-        } else if (wasOpen && !m_menu.open()) {
+        if (m_optionsChanged && m_menu.page() != game::PauseMenu::Page::Settings) {
+            Config chosen;
+            m_menu.options.write(chosen);
+            if (const Status saved = chosen.save(userDataDirectory() + "/options.ini"); !saved)
+                LOG_WARN("app", "settings were not saved: {}", saved.error());
+            m_optionsChanged = false;
+        }
+        if (m_menu.open()) {
+            if (!m_wasMenu) {
+                m_resumeCapture = world && world->ship().mouseCaptured();
+                if (world) world->ship().setMouseCaptured(window.get(), false);
+                if (window) window->setMouseCaptured(m_looking = false);
+            }
+            // Quiet while paused, but the title screen and the volume setting are heard.
+            const bool heard = m_menu.title() || m_menu.page() == game::PauseMenu::Page::Settings;
+            m_sound.mixer().setVolume(heard ? static_cast<f32>(m_menu.options.volume) : 0.0f);
+        } else if (wasOpen || m_wasMenu) {
             if (world && m_resumeCapture) world->ship().setMouseCaptured(window.get(), true);
-            m_sound.mixer().setVolume(static_cast<f32>(settings.getFloat("audio.volume", 0.8)));
+            m_sound.mixer().setVolume(static_cast<f32>(m_menu.options.volume));
+            if (action == game::MenuAction::Continue && world) world->play().requestLoad();
             if (action == game::MenuAction::Save && world) world->play().requestSave();
             if (action == game::MenuAction::Load && world) world->play().requestLoad();
-            if (action == game::MenuAction::Quit) requestExit();
         }
+        // Quitting from the title screen leaves the save alone; quitting a game keeps it, in onStop.
+        if (action == game::MenuAction::Quit) {
+            m_interactive &= wasOpen && m_quitFromPause;
+            requestExit();
+        }
+        m_quitFromPause = m_menu.open() && !m_menu.title();
+        m_wasMenu = m_menu.open();
         return wasOpen || m_menu.open();
     }
 
@@ -226,6 +306,7 @@ private:
         const bool look = input.down("look.enable");
         if (m_voyage) {
             if (window && updateMenu()) return;
+            if ((m_sinceSave += delta) >= kAutosaveSeconds) autosave();
             // The ship and walker capture the mouse themselves; with the free camera, the right button looks around.
             const bool looking = look && m_voyage->world() && m_voyage->world()->ship().freeCamera();
             if (window && looking != m_looking) window->setMouseCaptured(m_looking = looking);
@@ -279,6 +360,12 @@ private:
         return glm::angleAxis(m_yaw, dvec3(0, 1, 0)) * glm::angleAxis(m_pitch, dvec3(1, 0, 0));
     }
 
+    static constexpr f64 kAutosaveSeconds = 180.0;
+    std::map<std::string, gameplay::RadioLine> m_radioLines;
+    std::string m_savePath;
+    f64 m_sinceSave = 0.0;
+    u64 m_callsHeard = 0;
+    bool m_interactive = false, m_wasMenu = false, m_quitFromPause = false, m_optionsChanged = false;
     game::Hud m_hud; // outlives the worlds, which draw through it
     game::PauseMenu m_menu;
     bool m_resumeCapture = false; // the mouse was steering when the menu opened

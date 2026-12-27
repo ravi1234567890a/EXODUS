@@ -28,6 +28,8 @@ public:
     // Between Device::beginFrame and endFrame.
     [[nodiscard]] Status render(render::RenderScene& scene, u32 viewportHeight, f64 delta);
     void drawHud(f64 delta);
+    // Degrees, up and down, for every world from now on.
+    void setFieldOfView(f64 degrees) { m_fieldOfView = degrees; }
 
     // The world around the player; null on the way between bodies.
     [[nodiscard]] BodyWorld* world() { return m_world.get(); }
@@ -65,6 +67,7 @@ private:
     u32 m_choice = 0; // into destinations()
     f64 m_hull = 1.0;
     bool m_travelling = false;
+    f64 m_fieldOfView = 60.0;
     std::optional<u32> m_loadAt; // a save from another body: build that world, then load
 };
 
