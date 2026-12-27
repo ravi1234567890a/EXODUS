@@ -57,5 +57,5 @@ station lamps of `assets/places/places.ini`: the first two at 1280x720 by the ga
 ## The ice moon
 
 `ice-moon.jpg` is the game itself at 960x540 with `debug.start_on_ice = 1` and `graphics.terrain_pixel_error = 4`,
-rendered headless on the same software driver on 2026-12-26 (`--frames 620 --fixed-delta 0.01 --screenshot`), with the
-ice moon branch's own code and textures.
+rendered headless on the same software driver on 2026-12-27 (`--frames 620 --fixed-delta 0.01 --screenshot`), arriving
+beside its outpost. The gas giant is in the sky there, above and outside this view.
