@@ -52,9 +52,8 @@ xvfb-run -a -s "-screen 0 1920x1080x24" build/linux-release/bin/Exodus --size 19
     --fixed-delta 0.05 --screenshot moon.png
 ```
 
-`desert-planet.jpg`, `moon.jpg` and `station.jpg` were rendered again on 2026-12-26, with the outposts, traffic and
-station lamps of `assets/places/places.ini`: the first two at 1280x720 by the game itself as above, the station by
-`exodus_shoot` as `27-station`.
+`desert-planet.jpg` and `moon.jpg` were rendered again on 2026-12-27 by the game itself at 1280x720 as above
+(`--frames 120 --fixed-delta 0.1`), arriving beside their outposts.
 
 ## The ice moon
 
